@@ -1,0 +1,219 @@
+import React, { useState } from 'react';
+import { formatRiel, formatUsd, toKhmerDigits } from '../utils/khmerUtils';
+import { computeYearCardStats } from '../utils/yearDataManager';
+import LotusIcon from './LotusIcon';
+
+/**
+ * Chronological Year Archive Portal (Opens when clicking the top-left Logo)
+ * Displays all years side-by-side in order (2025 -> 2026 -> ...) + "+ បង្កើតឆ្នាំថ្មី"
+ */
+export default function YearPortalView({
+  multiYearState,
+  onSelectYear,
+  onCreateYear,
+  onClosePortal
+}) {
+  const yearsOrder = multiYearState.yearsOrder || ['2025', '2026'];
+  const activeYear = multiYearState.activeYear || yearsOrder[yearsOrder.length - 1];
+  const latestYear = yearsOrder[yearsOrder.length - 1];
+  const suggestedNextYear = String((Number(latestYear) || 2026) + 1);
+
+  const [newYearInput, setNewYearInput] = useState(suggestedNextYear);
+  const [errorMsg, setErrorMsg] = useState('');
+
+  const handleCreateSubmit = (e) => {
+    e.preventDefault();
+    const cleaned = String(newYearInput || '').trim();
+    if (!/^\d{4}$/.test(cleaned)) {
+      setErrorMsg('សូមបញ្ចូលឆ្នាំជាលេខ ៤ ខ្ទង់ (ឧ. 2027)');
+      return;
+    }
+    if (multiYearState.yearsArchive && multiYearState.yearsArchive[cleaned]) {
+      setErrorMsg(`ឆ្នាំ ${toKhmerDigits(cleaned)} មានរួចហើយ!`);
+      return;
+    }
+    setErrorMsg('');
+    onCreateYear(cleaned);
+    setNewYearInput(String(Number(cleaned) + 1));
+  };
+
+  return (
+    <section className="oa-year-portal-wrap" aria-label="បណ្ណសារទិន្នន័យតាមឆ្នាំ">
+      {/* Hero Banner */}
+      <div className="oa-year-portal-hero">
+        <div className="oa-year-portal-hero-left">
+          <div className="oa-year-hero-emblem" aria-hidden="true">
+            <LotusIcon size={28} color="#08054d" />
+          </div>
+          <div>
+            <h2 className="oa-year-portal-title">
+              បណ្ណសារទិន្នន័យតាមឆ្នាំ • វត្តខេមវ័ន (បឹងស្នាយ)
+            </h2>
+            <p className="oa-year-portal-subtitle">
+              ជ្រើសរើសឆ្នាំដើម្បីមើល ឬគ្រប់គ្រងផែនការថវិកា លិខិតរដ្ឋបាល និងពិធីបុណ្យទាំង ៤ ដាច់ដោយឡែកតាមឆ្នាំនីមួយៗ
+            </p>
+          </div>
+        </div>
+
+        <button
+          type="button"
+          className="oa-year-back-btn"
+          onClick={onClosePortal}
+        >
+          ← ត្រឡប់ទៅផ្ទាំងការងារ (ឆ្នាំ {toKhmerDigits(activeYear)})
+        </button>
+      </div>
+
+      {/* Chronological Year Cards Grid (2025 -> 2026 -> ... -> + Create Year) */}
+      <div className="oa-year-cards-grid">
+        {yearsOrder.map((yr) => {
+          const bundle = multiYearState.yearsArchive?.[yr];
+          const stats = computeYearCardStats(bundle);
+          const isCurrentOpen = yr === activeYear;
+          const isLatest = yr === latestYear;
+
+          return (
+            <article
+              key={yr}
+              className={`oa-year-card ${isCurrentOpen ? 'oa-year-card-active' : ''}`}
+            >
+              {/* Deep Royal Navy Card Header Strip (Fintech Style) */}
+              <div
+                className={`oa-year-card-head ${
+                  isLatest ? 'oa-year-head-latest' : 'oa-year-head-archive'
+                }`}
+              >
+                <div>
+                  <div className="oa-year-card-eyebrow">
+                    {isLatest ? '✨ ឆ្នាំបច្ចុប្បន្ន' : '📁 ឆ្នាំចាស់ (ការពារចាក់សោ)'}
+                  </div>
+                  <h3 className="oa-year-card-number">ឆ្នាំ {toKhmerDigits(yr)}</h3>
+                </div>
+
+                {isCurrentOpen && (
+                  <span className="oa-year-open-pill">✓ កំពុងបើក</span>
+                )}
+              </div>
+
+              {/* Crisp Card Body */}
+              <div className="oa-year-card-body">
+                {/* Closing Balance Highlight */}
+                <div className="oa-year-balance-box">
+                  <span className="oa-year-balance-label">
+                    សមតុល្យចុងក្រោយ ({stats.latestMonthLabel || `ឆ្នាំ ${toKhmerDigits(yr)}`})
+                  </span>
+                  <div className="oa-year-balance-riel">{formatRiel(stats.closingRiel)}</div>
+                  <div className="oa-year-balance-usd">{formatUsd(stats.closingUsd)}</div>
+                </div>
+
+                {/* 2-Column Income / Expense Mini KPIs */}
+                <div className="oa-year-kpi-grid">
+                  <div className="oa-year-kpi-tile">
+                    <span className="oa-year-kpi-label">📥 ចំណូលសរុបឆ្នាំ</span>
+                    <strong className="oa-year-kpi-val">{formatRiel(stats.totalIncomeRiel)}</strong>
+                    <span className="oa-year-kpi-sub">+{formatUsd(stats.totalIncomeUsd)}</span>
+                  </div>
+
+                  <div className="oa-year-kpi-tile">
+                    <span className="oa-year-kpi-label">📤 ចំណាយសរុបឆ្នាំ</span>
+                    <strong className="oa-year-kpi-val">{formatRiel(stats.totalExpenseRiel)}</strong>
+                    <span className="oa-year-kpi-sub oa-is-expense">
+                      -{formatUsd(stats.totalExpenseUsd)}
+                    </span>
+                  </div>
+                </div>
+
+                {/* Modules included in this year */}
+                <div className="oa-year-tags-row">
+                  <span className="oa-year-meta-tag">
+                    📒 {toKhmerDigits(stats.monthCount)} ខែថវិកា
+                  </span>
+                  <span className="oa-year-meta-tag">
+                    🧾 {toKhmerDigits(stats.voucherCount)} សក្ខីបត្រ
+                  </span>
+                  <span className="oa-year-meta-tag">📜 ៣ លិខិត</span>
+                  <span className="oa-year-meta-tag">
+                    <LotusIcon size={12} /> ៤ បុណ្យ
+                  </span>
+                </div>
+
+                {/* Quick section shortcuts */}
+                <div className="oa-year-quick-links">
+                  <button
+                    type="button"
+                    className="oa-year-quick-chip"
+                    onClick={() => onSelectYear(yr, 'budget_home', 'income_expense')}
+                  >
+                    💰 ថវិកា
+                  </button>
+                  <button
+                    type="button"
+                    className="oa-year-quick-chip"
+                    onClick={() => onSelectYear(yr, 'admin_letters', 'transfer_authority')}
+                  >
+                    📜 លិខិតរដ្ឋបាល
+                  </button>
+                  <button
+                    type="button"
+                    className="oa-year-quick-chip"
+                    onClick={() => onSelectYear(yr, 'ceremonies', 'pchum_ben')}
+                  >
+                    <LotusIcon size={12} /> ពិធីបុណ្យ
+                  </button>
+                </div>
+
+                {/* Primary CTA Button */}
+                <button
+                  type="button"
+                  className="oa-btn-primary oa-year-enter-btn"
+                  onClick={() => onSelectYear(yr)}
+                >
+                  {isCurrentOpen
+                    ? `បន្តការងារឆ្នាំ ${toKhmerDigits(yr)} →`
+                    : `ចូលមើលទិន្នន័យឆ្នាំ ${toKhmerDigits(yr)} →`}
+                </button>
+              </div>
+            </article>
+          );
+        })}
+
+        {/* Create New Year Card */}
+        <article className="oa-year-card oa-year-card-create">
+          <div className="oa-year-create-inner">
+            <div className="oa-year-create-icon" aria-hidden="true">
+              +
+            </div>
+            <h3 className="oa-year-create-title">បង្កើតទិន្នន័យឆ្នាំថ្មី</h3>
+            <p className="oa-year-create-desc">
+              បង្កើត ១២ ខែថ្មីស្វ័យប្រវត្តិ និងយោងសមតុល្យចុងក្រោយពីឆ្នាំ {toKhmerDigits(latestYear)}{' '}
+              មកដាក់ជាសមតុល្យដើមគ្រា ដោយរក្សាទិន្នន័យឆ្នាំចាស់ទាំងអស់ឱ្យនៅដដែល។
+            </p>
+
+            <form onSubmit={handleCreateSubmit} className="oa-year-create-form">
+              <label className="oa-field-label" htmlFor="oa-new-year-input">
+                បញ្ចូលឆ្នាំថ្មី (គ.ស.)
+              </label>
+              <input
+                id="oa-new-year-input"
+                type="number"
+                min="2020"
+                max="2099"
+                value={newYearInput}
+                onChange={(e) => {
+                  setNewYearInput(e.target.value);
+                  setErrorMsg('');
+                }}
+                placeholder="ឧ. 2027"
+              />
+              {errorMsg && <div className="oa-year-error-text">{errorMsg}</div>}
+              <button type="submit" className="oa-btn-primary oa-year-enter-btn">
+                + បង្កើតឆ្នាំ {toKhmerDigits(newYearInput || suggestedNextYear)}
+              </button>
+            </form>
+          </div>
+        </article>
+      </div>
+    </section>
+  );
+}
+

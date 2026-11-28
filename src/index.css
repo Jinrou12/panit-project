@@ -1,0 +1,1529 @@
+/* ============================================================================
+   Rule 12: Khmer Typography & Font-Synthesis Guard (Embedded Official Fonts)
+   ============================================================================ */
+@font-face {
+  font-family: 'Khmer OS Siemreap';
+  src: url('/fonts/KhmerOSsiemreap.ttf') format('truetype'), local('Khmer OS Siemreap'), local('KhmerOSsiemreap'), local('Siemreap');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Khmer OS Muol Light';
+  src: url('/fonts/KhmerOSmuollight.ttf') format('truetype'), local('Khmer OS Muol Light'), local('Khmer OS Muol'), local('Moul');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Khmer OS Battambang';
+  src: url('/fonts/KhmerOSbattambang.ttf') format('truetype'), local('Khmer OS Battambang'), local('KhmerOSbattambang'), local('Battambang');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Tacteing';
+  src: url('/fonts/Tacteing.ttf') format('truetype'), local('Tacteing');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  font-family: 'Khmer OS Siemreap', 'Siemreap', 'Kantumruy Pro', 'Battambang', sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* ============================================================================
+   Rule 8 & Rule 15: Royal Midnight Navy & Periwinkle Lavender Fintech Theme
+   ============================================================================ */
+#ocean-admin-app {
+  --oa-deep-navy: #0d0a6e;
+  --oa-deep-navy-dark: #07044d;
+  --oa-indigo-mid: #5b52d6;
+  --oa-periwinkle: #9c94fa;
+  --oa-periwinkle-hover: #8a80f8;
+  --oa-periwinkle-soft: #dcd8fd;
+  --oa-periwinkle-text: #08054d;
+
+  --oa-bg-app: #f2f1ff;
+  --oa-bg-desk: #e2dffd;
+  --oa-bg-card: #ffffff;
+  --oa-bg-card-subtle: #f5f4ff;
+  --oa-bg-input: #f7f6ff;
+  --oa-border: #d5d0fb;
+  --oa-border-strong: #b0a8f7;
+  --oa-text-main: #0c095c;
+  --oa-text-secondary: #4e46b8;
+  --oa-text-muted: #625d96;
+
+  --oa-banner-grad: linear-gradient(135deg, #07044d 0%, #0d0a6e 55%, #1a1591 100%);
+  --oa-panel-header-grad: linear-gradient(135deg, #0b0866 0%, #17128c 100%);
+  --oa-subbar-bg: #ffffff;
+  --oa-primary-bg: #0d0a6e;
+  --oa-primary-hover: #1b1696;
+  --oa-primary-text: #ffffff;
+
+  --oa-pill-idle-bg: #eeecfe;
+  --oa-pill-idle-text: #0d0a6e;
+  --oa-pill-active-bg: #0d0a6e;
+  --oa-pill-active-text: #ffffff;
+
+  --oa-matte-pdf: #4b459c;
+  --oa-matte-print: #6a61e6;
+  --oa-matte-danger: #be123c;
+  --oa-shadow-card: 0 6px 20px rgba(13, 10, 110, 0.08);
+
+  min-height: 100vh;
+  background-color: var(--oa-bg-app);
+  color: var(--oa-text-main);
+  transition: background-color 0.2s ease, color 0.2s ease;
+}
+
+/* Rule 15: Eye-Care Soft Deep Indigo-Slate Mode (🌙) */
+#ocean-admin-app.oa-theme-eyecare {
+  --oa-bg-app: #1d1c3d;
+  --oa-bg-desk: #24234a;
+  --oa-bg-card: #2c2b59;
+  --oa-bg-card-subtle: #25244d;
+  --oa-bg-input: #212045;
+  --oa-border: #444282;
+  --oa-border-strong: #615eb0;
+  --oa-text-main: #f4f3ff;
+  --oa-text-secondary: #b7b0ff;
+  --oa-text-muted: #a9a4d9;
+
+  --oa-banner-grad: linear-gradient(135deg, #09063d 0%, #130f61 58%, #1d1882 100%);
+  --oa-panel-header-grad: linear-gradient(135deg, #100c59 0%, #1d1880 100%);
+  --oa-subbar-bg: #24234a;
+  --oa-primary-bg: #a59dff;
+  --oa-primary-hover: #b6b0ff;
+  --oa-primary-text: #08054d;
+
+  --oa-pill-idle-bg: #1e1d40;
+  --oa-pill-idle-text: #e4e1ff;
+  --oa-pill-active-bg: #a59dff;
+  --oa-pill-active-text: #08054d;
+
+  --oa-matte-pdf: #4c4899;
+  --oa-matte-print: #6b63db;
+  --oa-matte-danger: #a62b42;
+  --oa-shadow-card: 0 8px 24px rgba(7, 5, 38, 0.38);
+}
+
+/* Unified input/select/textarea styling (Rule 15) */
+#ocean-admin-app input,
+#ocean-admin-app select,
+#ocean-admin-app textarea {
+  background-color: var(--oa-bg-input);
+  color: var(--oa-text-main);
+  border: 1px solid var(--oa-border);
+  border-radius: 12px;
+  padding: 7px 12px;
+  font-family: 'Khmer OS Siemreap', 'Siemreap', 'Kantumruy Pro', sans-serif;
+  font-size: 13.5px;
+  line-height: 1.6;
+  outline: none;
+  width: 100%;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+#ocean-admin-app input:focus,
+#ocean-admin-app select:focus,
+#ocean-admin-app textarea:focus,
+#ocean-admin-app .oa-wysiwyg-surface:focus {
+  border-color: var(--oa-indigo-mid);
+  box-shadow: 0 0 0 3px rgba(156, 148, 250, 0.28);
+}
+
+#ocean-admin-app input:disabled,
+#ocean-admin-app select:disabled,
+#ocean-admin-app textarea:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+/* ============================================================================
+   Clean 2-Tier Header & Sub-Navigation Bar (Royal Navy & Periwinkle)
+   ============================================================================ */
+.oa-top-banner {
+  background: var(--oa-banner-grad);
+  color: #ffffff;
+  padding: 10px 20px;
+  border-bottom: 1px solid rgba(165, 157, 255, 0.22);
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  box-shadow: 0 4px 18px rgba(7, 4, 77, 0.18);
+}
+
+.oa-top-banner-inner {
+  max-width: 1680px;
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.oa-brand-group,
+.oa-brand-trigger {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.oa-brand-trigger {
+  background: rgba(156, 148, 250, 0.08);
+  border: 1px solid rgba(181, 174, 254, 0.22);
+  border-radius: 999px;
+  padding: 5px 14px 5px 6px;
+  cursor: pointer;
+  color: inherit;
+  font-family: inherit;
+  transition: all 0.16s ease;
+}
+
+.oa-brand-trigger:hover,
+.oa-brand-trigger.oa-brand-is-open {
+  background: rgba(156, 148, 250, 0.24);
+  border-color: var(--oa-periwinkle);
+  box-shadow: 0 0 0 3px rgba(156, 148, 250, 0.2);
+}
+
+.oa-brand-year-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 9px;
+  border-radius: 999px;
+  background: var(--oa-periwinkle);
+  color: var(--oa-periwinkle-text);
+  font-family: 'Khmer OS Siemreap', 'Siemreap', sans-serif;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.5;
+}
+
+.oa-brand-logo {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--oa-periwinkle);
+  color: var(--oa-periwinkle-text);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 18px;
+  flex-shrink: 0;
+  box-shadow: 0 0 0 3px rgba(165, 157, 255, 0.28);
+}
+
+.oa-brand-title {
+  font-family: 'Khmer OS Muol Light', 'Moul', serif;
+  font-size: 14.5px;
+  margin: 0;
+  color: #ffffff;
+}
+
+.oa-brand-subtitle {
+  font-size: 11px;
+  margin: 1px 0 0 0;
+  color: #c8c3ff;
+}
+
+.oa-main-nav {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  background: rgba(7, 4, 77, 0.55);
+  padding: 4px;
+  border-radius: 999px;
+  border: 1px solid rgba(181, 174, 254, 0.24);
+}
+
+.oa-main-tab-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 16px;
+  border-radius: 999px;
+  border: none;
+  background: transparent;
+  color: #dcd8ff;
+  font-family: inherit;
+  font-size: 13.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.16s ease;
+}
+
+.oa-main-tab-btn:hover {
+  color: #ffffff;
+  background: rgba(165, 157, 255, 0.18);
+}
+
+.oa-main-tab-btn.oa-is-active {
+  background: var(--oa-periwinkle);
+  color: var(--oa-periwinkle-text);
+  font-weight: 700;
+  box-shadow: 0 2px 10px rgba(7, 4, 77, 0.3);
+}
+
+.oa-header-utilities {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.oa-util-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(181, 174, 254, 0.28);
+  background: rgba(156, 148, 250, 0.14);
+  color: #ffffff;
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.oa-util-btn:hover:not(:disabled) {
+  background: var(--oa-indigo-mid);
+  border-color: var(--oa-periwinkle);
+}
+
+.oa-util-btn.oa-is-active,
+.oa-util-btn.oa-lock-active {
+  background: var(--oa-periwinkle);
+  color: var(--oa-periwinkle-text);
+  border-color: var(--oa-periwinkle);
+}
+
+.oa-util-btn:disabled {
+  opacity: 0.38;
+  cursor: not-allowed;
+}
+
+/* Tier 2: Crisp White / Lavender Sub-Bar */
+.oa-sub-nav-bar {
+  background: var(--oa-subbar-bg);
+  border-bottom: 1px solid var(--oa-border);
+  padding: 8px 20px;
+}
+
+.oa-sub-nav-inner {
+  max-width: 1680px;
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.oa-sub-pills-group {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  overflow-x: auto;
+}
+
+.oa-sub-pill-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 15px;
+  border-radius: 999px;
+  border: 1px solid var(--oa-border);
+  background: var(--oa-pill-idle-bg);
+  color: var(--oa-pill-idle-text);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.15s ease;
+}
+
+.oa-sub-pill-btn:hover {
+  border-color: var(--oa-indigo-mid);
+}
+
+.oa-sub-pill-btn.oa-is-active {
+  background: var(--oa-pill-active-bg);
+  color: var(--oa-pill-active-text);
+  border-color: var(--oa-pill-active-bg);
+  font-weight: 700;
+  box-shadow: 0 3px 10px rgba(13, 10, 110, 0.22);
+}
+
+/* ============================================================================
+   Collapsible Fintech Bento Overview Drawer (Royal Navy & Periwinkle)
+   ============================================================================ */
+.oa-erudia-bento-shell {
+  background: linear-gradient(135deg, #080552 0%, #120e78 58%, #211ca3 100%);
+  border-radius: 22px;
+  padding: 16px;
+  margin-bottom: 16px;
+  border: 1px solid rgba(165, 157, 255, 0.3);
+  box-shadow: 0 12px 28px rgba(8, 5, 82, 0.22);
+}
+
+.oa-erudia-bento-grid {
+  display: grid;
+  grid-template-columns: 1.15fr 1.15fr 1fr;
+  gap: 14px;
+  align-items: stretch;
+}
+
+.oa-bento-white-card {
+  background: #ffffff;
+  color: #0c095c;
+  border-radius: 18px;
+  padding: 16px 18px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+#ocean-admin-app.oa-theme-eyecare .oa-bento-white-card {
+  background: #2c2b59;
+  color: #f4f3ff;
+}
+
+.oa-bento-kpi-row {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(91, 82, 214, 0.16);
+}
+
+.oa-bento-kpi-item {
+  background: #f2f1ff;
+  border-radius: 14px;
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+#ocean-admin-app.oa-theme-eyecare .oa-bento-kpi-item {
+  background: #212045;
+}
+
+.oa-kpi-dot-badge {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+}
+
+.oa-bento-donut-card {
+  background: linear-gradient(145deg, #4b42c8 0%, #645ae0 100%);
+  color: #ffffff;
+  border-radius: 18px;
+  padding: 16px 18px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+
+.oa-donut-layout {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-top: 6px;
+}
+
+.oa-donut-legend {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 12px;
+}
+
+.oa-donut-legend-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.oa-legend-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  display: inline-block;
+  margin-right: 6px;
+}
+
+.oa-bento-right-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.oa-bento-lime-card {
+  flex: 1;
+  background: linear-gradient(135deg, #9c94fa 0%, #b1aaff 100%);
+  color: #08054d;
+  border-radius: 18px;
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+
+.oa-bento-teal-card {
+  flex: 1;
+  background: linear-gradient(135deg, #0d0a6e 0%, #1d1896 100%);
+  color: #ffffff;
+  border-radius: 18px;
+  padding: 14px 16px;
+  border: 1px solid rgba(181, 174, 254, 0.25);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+
+.oa-circle-arrow-btn {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  border: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 15px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+/* ============================================================================
+   Spacious Main Workspace (Slim 410px Editor + Wide A4 Desk OR Full-Width A4)
+   ============================================================================ */
+.oa-workspace-wrap {
+  max-width: 1680px;
+  margin: 0 auto;
+  padding: 14px 18px 34px;
+}
+
+.oa-split-layout {
+  display: grid;
+  grid-template-columns: minmax(340px, 415px) minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+
+.oa-split-layout.oa-paper-only {
+  grid-template-columns: 1fr;
+}
+
+.oa-editor-panel {
+  background: var(--oa-bg-card);
+  border: 1px solid var(--oa-border);
+  border-radius: 18px;
+  padding: 16px;
+  box-shadow: var(--oa-shadow-card);
+}
+
+/* Signature Fintech Dark Navy Card Header Bar (like BALANCE / DATE cards) */
+.oa-panel-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 14px;
+  margin: -4px -4px 14px -4px;
+  background: var(--oa-panel-header-grad);
+  color: #ffffff;
+  border-radius: 13px;
+  border-bottom: none;
+  flex-wrap: wrap;
+}
+
+.oa-panel-title {
+  font-size: 14px;
+  font-weight: 700;
+  margin: 0;
+  color: #ffffff;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.oa-form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.oa-form-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.oa-form-field.oa-col-span-2 {
+  grid-column: span 2;
+}
+
+.oa-field-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--oa-text-secondary);
+}
+
+/* Inline Sub-Mode Bar inside Editor or A4 Desk */
+.oa-submode-strip {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+
+/* Buttons — Pill-style Deep Royal Navy Primary (like LOGIN button) */
+.oa-btn-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 8px 18px;
+  border-radius: 999px;
+  border: none;
+  background: var(--oa-primary-bg);
+  color: var(--oa-primary-text);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: 0 3px 10px rgba(13, 10, 110, 0.22);
+  transition: background-color 0.15s ease, transform 0.12s ease;
+}
+
+.oa-btn-primary:hover:not(:disabled) {
+  background: var(--oa-primary-hover);
+  transform: translateY(-1px);
+}
+
+.oa-btn-matte {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  color: #ffffff;
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: opacity 0.15s ease;
+}
+
+.oa-btn-matte:hover:not(:disabled) {
+  opacity: 0.92;
+}
+
+.oa-btn-matte-pdf {
+  background: var(--oa-matte-pdf);
+}
+
+.oa-btn-matte-print {
+  background: var(--oa-matte-print);
+}
+
+.oa-btn-matte-danger {
+  background: var(--oa-matte-danger);
+  padding: 4px 10px;
+  font-size: 11.5px;
+}
+
+.oa-btn-ghost {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--oa-border-strong);
+  background: var(--oa-bg-card-subtle);
+  color: var(--oa-text-main);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.oa-btn-ghost:hover:not(:disabled) {
+  border-color: var(--oa-indigo-mid);
+}
+
+.oa-btn-ghost.oa-is-selected {
+  background: var(--oa-pill-active-bg);
+  color: var(--oa-pill-active-text);
+  border-color: var(--oa-pill-active-bg);
+}
+
+.oa-desk-zoom-btn {
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(181, 174, 254, 0.34);
+  background: rgba(156, 148, 250, 0.16);
+  color: #ffffff;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.oa-desk-zoom-btn.oa-is-on {
+  background: var(--oa-periwinkle);
+  color: var(--oa-periwinkle-text);
+  border-color: var(--oa-periwinkle);
+}
+
+.oa-status-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.oa-status-pill.oa-paid-income {
+  background: #e1ddff;
+  color: #1a1487;
+}
+
+.oa-status-pill.oa-overdue-expense {
+  background: #ffe1e8;
+  color: #9f1239;
+}
+
+/* ============================================================================
+   Rule 13: Zero-Raw-Marker WYSIWYG Editor (KhmerRichTextarea)
+   ============================================================================ */
+.oa-wysiwyg-box {
+  border: 1px solid var(--oa-border);
+  border-radius: 12px;
+  overflow: hidden;
+  background: var(--oa-bg-input);
+}
+
+.oa-wysiwyg-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 5px 10px;
+  background: var(--oa-bg-card-subtle);
+  border-bottom: 1px solid var(--oa-border);
+}
+
+.oa-wysiwyg-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  border: 1px solid var(--oa-border-strong);
+  background: var(--oa-bg-card);
+  color: var(--oa-text-main);
+  font-family: inherit;
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.oa-wysiwyg-surface {
+  min-height: 76px;
+  max-height: 200px;
+  overflow-y: auto;
+  padding: 8px 11px;
+  font-size: 13.5px;
+  line-height: 1.7;
+  color: var(--oa-text-main);
+  outline: none;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.oa-wysiwyg-surface strong,
+.oa-wysiwyg-surface b {
+  font-weight: 700;
+  font-synthesis: weight style;
+}
+
+.oa-wysiwyg-surface [data-fmt='moul'] {
+  font-family: 'Khmer OS Muol Light', 'Moul', serif;
+  font-weight: 400;
+}
+
+.oa-items-list {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  max-height: 310px;
+  overflow-y: auto;
+  margin-top: 10px;
+}
+
+.oa-item-row-card {
+  background: var(--oa-bg-card-subtle);
+  border: 1px solid var(--oa-border);
+  border-radius: 13px;
+  padding: 9px 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+/* ============================================================================
+   Rule 11, 12, 14, 15, 16: A4 Paper Desk — Portrait (794px) & Landscape (1123px)
+   ============================================================================ */
+.oa-a4-desk-panel {
+  background: var(--oa-bg-desk);
+  border: 1px solid var(--oa-border);
+  border-radius: 18px;
+  padding: 12px 14px;
+  box-shadow: var(--oa-shadow-card);
+}
+
+.oa-a4-desk-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 12px;
+  padding: 9px 14px;
+  background: var(--oa-panel-header-grad);
+  color: #ffffff;
+  border-radius: 13px;
+  flex-wrap: wrap;
+}
+
+.oa-a4-viewport {
+  width: 100%;
+  overflow-x: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 6px 0 14px;
+}
+
+/* Rule 15: 100% Pure White A4 Paper Guard */
+.printable-document,
+.admin-a4-page-sheet {
+  background: #ffffff !important;
+  color: #000000 !important;
+  box-shadow: 0 10px 28px rgba(13, 10, 110, 0.2);
+  position: relative;
+  font-family: 'Khmer OS Siemreap', 'Siemreap', 'Battambang', serif;
+  font-size: 14px;
+  line-height: 1.85;
+  font-synthesis: weight style;
+}
+
+.admin-a4-page-sheet.oa-portrait {
+  width: 794px;
+  min-width: 794px;
+  min-height: 1123px;
+  padding: 44px 48px;
+}
+
+.admin-a4-page-sheet.oa-landscape {
+  width: 1123px;
+  min-width: 1123px;
+  min-height: 794px;
+  padding: 34px 42px;
+}
+
+.admin-a4-page-sheet strong,
+.admin-a4-page-sheet b,
+.printable-document strong,
+.printable-document b {
+  font-weight: 700;
+  font-synthesis: weight style;
+  color: #000000 !important;
+}
+
+.admin-a4-page-sheet [data-fmt='moul'],
+.printable-document [data-fmt='moul'],
+.oa-moul-heading {
+  font-family: 'Khmer OS Muol Light', 'Moul', serif;
+  font-weight: 400;
+  color: #000000 !important;
+}
+
+/* Dotted underline fill-in span (for លិខិតស្នើសុំធ្វើចេតិយ) */
+.oa-dotted-val {
+  display: inline-block;
+  border-bottom: 1px dotted #000000;
+  padding: 0 10px;
+  min-width: 72px;
+  text-align: center;
+  line-height: 1.45;
+  font-weight: 600;
+}
+
+/* Rule 14: Hidden DOM Measurement Probe */
+.admin-a4-measure-probe {
+  position: fixed;
+  left: -9999px;
+  top: 0;
+  visibility: hidden;
+  pointer-events: none;
+  font-family: 'Khmer OS Siemreap', 'Siemreap', 'Battambang', serif;
+  font-size: 14px;
+  line-height: 1.85;
+}
+
+/* Rule 11: Single-Sided 0.55px Table Hairlines (Screen === Export Guard) */
+.printable-document table,
+.admin-a4-page-sheet table {
+  width: 100%;
+  border-collapse: separate !important;
+  border-spacing: 0 !important;
+  border-top: 0.55px solid #4b5563 !important;
+  border-left: 0.55px solid #4b5563 !important;
+  border-right: none !important;
+  border-bottom: none !important;
+  margin: 10px 0;
+  background: #ffffff !important;
+  color: #000000 !important;
+}
+
+.printable-document th,
+.printable-document td,
+.admin-a4-page-sheet th,
+.admin-a4-page-sheet td {
+  border-top: none !important;
+  border-left: none !important;
+  border-right: 0.55px solid #4b5563 !important;
+  border-bottom: 0.55px solid #4b5563 !important;
+  padding: 5px 8px;
+  font-size: 13px;
+  line-height: 1.55;
+  color: #000000 !important;
+  vertical-align: middle;
+}
+
+.printable-document th,
+.admin-a4-page-sheet th {
+  background-color: #f3f4f6 !important;
+  font-weight: 700;
+  text-align: center;
+}
+
+/* ============================================================================
+   Authentic Excel 2026 Budget Sheet Geometry (Scoped strictly to .oa-excel-budget-sheet)
+   Matches measured margins (0.25in L/R), font sizes (11pt/12pt/9.5pt), row heights (22-28px),
+   and Rule 11 single-sided 0.55px hairlines so Screen === PDF 100%.
+   ============================================================================ */
+.admin-a4-page-sheet.oa-landscape.oa-excel-budget-sheet {
+  padding: 22px 24px 18px;
+}
+
+.admin-a4-page-sheet.oa-portrait.oa-excel-budget-sheet {
+  padding: 30px 24px 22px;
+}
+
+.oa-excel-budget-sheet .oa-a4-kingdom-title {
+  font-size: 14.7px;
+  line-height: 1.52;
+}
+
+.oa-excel-budget-sheet .oa-header-left-block > div {
+  font-size: 14.5px !important;
+  line-height: 1.5;
+}
+
+.oa-landscape.oa-excel-budget-sheet .oa-a4-doc-title {
+  font-size: 16px;
+  line-height: 1.45;
+  margin: 0 0 6px;
+}
+
+.oa-portrait.oa-excel-budget-sheet .oa-a4-doc-title {
+  font-size: 14.7px;
+  line-height: 1.45;
+  margin: 2px 0 8px;
+}
+
+.printable-document .oa-excel-table,
+.admin-a4-page-sheet .oa-excel-table {
+  table-layout: fixed;
+  margin: 6px 0;
+}
+
+/* Authentic Excel 2026 Budget Table Header: Crisp Pure White 11pt matching source workbook */
+.printable-document .oa-excel-table th,
+.admin-a4-page-sheet .oa-excel-table th {
+  background-color: #ffffff !important;
+  font-weight: 400;
+  font-size: 14px;
+  line-height: 1.28;
+  padding: 3px 3px;
+}
+
+/* Compact Excel Row Heights for Monthly Ledger (16.8–18.6pt -> ~22-24px/row so 21 rows fit 1 A4 page) */
+.printable-document .oa-excel-ledger-table td,
+.admin-a4-page-sheet .oa-excel-ledger-table td {
+  font-size: 12.5px;
+  line-height: 1.28;
+  padding: 2px 5px;
+}
+
+.printable-document .oa-excel-ledger-table td.oa-excel-num,
+.admin-a4-page-sheet .oa-excel-ledger-table td.oa-excel-num {
+  white-space: nowrap;
+  font-size: 12px;
+  padding: 2px 4px;
+}
+
+/* Unified Single-Box Excel Table for EOM Bank Portrait Sheet (A2:E25) */
+.printable-document .oa-excel-eom-table td,
+.admin-a4-page-sheet .oa-excel-eom-table td {
+  font-size: 12.5px;
+  line-height: 1.34;
+  padding: 3px 6px;
+}
+
+.printable-document .oa-excel-eom-table td.oa-excel-eom-section-row,
+.admin-a4-page-sheet .oa-excel-eom-table td.oa-excel-eom-section-row {
+  font-size: 14.5px;
+  line-height: 1.45;
+  padding: 4px 14px;
+  text-align: left;
+}
+
+.printable-document .oa-excel-eom-table td.oa-excel-num,
+.admin-a4-page-sheet .oa-excel-eom-table td.oa-excel-num {
+  white-space: nowrap;
+  font-size: 12.5px;
+  padding: 3px 5px;
+}
+
+/* Annual Tracking Sheet (Excel 10pt / 21.6pt row height -> ~28px) */
+.printable-document .oa-excel-annual-table td,
+.admin-a4-page-sheet .oa-excel-annual-table td {
+  font-size: 13px;
+  line-height: 1.38;
+  padding: 4px 5px;
+}
+
+.printable-document .oa-excel-annual-table td.oa-excel-num,
+.admin-a4-page-sheet .oa-excel-annual-table td.oa-excel-num {
+  white-space: nowrap;
+  font-size: 12.5px;
+  padding: 4px 5px;
+}
+
+/* Authentic Excel 2026 Voucher No. Color: Red (#FF0000) for Expense vouchers, Black for Income */
+.printable-document .oa-excel-table td.oa-voucher-expense,
+.admin-a4-page-sheet .oa-excel-table td.oa-voucher-expense {
+  color: #ff0000 !important;
+}
+
+.oa-a4-kingdom-header {
+  text-align: center;
+  margin-bottom: 4px;
+}
+
+.oa-a4-kingdom-title {
+  font-family: 'Khmer OS Muol Light', 'Moul', serif;
+  font-size: 15.5px;
+  line-height: 1.75;
+  margin: 0;
+}
+
+.oa-a4-doc-title {
+  text-align: center;
+  font-family: 'Khmer OS Muol Light', 'Moul', serif;
+  font-size: 16px;
+  margin: 8px 0 14px;
+  line-height: 1.75;
+}
+
+.oa-a4-paragraph {
+  margin-bottom: 9px;
+  text-indent: 42px;
+  text-align: left;
+}
+
+.oa-a4-paragraph.continuationNoIndent {
+  text-indent: 0;
+}
+
+.oa-a4-signatures-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 20px;
+  margin-top: 22px;
+  text-align: center;
+}
+
+/* ============================================================================
+   Chronological Year Archive Portal (Logo Click -> Year Cards Grid)
+   ============================================================================ */
+.oa-year-portal-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.oa-year-portal-hero {
+  background: var(--oa-banner-grad);
+  color: #ffffff;
+  border-radius: 20px;
+  padding: 18px 22px;
+  border: 1px solid rgba(181, 174, 254, 0.28);
+  box-shadow: 0 10px 26px rgba(7, 4, 77, 0.2);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
+.oa-year-portal-hero-left {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.oa-year-hero-emblem {
+  width: 50px;
+  height: 50px;
+  border-radius: 50%;
+  background: var(--oa-periwinkle);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  box-shadow: 0 0 0 4px rgba(165, 157, 255, 0.26);
+}
+
+.oa-year-portal-title {
+  margin: 0;
+  font-family: 'Khmer OS Muol Light', 'Moul', serif;
+  font-size: 16.5px;
+  font-weight: 400;
+  color: #ffffff;
+}
+
+.oa-year-portal-subtitle {
+  margin: 4px 0 0;
+  font-size: 12.5px;
+  color: #d7d3ff;
+  line-height: 1.55;
+}
+
+.oa-year-back-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 16px;
+  border-radius: 999px;
+  border: 1px solid rgba(181, 174, 254, 0.36);
+  background: rgba(156, 148, 250, 0.18);
+  color: #ffffff;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.oa-year-back-btn:hover {
+  background: var(--oa-periwinkle);
+  color: var(--oa-periwinkle-text);
+  border-color: var(--oa-periwinkle);
+}
+
+.oa-year-cards-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(305px, 1fr));
+  gap: 16px;
+  align-items: stretch;
+}
+
+.oa-year-card {
+  background: var(--oa-bg-card);
+  border: 1.5px solid var(--oa-border);
+  border-radius: 20px;
+  overflow: hidden;
+  box-shadow: var(--oa-shadow-card);
+  display: flex;
+  flex-direction: column;
+  transition: transform 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease;
+}
+
+.oa-year-card:hover {
+  transform: translateY(-2px);
+  border-color: var(--oa-periwinkle);
+}
+
+.oa-year-card.oa-year-card-active {
+  border-color: var(--oa-indigo-mid);
+  box-shadow: 0 0 0 3px rgba(156, 148, 250, 0.25), var(--oa-shadow-card);
+}
+
+.oa-year-card-head {
+  padding: 14px 18px;
+  color: #ffffff;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.oa-year-head-latest {
+  background: linear-gradient(135deg, #09065a 0%, #17128c 65%, #372fb8 100%);
+}
+
+.oa-year-head-archive {
+  background: linear-gradient(135deg, #211d66 0%, #373287 100%);
+}
+
+.oa-year-card-eyebrow {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #d7d3ff;
+}
+
+.oa-year-card-number {
+  margin: 2px 0 0;
+  font-family: 'Khmer OS Muol Light', 'Moul', serif;
+  font-size: 20px;
+  font-weight: 400;
+  color: #ffffff;
+}
+
+.oa-year-open-pill {
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--oa-periwinkle);
+  color: var(--oa-periwinkle-text);
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.oa-year-card-body {
+  padding: 16px 18px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  flex: 1;
+}
+
+.oa-year-balance-box {
+  background: var(--oa-bg-card-subtle);
+  border: 1px solid var(--oa-border);
+  border-radius: 14px;
+  padding: 11px 14px;
+}
+
+.oa-year-balance-label {
+  display: block;
+  font-size: 11.5px;
+  color: var(--oa-text-muted);
+  font-weight: 600;
+}
+
+.oa-year-balance-riel {
+  font-size: 18px;
+  font-weight: 800;
+  color: var(--oa-text-main);
+  margin-top: 2px;
+}
+
+.oa-year-balance-usd {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--oa-text-secondary);
+}
+
+.oa-year-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.oa-year-kpi-tile {
+  background: var(--oa-bg-card-subtle);
+  border-radius: 12px;
+  padding: 9px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.oa-year-kpi-label {
+  font-size: 11px;
+  color: var(--oa-text-muted);
+}
+
+.oa-year-kpi-val {
+  font-size: 13px;
+  color: var(--oa-text-main);
+}
+
+.oa-year-kpi-sub {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--oa-text-secondary);
+}
+
+.oa-year-kpi-sub.oa-is-expense {
+  color: #e11d48;
+}
+
+#ocean-admin-app.oa-theme-eyecare .oa-year-kpi-sub.oa-is-expense {
+  color: #fda4af;
+}
+
+.oa-year-tags-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.oa-year-meta-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: var(--oa-pill-idle-bg);
+  color: var(--oa-pill-idle-text);
+  border: 1px solid var(--oa-border);
+  font-size: 11.5px;
+  font-weight: 600;
+}
+
+.oa-year-quick-links {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-top: auto;
+}
+
+.oa-year-quick-chip {
+  flex: 1;
+  min-width: 80px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 5px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--oa-border-strong);
+  background: transparent;
+  color: var(--oa-text-main);
+  font-family: inherit;
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.14s ease;
+}
+
+.oa-year-quick-chip:hover {
+  background: var(--oa-pill-active-bg);
+  color: var(--oa-pill-active-text);
+  border-color: var(--oa-pill-active-bg);
+}
+
+.oa-year-enter-btn {
+  width: 100%;
+  padding: 10px 16px;
+}
+
+/* Create New Year Dashed Card */
+.oa-year-card-create {
+  border-style: dashed;
+  border-width: 2px;
+  border-color: var(--oa-border-strong);
+  background: var(--oa-bg-card-subtle);
+}
+
+.oa-year-create-inner {
+  padding: 20px 18px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 10px;
+  flex: 1;
+  justify-content: center;
+}
+
+.oa-year-create-icon {
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  background: var(--oa-periwinkle);
+  color: var(--oa-periwinkle-text);
+  font-size: 28px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.oa-year-create-title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--oa-text-main);
+}
+
+.oa-year-create-desc {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.6;
+  color: var(--oa-text-muted);
+}
+
+.oa-year-create-form {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  text-align: left;
+  margin-top: 4px;
+}
+
+.oa-year-error-text {
+  font-size: 12px;
+  font-weight: 700;
+  color: #e11d48;
+}
+
+#ocean-admin-app.oa-theme-eyecare .oa-year-error-text {
+  color: #fda4af;
+}
+
+/* Mobile View Switcher — Signature Periwinkle & Deep Navy Pill Toggle */
+.oa-mobile-mode-switcher {
+  display: none;
+  margin-bottom: 10px;
+  background: var(--oa-periwinkle-soft);
+  border: 1px solid var(--oa-border-strong);
+  border-radius: 999px;
+  padding: 4px;
+  gap: 6px;
+}
+
+.oa-mobile-mode-switcher .oa-sub-pill-btn:not(.oa-is-active) {
+  background: transparent;
+}
+
+#ocean-admin-app.oa-theme-eyecare .oa-mobile-mode-switcher {
+  background: #171636;
+  border-color: var(--oa-border);
+}
+
+@media (max-width: 1180px) {
+  .oa-erudia-bento-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 1080px) {
+  .oa-split-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .oa-mobile-mode-switcher {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .oa-top-banner {
+    padding: 9px 12px;
+  }
+
+  .oa-sub-nav-bar {
+    padding: 8px 12px;
+  }
+
+  .oa-workspace-wrap {
+    padding: 10px 8px 26px;
+  }
+
+  .oa-form-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .oa-form-field.oa-col-span-2 {
+    grid-column: span 1;
+  }
+
+  .oa-year-portal-hero {
+    padding: 14px 14px;
+  }
+
+  .oa-year-portal-title {
+    font-size: 14.5px;
+  }
+
+  .oa-year-cards-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .oa-year-back-btn {
+    width: 100%;
+    justify-content: center;
+  }
+}
+
+@media print {
+  body * {
+    visibility: hidden;
+  }
+
+  .admin-a4-page-sheet,
+  .admin-a4-page-sheet * {
+    visibility: visible;
+  }
+
+  .admin-a4-page-sheet {
+    position: absolute;
+    left: 0;
+    top: 0;
+    box-shadow: none !important;
+    margin: 0 !important;
+  }
+}

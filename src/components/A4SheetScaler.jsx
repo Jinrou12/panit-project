@@ -1,0 +1,294 @@
+import React, { useEffect, useRef, useState } from 'react';
+import { exportA4SheetToPdf, printA4Sheet } from '../utils/pdfExporter';
+
+// Authentic vector glyph outline of character "3" from the official "Tacteing" (By Om Mony) font,
+// mirror-balanced across center X=1196.5 (viewBox 0..2393) with uniform left/right tail thickness
+const TACTEING_CHAR_3_PATH =
+  'M1144 33L1185 4Q1213 8 1223 11Q1244 18 1249 37Q1273 2 1318 2Q1331 2 1343 5L1353 12Q1342 23 1335 30Q1320 44 1324 56Q1321 47 1309.5 40Q1298 33 1286 33Q1280 33 1270 37Q1259 48 1259 59Q1259 63 1263 71Q1273 84 1292 84Q1301 84 1308 80L1317 70L1359 110Q1341 115 1330.5 117Q1320 119 1307 119Q1289 119 1277 111L1258 85Q1246 96 1235 107Q1222 117 1207 119Q1185 119 1180 118Q1156 113 1144 89Q1127 122 1081 122Q1062 122 1048 115L1043 112Q1053 102 1064 90Q1075 78 1073 65Q1078 74 1087.5 81Q1097 88 1107 88Q1117 88 1124 81Q1127 76 1131 70Q1135 64 1135 59Q1135 51 1127 47Q1116 36 1102 36Q1095 36 1090 38.5Q1085 41 1082.5 49Q1080 57 1073 55Q1074 42 1063.5 29Q1053 16 1042 14Q1055 8 1065 5.5Q1075 3 1087 3Q1097 3 1106 6ZM1241 48Q1233 17 1194 17Q1161 17 1151 43Q1150 48 1150 58Q1150 75 1154.5 86.5Q1159 98 1174 104Q1189 110 1202 110Q1211 110 1218 106.5Q1225 103 1229.5 93Q1234 83 1238.5 74.5Q1243 66 1243 59Q1243 56 1241 48ZM1182 38Q1192 38 1203 38Q1221 38 1223 53Q1226 79 1207 86Q1184 89 1173 73Q1172 67 1173 56.5Q1174 46 1182 38ZM918 7Q928 6 933 6Q946 6 952 16L944 40Q904 44 850 44L838 44Q820 44 801.5 44Q783 44 765 43L755 43Q775 39 794.5 38Q814 37 841 37Q857 37 873.5 37.5Q890 38 907 38Q909 34 910 22Q911 10 918 7ZM723 29Q727 23 732 23Q738 23 741.5 30.5Q745 38 742 44Q735 51 725 49Q723 48 723 29ZM1033 28L1054 55Q1057 71 1045 85.5Q1033 100 1018 103Q1003 106 988 88Q978 77 973 75Q930 71 870.5 69Q811 67 753 67Q712 67 670.5 67.5Q629 68 588 68Q585 80 576.5 83.5Q568 87 553 87L537 68L0 68L0 59L540 59Q548 42 567 42Q575 42 581 48Q579 54 584.5 59.5Q590 65 595 63L942 59Q961 64 981.5 42.5Q1002 21 1013 21Q1022 21 1033 28ZM674 42Q674 31 686 31Q695 31 699 38Q701 42 698 45Q695 48 692 51Q679 53 674 42ZM680 78Q698 74 696 88Q698 96 686 101Q679 97 675 96ZM731 78Q735 76 747 88Q747 100 740 104L723 97ZM938 88L953 100Q950 108 948 114Q946 120 938 122Q924 126 913.5 116Q903 106 908 93L756 87Q785 87 813 86Q841 85 870 84Q907 84 938 88ZM1475 7Q1465 6 1460 6Q1447 6 1441 16L1449 40Q1489 44 1543 44L1555 44Q1573 44 1591.5 44Q1610 44 1628 43L1638 43Q1618 39 1598.5 38Q1579 37 1552 37Q1536 37 1519.5 37.5Q1503 38 1486 38Q1484 34 1483 22Q1482 10 1475 7ZM1670 29Q1666 23 1661 23Q1655 23 1651.5 30.5Q1648 38 1651 44Q1658 51 1668 49Q1670 48 1670 29ZM1360 28L1339 55Q1336 71 1348 85.5Q1360 100 1375 103Q1390 106 1405 88Q1415 77 1420 75Q1463 71 1522.5 69Q1582 67 1640 67Q1681 67 1722.5 67.5Q1764 68 1805 68Q1808 80 1816.5 83.5Q1825 87 1840 87L1856 68L2393 68L2393 59L1853 59Q1845 42 1826 42Q1818 42 1812 48Q1814 54 1808.5 59.5Q1803 65 1798 63L1451 59Q1432 64 1411.5 42.5Q1391 21 1380 21Q1371 21 1360 28ZM1719 42Q1719 31 1707 31Q1698 31 1694 38Q1692 42 1695 45Q1698 48 1701 51Q1714 53 1719 42ZM1713 78Q1695 74 1697 88Q1695 96 1707 101Q1714 97 1718 96ZM1662 78Q1658 76 1646 88Q1646 100 1653 104L1670 97ZM1455 88L1440 100Q1443 108 1445 114Q1447 120 1455 122Q1469 126 1479.5 116Q1490 106 1485 93L1637 87Q1608 87 1580 86Q1552 85 1523 84Q1486 84 1455 88Z';
+
+/**
+ * Official Cambodian Administrative Decorative Flourish Divider (Tacteing "3")
+ * Mirror-symmetrical vector extracted from official "Tacteing" (By Om Mony) for crisp Screen + PDF parity
+ */
+export function TacteingOrnament({ size = 'md', color = '#000000' }) {
+  const w = size === 'sm' ? 96 : 150;
+  const h = size === 'sm' ? 7 : 10;
+  return (
+    <div style={{ display: 'flex', justifyContent: 'center', margin: size === 'sm' ? '2px 0 4px' : '4px 0 10px' }}>
+      <svg
+        width={w}
+        height={h}
+        viewBox="0 0 2393 126"
+        preserveAspectRatio="xMidYMid meet"
+        fill="none"
+        xmlns="http://www.w3.org/2000/svg"
+        aria-label="3"
+      >
+        <path d={TACTEING_CHAR_3_PATH} fill={color} fillRule="nonzero" />
+      </svg>
+    </div>
+  );
+}
+
+/**
+ * Authentic Cambodian Administrative Header (Matches Wat Khemavan Word & Excel Originals)
+ * Top Center: ព្រះរាជាណាចក្រកម្ពុជា / ជាតិ សាសនា ព្រះមហាក្សត្រ + Tacteing
+ * Left Side (Optional): Pagoda / Ministry block in Khmer OS Muol Light + small Tacteing
+ */
+export function WatKhemavanHeader({
+  leftLines = ['វត្តខេមវ័ន (បឹងស្នាយ)', 'សង្កាត់សំបួរមាស ក្រុងកំពង់ចាម ខេត្តកំពង់ចាម'],
+  docNo = '',
+  showLeftBlock = true,
+  leftCentered = true,
+  leftIsMoulFirst = true,
+  showLeftTacteing
+}) {
+  const renderLeftTacteing = showLeftTacteing !== undefined ? showLeftTacteing : leftCentered;
+  return (
+    <div style={{ marginBottom: '10px' }}>
+      <div className="oa-a4-kingdom-header">
+        <p className="oa-a4-kingdom-title">ព្រះរាជាណាចក្រកម្ពុជា</p>
+        <p className="oa-a4-kingdom-title">ជាតិ សាសនា ព្រះមហាក្សត្រ</p>
+        <TacteingOrnament size="md" />
+      </div>
+
+      {showLeftBlock && leftLines && leftLines.length > 0 && (
+        <div
+          className="oa-header-left-block"
+          style={{
+            display: 'inline-block',
+            textAlign: leftCentered ? 'center' : 'left',
+            marginTop: '-12px',
+            marginBottom: '6px',
+            lineHeight: 1.65
+          }}
+        >
+          {leftLines.map((line, i) => (
+            <div
+              key={i}
+              className={i === 0 && leftIsMoulFirst ? 'oa-moul-heading' : ''}
+              style={{
+                fontSize: i === 0 && leftIsMoulFirst ? '13.5px' : '12.5px',
+                fontWeight: i === 0 && !leftIsMoulFirst ? 700 : 400
+              }}
+            >
+              {line}
+            </div>
+          ))}
+          {docNo && <div style={{ fontSize: '12.5px', marginTop: '1px' }}>{docNo}</div>}
+          {renderLeftTacteing && <TacteingOrnament size="sm" />}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/**
+ * Rule 11, 15, 16: Responsive A4 Sheet Scaler supporting BOTH:
+ *  - orientation="portrait"  (794px x 1123px)
+ *  - orientation="landscape" (1123px x 794px)
+ * With automatic fit scaling, 60fps Pinch-to-Zoom, and exact Print / PDF Export.
+ */
+export default function A4SheetScaler({
+  title,
+  pdfFileName = 'ឯកសាររដ្ឋបាល-A4.pdf',
+  orientation = 'portrait',
+  headerControls = null,
+  sheetClassName = '',
+  children
+}) {
+  const isLandscape = orientation === 'landscape';
+  const paperWidth = isLandscape ? 1123 : 794;
+  const paperMinHeight = isLandscape ? 794 : 1123;
+
+  const viewportRef = useRef(null);
+  const scalerBoxRef = useRef(null);
+  const sheetRef = useRef(null);
+  const [scale, setScale] = useState(1);
+  const [autoFit, setAutoFit] = useState(true);
+  const [isExporting, setIsExporting] = useState(false);
+
+  const pinchStateRef = useRef({
+    initialDistance: null,
+    initialScale: 1,
+    currentScale: 1
+  });
+
+  useEffect(() => {
+    const computeFitScale = () => {
+      if (!autoFit || !viewportRef.current) return;
+      const availWidth = viewportRef.current.clientWidth - 20;
+      if (availWidth > 100 && availWidth < paperWidth) {
+        const next = Math.max(0.32, Math.min(1, Number((availWidth / paperWidth).toFixed(3))));
+        setScale(next);
+        pinchStateRef.current.currentScale = next;
+      } else {
+        setScale(1);
+        pinchStateRef.current.currentScale = 1;
+      }
+    };
+
+    computeFitScale();
+    const ro = new ResizeObserver(() => computeFitScale());
+    if (viewportRef.current) ro.observe(viewportRef.current);
+    window.addEventListener('resize', computeFitScale);
+    return () => {
+      ro.disconnect();
+      window.removeEventListener('resize', computeFitScale);
+    };
+  }, [autoFit, paperWidth]);
+
+  const handleTouchStart = (e) => {
+    if (e.touches.length === 2) {
+      const dx = e.touches[0].clientX - e.touches[1].clientX;
+      const dy = e.touches[0].clientY - e.touches[1].clientY;
+      pinchStateRef.current.initialDistance = Math.hypot(dx, dy);
+      pinchStateRef.current.initialScale = pinchStateRef.current.currentScale || scale;
+      setAutoFit(false);
+    }
+  };
+
+  const handleTouchMove = (e) => {
+    if (e.touches.length === 2 && pinchStateRef.current.initialDistance) {
+      const dx = e.touches[0].clientX - e.touches[1].clientX;
+      const dy = e.touches[0].clientY - e.touches[1].clientY;
+      const dist = Math.hypot(dx, dy);
+      const ratio = dist / pinchStateRef.current.initialDistance;
+      const nextScale = Math.max(0.32, Math.min(1.5, pinchStateRef.current.initialScale * ratio));
+      pinchStateRef.current.currentScale = nextScale;
+
+      if (scalerBoxRef.current) {
+        scalerBoxRef.current.style.transform = `scale(${nextScale})`;
+      }
+    }
+  };
+
+  const handleTouchEnd = () => {
+    if (pinchStateRef.current.initialDistance) {
+      pinchStateRef.current.initialDistance = null;
+      setScale(Number(pinchStateRef.current.currentScale.toFixed(2)));
+    }
+  };
+
+  const adjustZoom = (delta) => {
+    setAutoFit(false);
+    setScale((prev) => {
+      const next = Math.max(0.35, Math.min(1.4, Number((prev + delta).toFixed(2))));
+      pinchStateRef.current.currentScale = next;
+      return next;
+    });
+  };
+
+  const handleDownloadPdf = async () => {
+    if (!sheetRef.current || isExporting) return;
+    setIsExporting(true);
+    try {
+      await exportA4SheetToPdf(sheetRef.current, pdfFileName, orientation);
+    } finally {
+      setIsExporting(false);
+    }
+  };
+
+  return (
+    <div className="oa-a4-desk-panel">
+      <div className="oa-a4-desk-toolbar">
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+          <span style={{ fontWeight: 700, fontSize: '13.5px', color: '#ffffff' }}>
+            📄 {title || 'ក្រដាស A4'}
+          </span>
+          <span
+            style={{
+              fontSize: '11px',
+              fontWeight: 700,
+              padding: '2px 10px',
+              borderRadius: '999px',
+              background: '#a59dff',
+              color: '#08054d'
+            }}
+          >
+            {isLandscape ? 'A4 ផ្ដេក (Landscape)' : 'A4 បញ្ឈរ (Portrait)'}
+          </span>
+          {headerControls}
+        </div>
+
+        <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
+          <button
+            type="button"
+            className="oa-desk-zoom-btn"
+            onClick={() => adjustZoom(-0.1)}
+            title="បង្រួម"
+          >
+            −
+          </button>
+          <button
+            type="button"
+            className={`oa-desk-zoom-btn ${autoFit ? 'oa-is-on' : ''}`}
+            onClick={() => setAutoFit(true)}
+            title="តម្រូវស្វ័យប្រវត្តិ"
+          >
+            {Math.round(scale * 100)}%
+          </button>
+          <button
+            type="button"
+            className="oa-desk-zoom-btn"
+            onClick={() => adjustZoom(0.1)}
+            title="ពង្រីក"
+          >
+            +
+          </button>
+
+          <button
+            type="button"
+            className="oa-btn-matte oa-btn-matte-print"
+            onClick={() => printA4Sheet(sheetRef.current, orientation)}
+          >
+            🖨️ បោះពុម្ព
+          </button>
+          <button
+            type="button"
+            className="oa-btn-matte oa-btn-matte-pdf"
+            onClick={handleDownloadPdf}
+            disabled={isExporting}
+          >
+            {isExporting ? '⏳ PDF...' : '📥 ទាញយក PDF'}
+          </button>
+        </div>
+      </div>
+
+      {/* Rule 14: Hidden DOM Measurement Probe */}
+      <div
+        className="admin-a4-measure-probe"
+        style={{ width: `${paperWidth}px` }}
+        aria-hidden="true"
+      />
+
+      <div
+        ref={viewportRef}
+        className="oa-a4-viewport"
+        onTouchStart={handleTouchStart}
+        onTouchMove={handleTouchMove}
+        onTouchEnd={handleTouchEnd}
+      >
+        <div
+          ref={scalerBoxRef}
+          style={{
+            width: `${paperWidth}px`,
+            transform: `scale(${scale})`,
+            transformOrigin: 'top center',
+            marginBottom: scale < 1 ? `${Math.round((scale - 1) * paperMinHeight)}px` : '0px',
+            transition: 'transform 0.12s ease-out'
+          }}
+        >
+          <div
+            ref={sheetRef}
+            className={`admin-a4-page-sheet printable-document ${
+              isLandscape ? 'oa-landscape' : 'oa-portrait'
+            } ${sheetClassName}`.trim()}
+          >
+            {children}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
