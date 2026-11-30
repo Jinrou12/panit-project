@@ -3,7 +3,7 @@ import { INITIAL_APP_STATE } from './data/initialData';
 import BudgetViews from './components/BudgetViews';
 import AdminLetterViews from './components/AdminLetterViews';
 import CeremonyViews from './components/CeremonyViews';
-import ErudiaBentoOverview from './components/ErudiaBentoOverview';
+import OverallStatisticsView from './components/OverallStatisticsView';
 import YearPortalView from './components/YearPortalView';
 import LotusIcon from './components/LotusIcon';
 import { toKhmerDigits } from './utils/khmerUtils';
@@ -49,6 +49,12 @@ const CLEAN_NAV_SECTIONS = [
       { id: 'khmer_new_year', label: 'ចូលឆ្នាំខ្មែរ', icon: '🌴' },
       { id: 'kathin', label: 'កឋិនទាន', icon: '☸️' }
     ]
+  },
+  {
+    id: 'statistics',
+    label: 'ស្ថិតិរួម',
+    icon: '📊',
+    subTabs: []
   }
 ];
 
@@ -58,14 +64,10 @@ export default function App() {
 
   // Clean UX toggles:
   // - showYearPortal opens chronological Year Archive cards when clicking the top-left Logo
-  // - showOverviewDrawer defaults to false so pages open clean & focused on the A4 document
-  // - paperOnlyMode lets PC users view A4 Portrait/Landscape full-width like Word/Excel
   const [showYearPortal, setShowYearPortal] = useState(false);
-  const [showOverviewDrawer, setShowOverviewDrawer] = useState(false);
-  const [paperOnlyMode, setPaperOnlyMode] = useState(false);
+  const [showQuickCapture, setShowQuickCapture] = useState(false);
 
-  // Mobile switcher ('a4' | 'form') & reactive viewport breakpoint
-  const [mobileTab, setMobileTab] = useState('a4');
+  // Reactive viewport breakpoint (PC: Double-Click inline edit | Mobile: Tap inline edit)
   const [isMobile, setIsMobile] = useState(() =>
     typeof window !== 'undefined' ? window.innerWidth <= 1080 : false
   );
@@ -252,6 +254,22 @@ export default function App() {
     setActiveSubTab(subTabId);
   };
 
+  const handleJumpToMonth = (monthKey) => {
+    if (monthKey) {
+      mutateActiveYearState((draft) => {
+        if (draft.incomeExpense?.monthsData?.[monthKey]) {
+          draft.incomeExpense.activeMonthKey = monthKey;
+        }
+        if (draft.incomeExpense) {
+          draft.incomeExpense.viewSubMode = 'monthly_ledger';
+        }
+      });
+    }
+    setShowYearPortal(false);
+    setActiveMainSection('budget_home');
+    setActiveSubTab('income_expense');
+  };
+
   const currentSection =
     CLEAN_NAV_SECTIONS.find((s) => s.id === activeMainSection) || CLEAN_NAV_SECTIONS[0];
 
@@ -303,26 +321,6 @@ export default function App() {
           <div className="oa-header-utilities">
             <button
               type="button"
-              className={`oa-util-btn ${showOverviewDrawer ? 'oa-is-active' : ''}`}
-              onClick={() => setShowOverviewDrawer((v) => !v)}
-              title="បើក/បិទ ផ្ទាំងសង្ខេបថវិកា និងក្រាហ្វរង្វង់"
-            >
-              📊 សង្ខេប
-            </button>
-
-            {!isMobile && (
-              <button
-                type="button"
-                className={`oa-util-btn ${paperOnlyMode ? 'oa-is-active' : ''}`}
-                onClick={() => setPaperOnlyMode((v) => !v)}
-                title="ប្ដូររវាងមើលក្រដាស A4 ពេញអេក្រង់ និងមើលទន្ទឹមគ្នាជាមួយប្រអប់កែ"
-              >
-                {paperOnlyMode ? '✍️ បើកប្រអប់កែ' : '📄 ក្រដាសពេញ'}
-              </button>
-            )}
-
-            <button
-              type="button"
               className={`oa-util-btn ${appState.isHistoricalLocked ? 'oa-lock-active' : ''}`}
               onClick={toggleHistoricalLock}
               title="ចាក់សោ ឬ បើកសិទ្ធិកែទិន្នន័យ"
@@ -344,8 +342,8 @@ export default function App() {
         </div>
       </header>
 
-      {/* TIER 2: Clean White/Lavender Sub-Navigation Bar (Hidden while viewing Year Portal) */}
-      {!showYearPortal && (
+      {/* TIER 2: Clean White/Lavender Sub-Navigation Bar (Hidden on Year Portal & single-page Statistics) */}
+      {!showYearPortal && currentSection.subTabs.length > 0 && (
         <div className="oa-sub-nav-bar">
           <div className="oa-sub-nav-inner">
             <div className="oa-sub-pills-group" role="tablist">
@@ -365,6 +363,18 @@ export default function App() {
                   </button>
                 );
               })}
+
+              {currentSection.id === 'budget_home' && !appState.isHistoricalLocked && (
+                <button
+                  type="button"
+                  className={`oa-sub-pill-btn oa-sub-scan-pill ${showQuickCapture ? 'oa-is-active' : ''}`}
+                  onClick={() => setShowQuickCapture(true)}
+                  title="ស្កេនបុង, និយាយខ្មែរ, វាយកាត់ៗ ឬ Paste ពី Telegram"
+                >
+                  <span>📇</span>
+                  <span>ស្កេន</span>
+                </button>
+              )}
             </div>
 
             <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
@@ -402,59 +412,14 @@ export default function App() {
           />
         ) : (
           <>
-            {/* Optional Collapsible Fintech Summary & Donut Chart Drawer */}
-            {showOverviewDrawer && (
-              <div style={{ marginBottom: '14px' }}>
-                <ErudiaBentoOverview
-                  appState={activeYearState}
-                  activeMainSection={activeMainSection}
-                  activeSubTab={activeSubTab}
-                  onSelectSubTab={(secId, subId) => {
-                    handleSelectSubTab(secId, subId);
-                    setShowOverviewDrawer(false);
-                  }}
-                />
-                <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: '-8px', marginBottom: '8px' }}>
-                  <button
-                    type="button"
-                    className="oa-btn-ghost"
-                    onClick={handleResetRealData}
-                    disabled={appState.isHistoricalLocked}
-                  >
-                    🔄 ទាញទិន្នន័យដើមទាំង ៩ ឯកសារឡើងវិញ
-                  </button>
-                </div>
-              </div>
-            )}
-
-            {/* Mobile 2-Tab Switcher (< 1080px only) */}
-            <div className="oa-mobile-mode-switcher">
-              <button
-                type="button"
-                className={`oa-sub-pill-btn ${mobileTab === 'a4' ? 'oa-is-active' : ''}`}
-                onClick={() => setMobileTab('a4')}
-                style={{ justifyContent: 'center', border: 'none' }}
-              >
-                📄 មើលក្រដាស A4
-              </button>
-              <button
-                type="button"
-                className={`oa-sub-pill-btn ${mobileTab === 'form' ? 'oa-is-active' : ''}`}
-                onClick={() => setMobileTab('form')}
-                style={{ justifyContent: 'center', border: 'none' }}
-              >
-                ✍️ បញ្ចូល / កែទិន្នន័យ
-              </button>
-            </div>
-
             {activeMainSection === 'budget_home' && (
               <BudgetViews
                 activeSubTab={activeSubTab}
                 appState={activeYearState}
                 mutateAppState={mutateActiveYearState}
-                paperOnlyMode={paperOnlyMode}
-                mobileTab={mobileTab}
                 isMobile={isMobile}
+                showQuickCapture={showQuickCapture}
+                onCloseQuickCapture={() => setShowQuickCapture(false)}
               />
             )}
 
@@ -463,8 +428,6 @@ export default function App() {
                 activeSubTab={activeSubTab}
                 appState={activeYearState}
                 mutateAppState={mutateActiveYearState}
-                paperOnlyMode={paperOnlyMode}
-                mobileTab={mobileTab}
                 isMobile={isMobile}
               />
             )}
@@ -474,9 +437,18 @@ export default function App() {
                 activeSubTab={activeSubTab}
                 appState={activeYearState}
                 mutateAppState={mutateActiveYearState}
-                paperOnlyMode={paperOnlyMode}
-                mobileTab={mobileTab}
                 isMobile={isMobile}
+              />
+            )}
+
+            {activeMainSection === 'statistics' && (
+              <OverallStatisticsView
+                multiYearState={appState}
+                isHistoricalLocked={appState.isHistoricalLocked}
+                onOpenYearPortal={() => setShowYearPortal(true)}
+                onJumpToMonth={handleJumpToMonth}
+                onSelectSubTab={handleSelectSubTab}
+                onResetRealData={handleResetRealData}
               />
             )}
           </>

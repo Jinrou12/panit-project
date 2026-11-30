@@ -50,6 +50,7 @@ export async function exportA4SheetToPdf(
   offscreenWrap.style.zIndex = '-1';
 
   const clone = sheetElement.cloneNode(true);
+  clone.querySelectorAll('.oa-no-print').forEach((el) => el.remove());
   clone.style.width = `${exactWidth}px`;
   clone.style.minWidth = `${exactWidth}px`;
   clone.style.minHeight = `${exactMinHeight}px`;

@@ -193,21 +193,6 @@ export default function A4SheetScaler({
     <div className="oa-a4-desk-panel">
       <div className="oa-a4-desk-toolbar">
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-          <span style={{ fontWeight: 700, fontSize: '13.5px', color: '#ffffff' }}>
-            📄 {title || 'ក្រដាស A4'}
-          </span>
-          <span
-            style={{
-              fontSize: '11px',
-              fontWeight: 700,
-              padding: '2px 10px',
-              borderRadius: '999px',
-              background: '#a59dff',
-              color: '#08054d'
-            }}
-          >
-            {isLandscape ? 'A4 ផ្ដេក (Landscape)' : 'A4 បញ្ឈរ (Portrait)'}
-          </span>
           {headerControls}
         </div>
 

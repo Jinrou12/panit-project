@@ -1,21 +1,13 @@
 import { toKhmerDigits } from './khmerUtils.js';
+import {
+  KHMER_SOLAR_MONTHS,
+  getDaysInGregorianMonth,
+  getEndOfMonthKhmerDates,
+  getMonthIndexFromKey,
+  makeMonthKey
+} from './khmerCalendar.js';
 
-const KHMER_MONTHS = [
-  'មករា',
-  'កុម្ភៈ',
-  'មីនា',
-  'មេសា',
-  'ឧសភា',
-  'មិថុនា',
-  'កក្កដា',
-  'សីហា',
-  'កញ្ញា',
-  'តុលា',
-  'វិច្ឆិកា',
-  'ធ្នូ'
-];
-
-const MONTH_LAST_DAYS = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+const KHMER_MONTHS = KHMER_SOLAR_MONTHS;
 
 /**
  * Exact Lunar Date, Solar Date & Opening Date extracted directly from
@@ -79,35 +71,197 @@ export const MONTH_2026_EXCEL_META = {
  * fresh state and existing localStorage caches without erasing any user edits.
  */
 function enrichExcel2026Parity(yearsArchive) {
-  const y2026 = yearsArchive?.['2026'];
-  if (!y2026?.incomeExpense?.monthsData) return;
-  const md = y2026.incomeExpense.monthsData;
+  if (!yearsArchive || typeof yearsArchive !== 'object') return;
 
-  Object.entries(MONTH_2026_EXCEL_META).forEach(([mKey, meta]) => {
-    const m = md[mKey];
-    if (!m) return;
-    if (!m.openingDate) m.openingDate = meta.openingDate;
-    if (!m.lunarDate) m.lunarDate = meta.lunarDate;
-    if (!m.solarDate) m.solarDate = meta.solarDate;
+  // Auto-hydrate authentic end-of-month Chhankitek lunar & solar dates across ALL years
+  Object.entries(yearsArchive).forEach(([yr, bundle]) => {
+    const md = bundle?.incomeExpense?.monthsData;
+    if (!md) return;
+    Object.entries(md).forEach(([mKey, m], idx) => {
+      if (!m) return;
+      const excelMeta = yr === '2026' ? MONTH_2026_EXCEL_META[mKey] : null;
+      const mIdx = Number(m.monthIndex) || getMonthIndexFromKey(mKey) || ((idx % 12) + 1);
+      const autoMeta = excelMeta || getEndOfMonthKhmerDates(Number(yr) || 2026, mIdx);
+      if (!m.monthIndex && mIdx >= 1 && mIdx <= 12) m.monthIndex = mIdx;
+      if (!m.openingDate) m.openingDate = autoMeta.openingDate;
+      if (!m.lunarDate) m.lunarDate = autoMeta.lunarDate;
+      if (!m.solarDate) m.solarDate = autoMeta.solarDate;
+    });
   });
 
-  // One-time non-destructive EOM Excel parity hydration for cached localStorage
-  if (!y2026.incomeExpense._excel2026EomSynced) {
-    const apr = md['មេសា ២០២៦'];
-    if (apr && Array.isArray(apr.withdrawItems)) {
-      const item7 = apr.withdrawItems.find((w) => w.id === 'eom-15');
-      if (item7 && item7.alreadyPaid === true) {
-        item7.alreadyPaid = false;
+  // One-time repair for historical 2025 Excel-autofill date typos & Kathin docMode on cached localStorage
+  const y2025 = yearsArchive?.['2025'];
+  if (y2025?.ceremonies?.kathin?.docMode === 'summary_2025') {
+    y2025.ceremonies.kathin.docMode = 'summary_all';
+  }
+  const md2025 = y2025?.incomeExpense?.monthsData;
+  if (md2025) {
+    Object.values(md2025).forEach((m) => {
+      (m?.entries || []).forEach((e) => {
+        if (e && typeof e.date === 'string') {
+          if (/^30\/9\/20(2[6-9]|30)$/.test(e.date)) {
+            e.date = '30/09/2025';
+          } else if (e.date === '31/05/2026' && String(m.key || '').includes('ឧសភា')) {
+            e.date = '31/05/2025';
+          } else if (e.date === '31/08/2026' && String(m.key || '').includes('សីហា')) {
+            e.date = '31/08/2025';
+          }
+        }
+      });
+    });
+  }
+
+  const y2026 = yearsArchive?.['2026'];
+  if (y2026?.incomeExpense?.monthsData) {
+    const md = y2026.incomeExpense.monthsData;
+
+    // One-time non-destructive EOM Excel parity hydration for cached localStorage
+    if (!y2026.incomeExpense._excel2026EomSynced) {
+      const apr = md['មេសា ២០២៦'];
+      if (apr && Array.isArray(apr.withdrawItems)) {
+        const item7 = apr.withdrawItems.find((w) => w.id === 'eom-15');
+        if (item7 && item7.alreadyPaid === true) {
+          item7.alreadyPaid = false;
+        }
+      }
+      const oct = md['តុលា ២០២៦'];
+      if (oct && Array.isArray(oct.withdrawItems)) {
+        const item3 = oct.withdrawItems.find((w) => w.id === 'eom-11');
+        if (item3 && item3.remainingRiel === undefined) {
+          item3.remainingRiel = 580000;
+        }
+      }
+      y2026.incomeExpense._excel2026EomSynced = true;
+    }
+  }
+
+  // Auto-create remaining calendar months up through today's real month (for current year)
+  // AND seed recurring 0-amount template rows into any completely empty newly created months.
+  const now = new Date();
+  const currentCalYear = String(now.getFullYear());
+  const currentCalMonth = now.getMonth() + 1; // 1..12
+
+  Object.entries(yearsArchive).forEach(([yr, bundle]) => {
+    const ie = bundle?.incomeExpense;
+    if (!ie?.monthsData) return;
+
+    if (yr === currentCalYear) {
+      for (let mIdx = 1; mIdx <= currentCalMonth; mIdx += 1) {
+        const key = makeMonthKey(mIdx, yr);
+        if (!ie.monthsData[key]) {
+          addMonthToYearIncomeExpense(ie, yr, mIdx, { switchActive: false });
+        }
       }
     }
-    const oct = md['តុលា ២០២៦'];
-    if (oct && Array.isArray(oct.withdrawItems)) {
-      const item3 = oct.withdrawItems.find((w) => w.id === 'eom-11');
-      if (item3 && item3.remainingRiel === undefined) {
-        item3.remainingRiel = 580000;
+
+    // Seed recurring 0-amount rows ONCE into any completely empty month (never overwrites user edits)
+    Object.entries(ie.monthsData).forEach(([mKey, m], idx) => {
+      if (!m || m._recurringSeeded) return;
+      const hasEntries = Array.isArray(m.entries) && m.entries.length > 0;
+      const hasWithdraw = Array.isArray(m.withdrawItems) && m.withdrawItems.length > 0;
+      if (!hasEntries && !hasWithdraw) {
+        const mIdx = Number(m.monthIndex) || getMonthIndexFromKey(mKey) || ((idx % 12) + 1);
+        const autoDates = getEndOfMonthKhmerDates(Number(yr) || 2026, mIdx);
+        const seeded = buildRecurringMonthTemplates(
+          ie.monthsData,
+          yr,
+          mIdx,
+          autoDates.closingDate
+        );
+        m.entries = seeded.entries;
+        m.withdrawItems = seeded.withdrawItems;
+      }
+      m._recurringSeeded = true;
+    });
+
+    // Repair legacy newly-created years whose Months 2..12 had 0 opening balance despite non-zero Month 1
+    const mKeys = Object.keys(ie.monthsData);
+    for (let i = 1; i < mKeys.length; i += 1) {
+      const prevM = ie.monthsData[mKeys[i - 1]];
+      const curM = ie.monthsData[mKeys[i]];
+      if (!prevM || !curM) continue;
+      const curHasActivity = (curM.entries || []).some(
+        (e) =>
+          (Number(e.incomeRiel) || 0) !== 0 ||
+          (Number(e.incomeUsd) || 0) !== 0 ||
+          (Number(e.expenseRiel) || 0) !== 0 ||
+          (Number(e.expenseUsd) || 0) !== 0
+      );
+      if (
+        !curHasActivity &&
+        (Number(curM.openingRiel) || 0) === 0 &&
+        (Number(curM.openingUsd) || 0) === 0
+      ) {
+        const prevClose = computeMonthClosingBalance(prevM);
+        if (prevClose.riel !== 0 || prevClose.usd !== 0) {
+          curM.openingRiel = prevClose.riel;
+          curM.openingUsd = prevClose.usd;
+        }
       }
     }
-    y2026.incomeExpense._excel2026EomSynced = true;
+  });
+}
+
+/**
+ * Check whether an entry is an untouched 0-amount recurring template placeholder.
+ */
+export function isUntouchedZeroPlaceholder(entry) {
+  if (!entry) return true;
+  const hasAmount =
+    (Number(entry.incomeRiel) || 0) !== 0 ||
+    (Number(entry.incomeUsd) || 0) !== 0 ||
+    (Number(entry.expenseRiel) || 0) !== 0 ||
+    (Number(entry.expenseUsd) || 0) !== 0;
+  return !hasAmount && Boolean(entry.isRecurringDefault);
+}
+
+/**
+ * Compute closing balance (Riel & USD) for a single month object.
+ */
+export function computeMonthClosingBalance(monthObj) {
+  const m = monthObj || {};
+  const entries = m.entries || [];
+  let riel = Number(m.openingRiel) || 0;
+  let usd = Number(m.openingUsd) || 0;
+  entries.forEach((e) => {
+    riel += (Number(e.incomeRiel) || 0) - (Number(e.expenseRiel) || 0);
+    usd = Number((usd + (Number(e.incomeUsd) || 0) - (Number(e.expenseUsd) || 0)).toFixed(2));
+  });
+  return { riel, usd };
+}
+
+/**
+ * Delta-preserving forward opening balance cascade:
+ * When month `editedMonthKey` changes its closing balance by (deltaRiel, deltaUsd),
+ * shift openingRiel/openingUsd of every subsequent month by the exact same delta,
+ * keeping downstream months & annual/statistics views in sync while preserving historical
+ * mid-year currency exchange adjustments (e.g. 2025 USD -> Riel conversions).
+ */
+export function cascadeMonthOpeningDelta(incomeExpense, editedMonthKey, prevClosing, nextClosing) {
+  if (!incomeExpense?.monthsData) return;
+  const keys = Object.keys(incomeExpense.monthsData);
+  const editedIdx = keys.indexOf(editedMonthKey);
+  if (editedIdx === -1) return;
+
+  if (editedIdx === 0) {
+    const firstMonth = incomeExpense.monthsData[keys[0]];
+    if (firstMonth) {
+      incomeExpense.annualOpeningRiel = Number(firstMonth.openingRiel) || 0;
+      incomeExpense.annualOpeningUsd = Number(firstMonth.openingUsd) || 0;
+    }
+  }
+
+  const deltaRiel = (Number(nextClosing?.riel) || 0) - (Number(prevClosing?.riel) || 0);
+  const deltaUsd = Number(
+    ((Number(nextClosing?.usd) || 0) - (Number(prevClosing?.usd) || 0)).toFixed(2)
+  );
+  if (deltaRiel === 0 && deltaUsd === 0) return;
+
+  for (let i = editedIdx + 1; i < keys.length; i += 1) {
+    const m = incomeExpense.monthsData[keys[i]];
+    if (!m) continue;
+    m.openingRiel = (Number(m.openingRiel) || 0) + deltaRiel;
+    m.openingUsd = Number(((Number(m.openingUsd) || 0) + deltaUsd).toFixed(2));
   }
 }
 
@@ -227,10 +381,21 @@ export function buildAnnualRowsFromMonths(monthsData = {}, yearStr = '2026') {
     const expR = entries.reduce((s, e) => s + (Number(e.expenseRiel) || 0), 0);
     const expU = Number(entries.reduce((s, e) => s + (Number(e.expenseUsd) || 0), 0).toFixed(2));
 
+    const hasRealActivity = entries.some(
+      (e) =>
+        (Number(e.incomeRiel) || 0) !== 0 ||
+        (Number(e.incomeUsd) || 0) !== 0 ||
+        (Number(e.expenseRiel) || 0) !== 0 ||
+        (Number(e.expenseUsd) || 0) !== 0
+    );
+
     if (runningRiel === null) {
       runningRiel = Number(m.openingRiel) || 0;
       runningUsd = Number(m.openingUsd) || 0;
-    } else if (m.openingRiel !== undefined && entries.length > 0) {
+    } else if (
+      m.openingRiel !== undefined &&
+      (hasRealActivity || Number(m.openingRiel) !== 0 || Number(m.openingUsd) !== 0)
+    ) {
       runningRiel = Number(m.openingRiel) || 0;
       runningUsd = Number(m.openingUsd) || 0;
     }
@@ -240,8 +405,9 @@ export function buildAnnualRowsFromMonths(monthsData = {}, yearStr = '2026') {
     runningRiel = balR;
     runningUsd = balU;
 
-    const mm = String((idx % 12) + 1).padStart(2, '0');
-    const dd = String(MONTH_LAST_DAYS[idx % 12] || 30).padStart(2, '0');
+    const mIdx = Number(m.monthIndex) || getMonthIndexFromKey(k) || ((idx % 12) + 1);
+    const mm = String(mIdx).padStart(2, '0');
+    const dd = String(getDaysInGregorianMonth(Number(yearStr) || 2026, mIdx)).padStart(2, '0');
     const shortName = k.replace(/\s+\S+$/, '');
 
     rows.push({
@@ -257,6 +423,200 @@ export function buildAnnualRowsFromMonths(monthsData = {}, yearStr = '2026') {
   });
 
   return rows;
+}
+
+/**
+ * Return list of Gregorian months (1..12) not yet present in the active year's monthsData
+ */
+export function getMissingMonthsForYear(monthsData = {}, yearStr = '2026') {
+  const existingIndices = new Set();
+  Object.entries(monthsData).forEach(([k, m]) => {
+    const idx = Number(m?.monthIndex) || getMonthIndexFromKey(k);
+    if (idx >= 1 && idx <= 12) existingIndices.add(idx);
+  });
+
+  const missing = [];
+  for (let mIdx = 1; mIdx <= 12; mIdx += 1) {
+    if (!existingIndices.has(mIdx)) {
+      const key = makeMonthKey(mIdx, yearStr);
+      missing.push({ monthIndex: mIdx, key, label: key });
+    }
+  }
+  return missing;
+}
+
+/**
+ * Build standard recurring monthly rows (amount = 0) for any newly created month:
+ *  - Monthly Ledger: ចំណូលកសាងទូទៅ, ចំណូលទឹក+ភ្លើង, ចំណាយបង់ភ្លើងប្រចាំខែ
+ *  - EOM Bank: ចំណាយបង់ភ្លើងប្រចាំខែ ((បានទូទាត់))
+ * Automatically continues sequential income & expense voucher numbers from preceding months.
+ */
+export function buildRecurringMonthTemplates(monthsData = {}, yearStr = '2026', monthIndex = 1, closingDate = '') {
+  let maxIncNo = 0;
+  let maxExpNo = 0;
+
+  Object.entries(monthsData).forEach(([k, m], idx) => {
+    const idxVal = Number(m?.monthIndex) || getMonthIndexFromKey(k) || idx + 1;
+    if (idxVal >= Number(monthIndex)) return;
+    (m?.entries || []).forEach((item) => {
+      const parsed = parseInt(String(item.voucherNo || '').replace(/\D/g, ''), 10);
+      if (!Number.isFinite(parsed)) return;
+      const isExp =
+        item.type === 'expense' ||
+        (!Number(item.incomeRiel) &&
+          !Number(item.incomeUsd) &&
+          (Number(item.expenseRiel) > 0 || Number(item.expenseUsd) > 0));
+      if (isExp) {
+        if (parsed > maxExpNo) maxExpNo = parsed;
+      } else if (parsed > maxIncNo) {
+        maxIncNo = parsed;
+      }
+    });
+  });
+
+  const dateStr =
+    closingDate || getEndOfMonthKhmerDates(Number(yearStr) || 2026, Number(monthIndex) || 1).closingDate;
+  const tag = `${yearStr}-${String(monthIndex).padStart(2, '0')}`;
+
+  return {
+    entries: [
+      {
+        id: `rec-inc-1-${tag}`,
+        voucherNo: String(maxIncNo + 1),
+        date: dateStr,
+        description: 'ចំណូលកសាងទូទៅ',
+        type: 'income',
+        incomeRiel: 0,
+        incomeUsd: 0,
+        expenseRiel: 0,
+        expenseUsd: 0,
+        isRecurringDefault: true
+      },
+      {
+        id: `rec-inc-2-${tag}`,
+        voucherNo: String(maxIncNo + 2),
+        date: dateStr,
+        description: 'ចំណូលទឹក+ភ្លើង',
+        type: 'income',
+        incomeRiel: 0,
+        incomeUsd: 0,
+        expenseRiel: 0,
+        expenseUsd: 0,
+        isRecurringDefault: true
+      },
+      {
+        id: `rec-exp-1-${tag}`,
+        voucherNo: String(maxExpNo + 1),
+        date: dateStr,
+        description: 'ចំណាយបង់ភ្លើងប្រចាំខែ',
+        type: 'expense',
+        incomeRiel: 0,
+        incomeUsd: 0,
+        expenseRiel: 0,
+        expenseUsd: 0,
+        isRecurringDefault: true
+      }
+    ],
+    withdrawItems: [
+      {
+        id: `rec-eom-1-${tag}`,
+        description: 'ចំណាយបង់ភ្លើងប្រចាំខែ',
+        amountRiel: 0,
+        amountUsd: 0,
+        note: '(បានទូទាត់)',
+        alreadyPaid: true,
+        remainingRiel: 0,
+        isRecurringDefault: true
+      }
+    ]
+  };
+}
+
+/**
+ * Add a missing month (e.g. វិច្ឆិកា ២០២៦, ធ្នូ ២០២៦) into incomeExpense.monthsData:
+ * - Carries forward closing balance from the nearest preceding month
+ * - Auto-populates end-of-month Chhankitek Lunar + Solar dates
+ * - Pre-fills recurring monthly items with amount 0
+ * - Keeps monthsData ordered chronologically 1..12
+ */
+export function addMonthToYearIncomeExpense(
+  incomeExpense,
+  yearStr,
+  monthIndex,
+  { switchActive = true } = {}
+) {
+  if (!incomeExpense) return '';
+  const yr = String(yearStr || '2026');
+  const mIdx = Number(monthIndex);
+  if (mIdx < 1 || mIdx > 12) return '';
+
+  const monthsData = incomeExpense.monthsData || {};
+  const newKey = makeMonthKey(mIdx, yr);
+  if (monthsData[newKey]) {
+    if (switchActive) incomeExpense.activeMonthKey = newKey;
+    return newKey;
+  }
+
+  // Find nearest preceding month to carry forward closing balance
+  const orderedExisting = Object.entries(monthsData)
+    .map(([k, m], idx) => ({
+      key: k,
+      month: m,
+      idx: Number(m?.monthIndex) || getMonthIndexFromKey(k) || idx + 1
+    }))
+    .sort((a, b) => a.idx - b.idx);
+
+  let carryRiel = Number(incomeExpense.annualOpeningRiel) || 0;
+  let carryUsd = Number(incomeExpense.annualOpeningUsd) || 0;
+
+  const prevCandidates = orderedExisting.filter((item) => item.idx < mIdx);
+  if (prevCandidates.length > 0) {
+    const prev = prevCandidates[prevCandidates.length - 1].month;
+    const prevEntries = prev?.entries || [];
+    const incR = prevEntries.reduce((s, e) => s + (Number(e.incomeRiel) || 0), 0);
+    const incU = prevEntries.reduce((s, e) => s + (Number(e.incomeUsd) || 0), 0);
+    const expR = prevEntries.reduce((s, e) => s + (Number(e.expenseRiel) || 0), 0);
+    const expU = prevEntries.reduce((s, e) => s + (Number(e.expenseUsd) || 0), 0);
+    carryRiel = (Number(prev?.openingRiel) || 0) + incR - expR;
+    carryUsd = Number(((Number(prev?.openingUsd) || 0) + incU - expU).toFixed(2));
+  }
+
+  const autoDates = getEndOfMonthKhmerDates(Number(yr) || 2026, mIdx);
+  const templates = buildRecurringMonthTemplates(monthsData, yr, mIdx, autoDates.closingDate);
+  const newMonthObj = {
+    key: newKey,
+    year: yr,
+    label: newKey,
+    monthIndex: mIdx,
+    openingDate: autoDates.openingDate,
+    lunarDate: autoDates.lunarDate,
+    solarDate: autoDates.solarDate,
+    openingRiel: carryRiel,
+    openingUsd: carryUsd,
+    entries: templates.entries,
+    withdrawItems: templates.withdrawItems,
+    _recurringSeeded: true
+  };
+
+  // Insert in chronological order (1..12)
+  const rebuilt = {};
+  let inserted = false;
+  orderedExisting.forEach((item) => {
+    if (!inserted && item.idx > mIdx) {
+      rebuilt[newKey] = newMonthObj;
+      inserted = true;
+    }
+    rebuilt[item.key] = item.month;
+  });
+  if (!inserted) {
+    rebuilt[newKey] = newMonthObj;
+  }
+
+  incomeExpense.monthsData = rebuilt;
+  if (switchActive) {
+    incomeExpense.activeMonthKey = newKey;
+  }
+  return newKey;
 }
 
 /**
@@ -345,7 +705,7 @@ export function ensureMultiYearState(rawState) {
 
     const ceremoniesClone = deepClone(source.ceremonies || {});
     if (yr === '2025' && ceremoniesClone.kathin) {
-      ceremoniesClone.kathin.docMode = 'summary_2025';
+      ceremoniesClone.kathin.docMode = 'summary_all';
     }
 
     yearsArchive[yr] = {
@@ -392,7 +752,7 @@ export function ensureMultiYearState(rawState) {
 
 /**
  * Project the active year into the flat appState shape expected by BudgetViews, AdminLetterViews,
- * CeremonyViews, and ErudiaBentoOverview.
+ * and CeremonyViews.
  */
 export function getActiveYearAppState(multiYearState) {
   const activeYear =
@@ -443,8 +803,10 @@ export function computeYearCardStats(yearBundle) {
 
   keys.forEach((k) => {
     const entries = monthsData[k]?.entries || [];
-    voucherCount += entries.length;
     entries.forEach((e) => {
+      if (!isUntouchedZeroPlaceholder(e)) {
+        voucherCount += 1;
+      }
       totalIncomeRiel += Number(e.incomeRiel) || 0;
       totalIncomeUsd += Number(e.incomeUsd) || 0;
       totalExpenseRiel += Number(e.expenseRiel) || 0;
@@ -494,19 +856,21 @@ export function createYearBundle(newYearStr, templateBundle) {
   const monthsData = {};
   KHMER_MONTHS.forEach((mName, idx) => {
     const key = `${mName} ${khYear}`;
-    const mm = String(idx + 1).padStart(2, '0');
-    const lastDay = toKhmerDigits(MONTH_LAST_DAYS[idx] || 30);
+    const autoDates = getEndOfMonthKhmerDates(Number(yr) || 2026, idx + 1);
+    const templates = buildRecurringMonthTemplates(monthsData, yr, idx + 1, autoDates.closingDate);
     monthsData[key] = {
       key,
       year: yr,
+      label: key,
       monthIndex: idx + 1,
-      openingDate: `01/${mm}/${yr}`,
-      lunarDate: '',
-      solarDate: `វត្តខេមវ័ន, ថ្ងៃទី${lastDay} ខែ${mName} ឆ្នាំ${khYear}`,
-      openingRiel: idx === 0 ? prevStats.closingRiel : 0,
-      openingUsd: idx === 0 ? prevStats.closingUsd : 0,
-      entries: [],
-      withdrawItems: []
+      openingDate: autoDates.openingDate,
+      lunarDate: autoDates.lunarDate,
+      solarDate: autoDates.solarDate,
+      openingRiel: prevStats.closingRiel,
+      openingUsd: prevStats.closingUsd,
+      entries: templates.entries,
+      withdrawItems: templates.withdrawItems,
+      _recurringSeeded: true
     };
   });
 

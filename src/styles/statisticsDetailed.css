@@ -1,0 +1,2356 @@
+/* ============================================================================
+   📊 Clean Non-Finance-Friendly Overall Statistics View (PC & Mobile /mp)
+   Rule 8: Strictly scoped under #ocean-admin-app
+   Rule 15: Full Light (☀️) + Eye-Care (🌙) parity
+   ============================================================================ */
+
+#ocean-admin-app .oa-ak-page {
+  max-width: 1240px;
+  margin: 0 auto;
+  padding: 6px 0 38px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  animation: oa-qc-card-in 0.2s ease-out;
+}
+
+/* ==========================================================================
+   STEP 1: TOP CONTROL CARD (3 SIMPLE SECTION TABS + PERIOD + EXPORT)
+   ========================================================================== */
+#ocean-admin-app .oa-ak-control-card {
+  background: var(--oa-bg-card);
+  border: 1px solid var(--oa-border);
+  border-radius: 14px;
+  padding: 13px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  box-shadow: var(--oa-shadow-card);
+}
+
+#ocean-admin-app .oa-ak-section-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  background: var(--oa-bg-card-subtle);
+  padding: 5px;
+  border-radius: 11px;
+  border: 1px solid var(--oa-border);
+}
+
+#ocean-admin-app .oa-ak-sec-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 10px 14px;
+  border-radius: 8px;
+  border: 1.5px solid transparent;
+  background: transparent;
+  color: var(--oa-text-secondary);
+  font-family: inherit;
+  font-size: 13.5px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 0.16s ease, color 0.16s ease, border-color 0.16s ease, box-shadow 0.18s ease, transform 0.12s ease;
+}
+
+#ocean-admin-app .oa-ak-sec-btn:hover:not(.oa-is-active) {
+  background: rgba(156, 148, 250, 0.14);
+  color: var(--oa-text-main);
+}
+
+#ocean-admin-app .oa-ak-sec-btn:active {
+  transform: scale(0.98);
+}
+
+#ocean-admin-app .oa-ak-sec-finance.oa-is-active {
+  background: #0f766e;
+  border-color: #0f766e;
+  color: #ffffff;
+  box-shadow: 0 3px 10px rgba(15, 118, 110, 0.25);
+}
+
+#ocean-admin-app .oa-ak-sec-finance.oa-is-deficit.oa-is-active {
+  background: #b91c1c;
+  border-color: #dc2626;
+  color: #ffffff;
+  box-shadow: 0 3px 10px rgba(185, 28, 28, 0.25);
+}
+
+#ocean-admin-app .oa-ak-sec-ceremonies.oa-is-active {
+  background: #1d4ed8;
+  border-color: #1d4ed8;
+  color: #ffffff;
+  box-shadow: 0 3px 10px rgba(29, 78, 216, 0.25);
+}
+
+#ocean-admin-app .oa-ak-sec-persons.oa-is-active {
+  background: #b45309;
+  border-color: #b45309;
+  color: #ffffff;
+  box-shadow: 0 3px 10px rgba(180, 83, 9, 0.25);
+}
+
+/* Row 2: Period Picker + Year + Export Toolbar */
+#ocean-admin-app .oa-ak-toolbar-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+#ocean-admin-app .oa-ak-period-group {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+#ocean-admin-app .oa-ak-period-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--oa-text-muted);
+}
+
+#ocean-admin-app .oa-ak-ceremony-period-note {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--oa-text-secondary);
+}
+
+#ocean-admin-app .oa-ak-back-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 11px;
+  border-radius: 8px;
+  border: 1px solid #0f766e;
+  background: rgba(15, 118, 110, 0.08);
+  color: #0f766e;
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+
+#ocean-admin-app .oa-ak-back-pill:hover {
+  background: rgba(15, 118, 110, 0.16);
+}
+
+#ocean-admin-app.oa-theme-eyecare .oa-ak-back-pill {
+  border-color: #5eead4;
+  background: rgba(20, 184, 166, 0.16);
+  color: #5eead4;
+}
+
+#ocean-admin-app .oa-ak-year-btn {
+  border: 1px solid var(--oa-border-strong);
+  background: var(--oa-bg-card-subtle);
+  color: var(--oa-text-secondary);
+  border-radius: 8px;
+  padding: 6px 11px;
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 0.15s ease, transform 0.12s ease;
+}
+
+#ocean-admin-app .oa-ak-year-btn:hover {
+  background: var(--oa-pill-idle-bg);
+}
+
+/* Period Dropdown */
+#ocean-admin-app .oa-ak-period-wrap {
+  position: relative;
+}
+
+#ocean-admin-app .oa-ak-period-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 12px;
+  border-radius: 8px;
+  border: 1.5px solid var(--oa-border-strong);
+  background: var(--oa-bg-card);
+  color: var(--oa-text-main);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+#ocean-admin-app .oa-ak-accent-teal .oa-ak-period-trigger.oa-is-open,
+#ocean-admin-app .oa-ak-accent-teal .oa-ak-period-trigger:hover {
+  border-color: #0f766e;
+  box-shadow: 0 0 0 3px rgba(15, 118, 110, 0.14);
+}
+
+#ocean-admin-app .oa-ak-accent-amber .oa-ak-period-trigger.oa-is-open,
+#ocean-admin-app .oa-ak-accent-amber .oa-ak-period-trigger:hover {
+  border-color: #b45309;
+  box-shadow: 0 0 0 3px rgba(180, 83, 9, 0.14);
+}
+
+#ocean-admin-app .oa-ak-period-popover {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  z-index: 60;
+  width: 324px;
+  max-width: calc(100vw - 28px);
+  background: var(--oa-bg-card);
+  border: 1px solid var(--oa-border-strong);
+  border-radius: 13px;
+  padding: 10px;
+  box-shadow: 0 14px 36px rgba(7, 4, 77, 0.22);
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+#ocean-admin-app .oa-ak-period-opt {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--oa-border);
+  background: var(--oa-bg-card-subtle);
+  color: var(--oa-text-main);
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+  text-align: left;
+  transition: background-color 0.14s ease, border-color 0.14s ease;
+}
+
+#ocean-admin-app .oa-ak-period-opt:hover {
+  border-color: var(--oa-indigo-mid);
+}
+
+#ocean-admin-app .oa-ak-period-opt.oa-is-selected {
+  background: #0f766e;
+  border-color: #0f766e;
+  color: #ffffff;
+}
+
+#ocean-admin-app .oa-ak-accent-amber .oa-ak-period-opt.oa-is-selected {
+  background: #b45309;
+  border-color: #b45309;
+  color: #ffffff;
+}
+
+#ocean-admin-app .oa-ak-period-opt-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+
+#ocean-admin-app .oa-ak-period-opt-left small {
+  font-size: 10.5px;
+  font-weight: 600;
+  opacity: 0.82;
+}
+
+#ocean-admin-app .oa-ak-period-opt-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+#ocean-admin-app .oa-ak-period-sem-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+
+#ocean-admin-app .oa-ak-period-divider {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--oa-text-muted);
+  padding: 4px 2px 0;
+}
+
+#ocean-admin-app .oa-ak-period-months-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 5px;
+  max-height: 240px;
+  overflow-y: auto;
+}
+
+#ocean-admin-app .oa-ak-period-month-btn {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 5px;
+  padding: 6px 9px;
+  border-radius: 8px;
+  border: 1px solid var(--oa-border);
+  background: var(--oa-bg-card);
+  color: var(--oa-text-muted);
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+#ocean-admin-app .oa-ak-period-month-btn.oa-has-data {
+  color: var(--oa-text-main);
+}
+
+#ocean-admin-app .oa-ak-period-month-btn.oa-is-selected {
+  background: rgba(15, 118, 110, 0.14);
+  border-color: #0f766e;
+  color: #0f766e;
+  font-weight: 800;
+}
+
+#ocean-admin-app.oa-theme-eyecare .oa-ak-period-month-btn.oa-is-selected {
+  background: rgba(20, 184, 166, 0.22);
+  border-color: #5eead4;
+  color: #5eead4;
+}
+
+#ocean-admin-app .oa-ak-period-month-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+#ocean-admin-app .oa-ak-month-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--oa-border-strong);
+  flex-shrink: 0;
+}
+
+#ocean-admin-app .oa-ak-month-dot.oa-dot-on {
+  background: #14b8a6;
+}
+
+#ocean-admin-app .oa-ak-period-count {
+  font-size: 10.5px;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.08);
+  color: inherit;
+}
+
+#ocean-admin-app.oa-theme-eyecare .oa-ak-period-count {
+  background: rgba(255, 255, 255, 0.12);
+}
+
+/* Export Buttons */
+#ocean-admin-app .oa-ak-export-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+#ocean-admin-app .oa-ak-export-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: none;
+  border-radius: 8px;
+  padding: 7px 13px;
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #ffffff;
+  cursor: pointer;
+  transition: transform 0.13s ease, filter 0.15s ease, box-shadow 0.16s ease;
+}
+
+#ocean-admin-app .oa-ak-export-btn:hover {
+  filter: brightness(1.07);
+  transform: translateY(-1px);
+}
+
+#ocean-admin-app .oa-ak-export-btn:active {
+  transform: scale(0.96);
+}
+
+#ocean-admin-app .oa-ak-export-excel {
+  background: #15803d;
+  box-shadow: 0 2px 6px rgba(21, 128, 61, 0.22);
+}
+
+#ocean-admin-app .oa-ak-export-print {
+  background: #1d4ed8;
+  box-shadow: 0 2px 6px rgba(29, 78, 216, 0.22);
+}
+
+/* ==========================================================================
+   STEP 2: CLEAN READ-ONLY SUMMARY KPI CARDS (3-COL OR 2-COL)
+   ========================================================================== */
+#ocean-admin-app .oa-ak-kpi-grid {
+  display: grid;
+  gap: 14px;
+}
+
+#ocean-admin-app .oa-ak-kpi-3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+#ocean-admin-app .oa-ak-kpi-2 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+#ocean-admin-app .oa-ak-kpi-card {
+  text-align: left;
+  font-family: inherit;
+  border-radius: 14px;
+  padding: 16px 18px;
+  border: 1.5px solid transparent;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+#ocean-admin-app .oa-ak-kpi-display {
+  cursor: default;
+}
+
+/* Green KPI Card */
+#ocean-admin-app .oa-ak-kpi-green {
+  background: #f0fdf4;
+  border-color: #86efac;
+  color: #14532d;
+  box-shadow: 0 2px 8px rgba(22, 163, 74, 0.08);
+}
+#ocean-admin-app .oa-ak-kpi-green .oa-ak-kpi-head { color: #15803d; }
+#ocean-admin-app .oa-ak-kpi-green .oa-ak-kpi-sub { color: #166534; }
+#ocean-admin-app .oa-ak-kpi-green .oa-ak-kpi-icon { background: #dcfce7; color: #15803d; }
+#ocean-admin-app .oa-ak-kpi-green .oa-ak-kpi-period { background: rgba(21, 128, 61, 0.12); color: #15803d; }
+
+/* Red KPI Card */
+#ocean-admin-app .oa-ak-kpi-red {
+  background: #fef2f2;
+  border-color: #fca5a5;
+  color: #7f1d1d;
+  box-shadow: 0 2px 8px rgba(220, 38, 38, 0.08);
+}
+#ocean-admin-app .oa-ak-kpi-red .oa-ak-kpi-head { color: #b91c1c; }
+#ocean-admin-app .oa-ak-kpi-red .oa-ak-kpi-sub { color: #991b1b; }
+#ocean-admin-app .oa-ak-kpi-red .oa-ak-kpi-icon { background: #fee2e2; color: #b91c1c; }
+#ocean-admin-app .oa-ak-kpi-red .oa-ak-kpi-period { background: rgba(185, 28, 28, 0.11); color: #b91c1c; }
+
+/* Blue KPI Card */
+#ocean-admin-app .oa-ak-kpi-blue {
+  background: #eff6ff;
+  border-color: #93c5fd;
+  color: #1e3a8a;
+  box-shadow: 0 2px 8px rgba(37, 99, 235, 0.08);
+}
+#ocean-admin-app .oa-ak-kpi-blue .oa-ak-kpi-head { color: #1d4ed8; }
+#ocean-admin-app .oa-ak-kpi-blue .oa-ak-kpi-sub { color: #1e40af; }
+#ocean-admin-app .oa-ak-kpi-blue .oa-ak-kpi-icon { background: #dbeafe; color: #1d4ed8; }
+#ocean-admin-app .oa-ak-kpi-blue .oa-ak-kpi-period { background: rgba(29, 78, 216, 0.12); color: #1d4ed8; }
+
+/* Eye-Care Mode Parity for KPI Cards */
+#ocean-admin-app.oa-theme-eyecare .oa-ak-kpi-green {
+  background: rgba(16, 185, 129, 0.12);
+  border-color: rgba(52, 211, 153, 0.45);
+  color: #ecfdf5;
+}
+#ocean-admin-app.oa-theme-eyecare .oa-ak-kpi-green .oa-ak-kpi-head,
+#ocean-admin-app.oa-theme-eyecare .oa-ak-kpi-green .oa-ak-kpi-sub { color: #6ee7b7; }
+#ocean-admin-app.oa-theme-eyecare .oa-ak-kpi-green .oa-ak-kpi-icon { background: rgba(16, 185, 129, 0.22); color: #6ee7b7; }
+#ocean-admin-app.oa-theme-eyecare .oa-ak-kpi-green .oa-ak-kpi-period { background: rgba(16, 185, 129, 0.22); color: #a7f3d0; }
+
+#ocean-admin-app.oa-theme-eyecare .oa-ak-kpi-red {
+  background: rgba(244, 63, 94, 0.12);
+  border-color: rgba(251, 113, 133, 0.45);
+  color: #fff1f2;
+}
+#ocean-admin-app.oa-theme-eyecare .oa-ak-kpi-red .oa-ak-kpi-head,
+#ocean-admin-app.oa-theme-eyecare .oa-ak-kpi-red .oa-ak-kpi-sub { color: #fda4af; }
+#ocean-admin-app.oa-theme-eyecare .oa-ak-kpi-red .oa-ak-kpi-icon { background: rgba(244, 63, 94, 0.22); color: #fda4af; }
+#ocean-admin-app.oa-theme-eyecare .oa-ak-kpi-red .oa-ak-kpi-period { background: rgba(244, 63, 94, 0.22); color: #fecdd3; }
+
+#ocean-admin-app.oa-theme-eyecare .oa-ak-kpi-blue {
+  background: rgba(59, 130, 246, 0.13);
+  border-color: rgba(147, 197, 253, 0.45);
+  color: #eff6ff;
+}
+#ocean-admin-app.oa-theme-eyecare .oa-ak-kpi-blue .oa-ak-kpi-head,
+#ocean-admin-app.oa-theme-eyecare .oa-ak-kpi-blue .oa-ak-kpi-sub { color: #93c5fd; }
+#ocean-admin-app.oa-theme-eyecare .oa-ak-kpi-blue .oa-ak-kpi-icon { background: rgba(59, 130, 246, 0.22); color: #93c5fd; }
+#ocean-admin-app.oa-theme-eyecare .oa-ak-kpi-blue .oa-ak-kpi-period { background: rgba(59, 130, 246, 0.22); color: #bfdbfe; }
+
+#ocean-admin-app .oa-ak-kpi-content {
+  min-width: 0;
+  flex: 1;
+}
+
+#ocean-admin-app .oa-ak-kpi-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 7px;
+  font-size: 13px;
+  font-weight: 700;
+  margin-bottom: 5px;
+}
+
+#ocean-admin-app .oa-ak-kpi-period {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 999px;
+}
+
+#ocean-admin-app .oa-ak-kpi-val {
+  font-size: 23px;
+  font-weight: 800;
+  line-height: 1.25;
+  word-break: break-word;
+}
+
+#ocean-admin-app .oa-ak-kpi-unit {
+  font-size: 14px;
+  font-weight: 700;
+  opacity: 0.85;
+}
+
+#ocean-admin-app .oa-ak-kpi-usd {
+  font-size: 15px;
+  font-weight: 700;
+  opacity: 0.92;
+  margin-top: 2px;
+}
+
+#ocean-admin-app .oa-ak-kpi-sub {
+  font-size: 12px;
+  font-weight: 600;
+  margin-top: 6px;
+  line-height: 1.45;
+  opacity: 0.92;
+}
+
+#ocean-admin-app .oa-ak-kpi-icon {
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 20px;
+  flex-shrink: 0;
+}
+
+/* ==========================================================================
+   STEP 3: UNIFIED TABLE CARD + SUMMARY/DETAIL SEGMENTED SWITCHER
+   ========================================================================== */
+#ocean-admin-app .oa-ak-table-card {
+  background: var(--oa-bg-card);
+  border: 1px solid var(--oa-border);
+  border-radius: 14px;
+  overflow: hidden;
+  box-shadow: var(--oa-shadow-card);
+}
+
+#ocean-admin-app .oa-ak-table-card-head {
+  padding: 13px 16px;
+  background: var(--oa-bg-card-subtle);
+  border-bottom: 1px solid var(--oa-border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  font-size: 14px;
+  color: var(--oa-text-main);
+}
+
+#ocean-admin-app .oa-ak-table-title-wrap {
+  min-width: 0;
+}
+
+#ocean-admin-app .oa-ak-table-hint {
+  display: block;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--oa-text-muted);
+  margin-top: 2px;
+}
+
+/* Summary / Details Switcher in Table Header */
+#ocean-admin-app .oa-ak-view-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px;
+  border-radius: 9px;
+  background: var(--oa-bg-card);
+  border: 1px solid var(--oa-border-strong);
+}
+
+#ocean-admin-app .oa-ak-view-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 6px 12px;
+  border-radius: 6px;
+  border: none;
+  background: transparent;
+  color: var(--oa-text-muted);
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+#ocean-admin-app .oa-ak-view-btn:hover:not(.oa-is-active) {
+  color: var(--oa-text-main);
+  background: rgba(156, 148, 250, 0.12);
+}
+
+#ocean-admin-app .oa-ak-view-btn.oa-is-active {
+  background: var(--oa-primary-bg);
+  color: var(--oa-primary-text);
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.16);
+}
+
+/* Search & Filter Toolbar (Only visible in Details views) */
+#ocean-admin-app .oa-ak-filter-toolbar {
+  padding: 11px 16px;
+  background: var(--oa-bg-card);
+  border-bottom: 1px solid var(--oa-border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+#ocean-admin-app .oa-ak-search-box {
+  position: relative;
+  flex: 1 1 240px;
+  max-width: 390px;
+}
+
+#ocean-admin-app .oa-ak-search-icon {
+  position: absolute;
+  left: 11px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--oa-text-muted);
+  pointer-events: none;
+}
+
+#ocean-admin-app .oa-ak-search-box input {
+  width: 100%;
+  padding: 7px 30px 7px 33px;
+  font-family: inherit;
+  font-size: 13px;
+  border-radius: 9px;
+  border: 1px solid var(--oa-border-strong);
+  background: var(--oa-bg-card-subtle);
+  color: var(--oa-text-main);
+  outline: none;
+}
+
+#ocean-admin-app .oa-ak-search-box input:focus {
+  border-color: var(--oa-indigo-mid);
+  box-shadow: 0 0 0 3px rgba(91, 82, 214, 0.14);
+}
+
+#ocean-admin-app .oa-ak-search-clear {
+  position: absolute;
+  right: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+  border: none;
+  background: transparent;
+  color: var(--oa-text-muted);
+  font-size: 12px;
+  cursor: pointer;
+  padding: 2px 4px;
+}
+
+#ocean-admin-app .oa-ak-pills-group {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+#ocean-admin-app .oa-ak-filter-pill {
+  padding: 5px 11px;
+  border-radius: 7px;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  border: 1px solid var(--oa-border-strong);
+  background: var(--oa-bg-card);
+  color: var(--oa-text-muted);
+  cursor: pointer;
+  transition: all 0.14s ease;
+}
+
+#ocean-admin-app .oa-ak-pill-teal.oa-is-active {
+  background: #ccfbf1;
+  border-color: #0f766e;
+  color: #0f766e;
+}
+
+#ocean-admin-app .oa-ak-pill-blue.oa-is-active {
+  background: #dbeafe;
+  border-color: #1d4ed8;
+  color: #1d4ed8;
+}
+
+#ocean-admin-app.oa-theme-eyecare .oa-ak-pill-teal.oa-is-active {
+  background: rgba(20, 184, 166, 0.24);
+  border-color: #5eead4;
+  color: #5eead4;
+}
+
+#ocean-admin-app.oa-theme-eyecare .oa-ak-pill-blue.oa-is-active {
+  background: rgba(59, 130, 246, 0.25);
+  border-color: #93c5fd;
+  color: #93c5fd;
+}
+
+/* Sub-filter strip (Shown only when Expense filter is active) */
+#ocean-admin-app .oa-ak-subfilter-strip {
+  padding: 8px 16px;
+  border-bottom: 1px solid var(--oa-border);
+  background: var(--oa-bg-card-subtle);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+#ocean-admin-app .oa-ak-subfilter-label {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--oa-text-muted);
+  margin-right: 2px;
+}
+
+#ocean-admin-app .oa-ak-mini-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  border: 1px solid var(--oa-border);
+  background: var(--oa-bg-card);
+  color: var(--oa-text-muted);
+  font-family: inherit;
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+#ocean-admin-app .oa-ak-mini-pill.oa-is-active {
+  background: var(--oa-primary-bg);
+  border-color: var(--oa-primary-bg);
+  color: var(--oa-primary-text);
+}
+
+/* Clean Structured Grid Data Table (Full Row & Column Gridlines — PC & Mobile /mp) */
+#ocean-admin-app .oa-ak-table-scroll {
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  padding: 12px 14px 14px;
+}
+
+#ocean-admin-app .oa-ak-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 13.5px;
+  border-top: 1px solid #94a3b8;
+  border-left: 1px solid #94a3b8;
+  background: var(--oa-bg-card);
+}
+
+#ocean-admin-app.oa-theme-eyecare .oa-ak-table {
+  border-top-color: #5c599e;
+  border-left-color: #5c599e;
+}
+
+#ocean-admin-app .oa-ak-table thead tr {
+  background: #eceafd;
+  color: #0c095c;
+  text-align: left;
+}
+
+#ocean-admin-app.oa-theme-eyecare .oa-ak-table thead tr {
+  background: #232248;
+  color: #e4e1ff;
+}
+
+#ocean-admin-app .oa-ak-table th {
+  padding: 10px 12px;
+  font-size: 12.5px;
+  font-weight: 800;
+  white-space: nowrap;
+  border-right: 1px solid #94a3b8;
+  border-bottom: 1.5px solid #64748b;
+  vertical-align: middle;
+}
+
+#ocean-admin-app.oa-theme-eyecare .oa-ak-table th {
+  border-right-color: #5c599e;
+  border-bottom-color: #7b77c7;
+}
+
+#ocean-admin-app .oa-ak-table tbody tr {
+  transition: background-color 0.12s ease;
+}
+
+#ocean-admin-app .oa-ak-table tbody tr:nth-child(even) {
+  background: #f9f9ff;
+}
+
+#ocean-admin-app.oa-theme-eyecare .oa-ak-table tbody tr:nth-child(even) {
+  background: rgba(255, 255, 255, 0.03);
+}
+
+#ocean-admin-app .oa-ak-table tbody tr:hover {
+  background: rgba(156, 148, 250, 0.14);
+}
+
+#ocean-admin-app .oa-ak-table td {
+  padding: 9px 12px;
+  color: var(--oa-text-main);
+  vertical-align: middle;
+  border-right: 1px solid #cbd5e1;
+  border-bottom: 1px solid #cbd5e1;
+}
+
+#ocean-admin-app.oa-theme-eyecare .oa-ak-table td {
+  border-right-color: #4a4787;
+  border-bottom-color: #4a4787;
+}
+
+#ocean-admin-app .oa-ak-clickable-row {
+  cursor: pointer;
+}
+
+#ocean-admin-app .oa-row-highlight {
+  background: rgba(156, 148, 250, 0.2) !important;
+}
+
+#ocean-admin-app .oa-ak-tfoot-row td {
+  padding: 11px 12px;
+  background: #eceafd;
+  border-top: 1.5px solid #64748b;
+  border-right: 1px solid #94a3b8;
+  border-bottom: 1px solid #94a3b8;
+  font-weight: 800;
+}
+
+#ocean-admin-app.oa-theme-eyecare .oa-ak-tfoot-row td {
+  background: #232248;
+  border-top-color: #7b77c7;
+  border-right-color: #5c599e;
+  border-bottom-color: #5c599e;
+}
+
+/* Stacked Currency Cell */
+#ocean-admin-app .oa-money-stack {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-end;
+  line-height: 1.3;
+}
+
+#ocean-admin-app .oa-money-riel {
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+#ocean-admin-app .oa-money-usd {
+  font-size: 11.5px;
+  font-weight: 700;
+  opacity: 0.82;
+  white-space: nowrap;
+}
+
+#ocean-admin-app .oa-td-dash {
+  color: var(--oa-text-muted);
+  opacity: 0.45;
+  font-weight: 500;
+}
+
+#ocean-admin-app .oa-td-center { text-align: center; }
+#ocean-admin-app .oa-td-right { text-align: right; white-space: nowrap; }
+#ocean-admin-app .oa-td-bold { font-weight: 700; }
+#ocean-admin-app .oa-td-muted { color: var(--oa-text-muted); font-size: 12.5px; }
+#ocean-admin-app .oa-td-mini-sub { font-size: 11px; color: var(--oa-text-muted); font-weight: 600; margin-top: 1px; }
+#ocean-admin-app .oa-td-voucher { font-weight: 700; color: #be123c; }
+#ocean-admin-app .oa-td-inc { font-weight: 700; color: #15803d; }
+#ocean-admin-app .oa-td-exp { font-weight: 700; color: #b91c1c; }
+#ocean-admin-app .oa-td-bal { font-weight: 800; color: #1d4ed8; }
+#ocean-admin-app .oa-td-sub-note { font-size: 11.5px; font-weight: 500; color: var(--oa-text-muted); margin-top: 2px; }
+#ocean-admin-app .oa-td-desc { font-weight: 600; min-width: 200px; }
+
+#ocean-admin-app.oa-theme-eyecare .oa-td-voucher { color: #fda4af; }
+#ocean-admin-app.oa-theme-eyecare .oa-td-inc { color: #34d399; }
+#ocean-admin-app.oa-theme-eyecare .oa-td-exp { color: #fb7185; }
+#ocean-admin-app.oa-theme-eyecare .oa-td-bal { color: #93c5fd; }
+
+/* Inline Chips & Badges */
+#ocean-admin-app .oa-ak-count-chip {
+  display: inline-block;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 700;
+  white-space: nowrap;
+  background: var(--oa-pill-idle-bg);
+  color: var(--oa-text-secondary);
+}
+
+#ocean-admin-app .oa-chip-amber {
+  background: #fef3c7;
+  color: #b45309;
+}
+
+#ocean-admin-app.oa-theme-eyecare .oa-chip-amber {
+  background: rgba(245, 158, 11, 0.22);
+  color: #fcd34d;
+}
+
+#ocean-admin-app .oa-ak-type-badge {
+  display: inline-block;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+#ocean-admin-app .oa-badge-inc { background: #dcfce7; color: #15803d; }
+#ocean-admin-app .oa-badge-exp { background: #fee2e2; color: #b91c1c; }
+
+#ocean-admin-app.oa-theme-eyecare .oa-badge-inc { background: rgba(16, 185, 129, 0.22); color: #6ee7b7; }
+#ocean-admin-app.oa-theme-eyecare .oa-badge-exp { background: rgba(244, 63, 94, 0.22); color: #fda4af; }
+
+#ocean-admin-app .oa-ak-cat-inline {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  margin-top: 2px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--oa-text-muted);
+  background: var(--oa-bg-card-subtle);
+  padding: 1px 7px;
+  border-radius: 999px;
+}
+
+#ocean-admin-app .oa-ak-person-chip {
+  border: 1px solid var(--oa-border);
+  background: var(--oa-pill-idle-bg);
+  color: var(--oa-text-secondary);
+  font-family: inherit;
+  font-size: 11.5px;
+  font-weight: 700;
+  padding: 2px 9px;
+  border-radius: 999px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+#ocean-admin-app .oa-ak-person-chip:hover {
+  border-color: var(--oa-indigo-mid);
+}
+
+#ocean-admin-app .oa-ak-cer-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 700;
+  background: var(--oa-pill-idle-bg);
+  color: var(--oa-text-secondary);
+  white-space: nowrap;
+}
+
+#ocean-admin-app .oa-ak-row-link-btn {
+  border: 1px solid var(--oa-border-strong);
+  background: var(--oa-bg-card);
+  color: var(--oa-text-secondary);
+  font-family: inherit;
+  font-size: 11.5px;
+  font-weight: 700;
+  padding: 4px 10px;
+  border-radius: 7px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+}
+
+#ocean-admin-app .oa-ak-row-link-btn:hover {
+  background: var(--oa-primary-bg);
+  border-color: var(--oa-primary-bg);
+  color: var(--oa-primary-text);
+}
+
+#ocean-admin-app .oa-ak-expand-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border: 1px solid var(--oa-border-strong);
+  background: var(--oa-bg-card-subtle);
+  color: var(--oa-text-secondary);
+  font-family: inherit;
+  font-size: 11.5px;
+  font-weight: 700;
+  padding: 4px 10px;
+  border-radius: 7px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+/* Expanded Nested Receipt Table */
+#ocean-admin-app .oa-ak-expanded-row td {
+  padding: 10px 14px 14px;
+  background: var(--oa-bg-card-subtle);
+}
+
+#ocean-admin-app .oa-ak-nested-box {
+  background: var(--oa-bg-card);
+  border: 1px solid #94a3b8;
+  border-radius: 8px;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+#ocean-admin-app.oa-theme-eyecare .oa-ak-nested-box {
+  border-color: #5c599e;
+}
+
+#ocean-admin-app .oa-ak-nested-title {
+  padding: 8px 12px;
+  background: var(--oa-pill-idle-bg);
+  color: var(--oa-text-secondary);
+  font-size: 12.5px;
+  font-weight: 800;
+  border-bottom: 1px solid #94a3b8;
+}
+
+#ocean-admin-app.oa-theme-eyecare .oa-ak-nested-title {
+  border-bottom-color: #5c599e;
+}
+
+#ocean-admin-app .oa-ak-nested-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 12.5px;
+}
+
+#ocean-admin-app .oa-ak-nested-table th {
+  padding: 7px 10px;
+  background: #f1f0fe;
+  border-right: 1px solid #cbd5e1;
+  border-bottom: 1.5px solid #94a3b8;
+  color: #0c095c;
+  font-size: 11.5px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+#ocean-admin-app .oa-ak-nested-table th:last-child,
+#ocean-admin-app .oa-ak-nested-table td:last-child {
+  border-right: none;
+}
+
+#ocean-admin-app .oa-ak-nested-table td {
+  padding: 7px 10px;
+  border-right: 1px solid #cbd5e1;
+  border-bottom: 1px solid #cbd5e1;
+}
+
+#ocean-admin-app .oa-ak-nested-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+#ocean-admin-app.oa-theme-eyecare .oa-ak-nested-table th {
+  background: #232248;
+  color: #e4e1ff;
+  border-right-color: #4a4787;
+  border-bottom-color: #6d6ab8;
+}
+
+#ocean-admin-app.oa-theme-eyecare .oa-ak-nested-table td {
+  border-right-color: #4a4787;
+  border-bottom-color: #4a4787;
+}
+
+#ocean-admin-app .oa-ak-empty-td {
+  text-align: center;
+  padding: 32px 16px;
+  color: var(--oa-text-muted);
+  font-size: 13.5px;
+}
+
+/* Progressive Load More Bar */
+#ocean-admin-app .oa-ak-load-more-bar {
+  padding: 11px 16px;
+  background: var(--oa-bg-card-subtle);
+  border-top: 1px solid var(--oa-border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 12.5px;
+  color: var(--oa-text-muted);
+}
+
+#ocean-admin-app .oa-ak-load-more-actions {
+  display: flex;
+  gap: 8px;
+}
+
+#ocean-admin-app .oa-ak-more-btn {
+  border: 1px solid var(--oa-border-strong);
+  background: var(--oa-bg-card);
+  color: var(--oa-text-secondary);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  padding: 5px 12px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+#ocean-admin-app .oa-ak-more-btn-alt {
+  background: var(--oa-primary-bg);
+  border-color: var(--oa-primary-bg);
+  color: var(--oa-primary-text);
+}
+
+/* Quiet Footer Utility Bar */
+#ocean-admin-app .oa-ak-footer-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 9px 14px;
+  background: transparent;
+  border-top: 1px dashed var(--oa-border);
+  font-size: 12px;
+  color: var(--oa-text-muted);
+}
+
+#ocean-admin-app .oa-ak-reset-subtle-btn {
+  border: 1px solid var(--oa-border);
+  background: transparent;
+  color: var(--oa-text-muted);
+  font-family: inherit;
+  font-size: 11.5px;
+  font-weight: 600;
+  padding: 4px 10px;
+  border-radius: 7px;
+  cursor: pointer;
+  transition: color 0.15s ease, border-color 0.15s ease;
+}
+
+#ocean-admin-app .oa-ak-reset-subtle-btn:hover:not(:disabled) {
+  color: var(--oa-text-main);
+  border-color: var(--oa-border-strong);
+}
+
+#ocean-admin-app .oa-ak-reset-subtle-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+#ocean-admin-app .oa-ak-reset-confirm {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+  font-weight: 700;
+  color: var(--oa-text-main);
+}
+
+#ocean-admin-app .oa-ak-confirm-yes {
+  border: none;
+  border-radius: 7px;
+  background: #be123c;
+  color: #ffffff;
+  font-family: inherit;
+  font-size: 11.5px;
+  font-weight: 700;
+  padding: 4px 10px;
+  cursor: pointer;
+}
+
+#ocean-admin-app .oa-ak-confirm-no {
+  border: 1px solid var(--oa-border-strong);
+  border-radius: 7px;
+  background: var(--oa-bg-card-subtle);
+  color: var(--oa-text-main);
+  font-family: inherit;
+  font-size: 11.5px;
+  font-weight: 700;
+  padding: 4px 10px;
+  cursor: pointer;
+}
+
+/* ==========================================================================
+   STEP 4: 5-BOX MOUNTAIN STAGE WITH TOTAL EXPENSE HUB & TREE CONNECTORS (/mp)
+   ========================================================================== */
+#ocean-admin-app .oa-mtn-stage {
+  --oa-mtn-line: #cbd5e1;
+  background: var(--oa-bg-card);
+  border: 1px solid var(--oa-border);
+  border-radius: 14px;
+  padding: 15px 17px 20px;
+  box-shadow: var(--oa-shadow-card);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+#ocean-admin-app.oa-theme-eyecare .oa-mtn-stage {
+  --oa-mtn-line: #5c599e;
+}
+
+#ocean-admin-app .oa-mtn-stage-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 14px;
+  color: var(--oa-text-main);
+}
+
+/* Tree Container (Top Total Hub -> Horizontal Rail -> 5 Mountain Columns) */
+#ocean-admin-app .oa-mtn-tree {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+}
+
+#ocean-admin-app .oa-mtn-total-wrap {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  z-index: 3;
+}
+
+/* Soft Rose / Light-Red Total Card (Harmonizes 100% with the 5 Soft Mountain Cards & Finance KPI Cards) */
+#ocean-admin-app .oa-mtn-total-box {
+  position: relative;
+  width: fit-content;
+  min-width: 280px;
+  max-width: 100%;
+  text-align: center;
+  font-family: inherit;
+  border-radius: 18px;
+  padding: 16px 34px 14px;
+  border: 1.5px solid #fecaca;
+  background: linear-gradient(180deg, #fff5f5 0%, #ffffff 100%);
+  color: #991b1b;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  cursor: pointer;
+  box-shadow: 0 8px 22px rgba(220, 38, 38, 0.08), 0 2px 6px rgba(15, 23, 42, 0.04);
+  transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+}
+
+/* Clean Origin Dot at Bottom Center of Total Card (Where all 5 S-curves fan out) */
+#ocean-admin-app .oa-mtn-total-box::after {
+  content: '';
+  position: absolute;
+  bottom: -5px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #ef4444;
+  border: 2px solid #ffffff;
+  box-shadow: 0 1px 4px rgba(220, 38, 38, 0.28);
+}
+
+#ocean-admin-app .oa-mtn-total-box:hover {
+  transform: translateY(-2px);
+  border-color: #f87171;
+  box-shadow: 0 12px 26px rgba(220, 38, 38, 0.13), 0 2px 6px rgba(15, 23, 42, 0.05);
+}
+
+#ocean-admin-app .oa-mtn-total-box.oa-is-selected {
+  border-color: #f87171;
+  box-shadow: 0 10px 24px rgba(220, 38, 38, 0.14), 0 0 0 3px rgba(248, 113, 113, 0.18);
+}
+
+#ocean-admin-app.oa-theme-eyecare .oa-mtn-total-box {
+  background: linear-gradient(180deg, rgba(244, 63, 94, 0.16) 0%, rgba(255, 255, 255, 0.04) 100%);
+  border-color: rgba(251, 113, 133, 0.45);
+  color: #fff1f2;
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.28);
+}
+
+#ocean-admin-app.oa-theme-eyecare .oa-mtn-total-box::after {
+  background: #fb7185;
+  border-color: var(--oa-bg-card);
+}
+
+#ocean-admin-app .oa-mtn-total-amounts {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  line-height: 1.15;
+}
+
+#ocean-admin-app .oa-mtn-total-riel {
+  font-size: 30px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  color: #b91c1c;
+}
+
+#ocean-admin-app.oa-theme-eyecare .oa-mtn-total-riel {
+  color: #ffe4e6;
+}
+
+#ocean-admin-app .oa-mtn-total-usd {
+  font-size: 14.5px;
+  font-weight: 700;
+  color: #b91c1c;
+  background: #fee2e2;
+  border: 1px solid #fecaca;
+  padding: 3px 11px;
+  border-radius: 999px;
+}
+
+#ocean-admin-app.oa-theme-eyecare .oa-mtn-total-usd {
+  color: #fecdd3;
+  background: rgba(244, 63, 94, 0.22);
+  border-color: rgba(251, 113, 133, 0.35);
+}
+
+#ocean-admin-app .oa-mtn-total-label {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: #991b1b;
+  opacity: 0.85;
+  letter-spacing: 0.02em;
+}
+
+#ocean-admin-app.oa-theme-eyecare .oa-mtn-total-label {
+  color: #fda4af;
+}
+
+/* Mobile-only short trunk (hidden on Desktop where smooth SVG curves connect) */
+#ocean-admin-app .oa-mtn-mobile-trunk {
+  display: none;
+}
+
+/* Smooth Curved SVG Flow Container */
+#ocean-admin-app .oa-mtn-fan-wrap {
+  position: relative;
+  width: 100%;
+}
+
+#ocean-admin-app .oa-mtn-curves-svg {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 106px;
+  pointer-events: none;
+  overflow: visible;
+  z-index: 1;
+}
+
+#ocean-admin-app .oa-mtn-curve-path {
+  stroke: #cbd5e1;
+  stroke-width: 1.85;
+  stroke-linecap: round;
+  transition: stroke 0.2s ease, stroke-width 0.2s ease, opacity 0.2s ease;
+}
+
+#ocean-admin-app.oa-theme-eyecare .oa-mtn-curve-path {
+  stroke: #5b589c;
+}
+
+#ocean-admin-app .oa-mtn-curve-path.oa-is-faded {
+  opacity: 0.38;
+  stroke-width: 1.4;
+}
+
+#ocean-admin-app .oa-mtn-curve-path.oa-is-active {
+  stroke-width: 2.75;
+  opacity: 1;
+  filter: drop-shadow(0 2px 4px rgba(15, 23, 42, 0.14));
+}
+
+/* Desktop Mountain Grid: 5 equal columns bottom-aligned beneath the smooth SVG S-curves */
+#ocean-admin-app .oa-mtn-grid {
+  position: relative;
+  z-index: 2;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  align-items: end;
+  gap: 0;
+  padding-top: 36px;
+}
+
+#ocean-admin-app .oa-mtn-col {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 0 6px;
+}
+
+#ocean-admin-app .oa-mtn-box {
+  position: relative;
+  width: 100%;
+  text-align: center;
+  font-family: inherit;
+  border-radius: 14px;
+  padding: 10px 10px 9px;
+  border: 1.5px solid var(--oa-border-strong);
+  border-top: 4px solid var(--mtn-accent, #d97706);
+  background: var(--oa-bg-card-subtle);
+  color: var(--oa-text-main);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  cursor: pointer;
+  box-shadow: 0 3px 10px rgba(15, 23, 42, 0.06);
+  transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease, opacity 0.18s ease, background-color 0.18s ease;
+}
+
+/* Crisp Round Anchor Dot where each Smooth S-Curve kisses the top of its card */
+#ocean-admin-app .oa-mtn-box::before {
+  content: '';
+  position: absolute;
+  top: -6px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--mtn-accent, #d97706);
+  border: 1.5px solid var(--oa-bg-card);
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.18);
+  z-index: 3;
+}
+
+#ocean-admin-app .oa-mtn-box:hover {
+  transform: translateY(-2px);
+  border-color: var(--mtn-accent, #d97706);
+  box-shadow: 0 10px 22px rgba(15, 23, 42, 0.12);
+  opacity: 1 !important;
+}
+
+#ocean-admin-app .oa-mtn-box:active {
+  transform: translateY(0) scale(0.985);
+}
+
+#ocean-admin-app .oa-mtn-box.oa-is-dimmed {
+  opacity: 0.62;
+}
+
+#ocean-admin-app .oa-mtn-box.oa-is-selected {
+  border: 2px solid var(--mtn-accent, #d97706);
+  border-top-width: 5px;
+  background: var(--oa-bg-card);
+  box-shadow: 0 10px 24px rgba(15, 23, 42, 0.15), 0 0 0 3px rgba(217, 119, 6, 0.15);
+  transform: translateY(-2px);
+}
+
+/* Exact Deterministic Mountain Heights (Synced to SVG Curve Y-Endpoints: 36, 64, 76, 88, 100) */
+#ocean-admin-app .oa-mtn-rank-1 {
+  height: 226px;
+  padding: 14px 12px 12px;
+  background: linear-gradient(180deg, rgba(217, 119, 6, 0.1) 0%, var(--oa-bg-card) 62%);
+  border-color: var(--mtn-accent, #d97706);
+  box-shadow: 0 8px 22px rgba(217, 119, 6, 0.15);
+}
+
+#ocean-admin-app .oa-mtn-rank-2 {
+  height: 198px;
+}
+
+#ocean-admin-app .oa-mtn-rank-3 {
+  height: 186px;
+}
+
+#ocean-admin-app .oa-mtn-rank-4 {
+  height: 174px;
+}
+
+#ocean-admin-app .oa-mtn-rank-5 {
+  height: 162px;
+}
+
+/* Eye-Care Mode Mountain Parity */
+#ocean-admin-app.oa-theme-eyecare .oa-mtn-box {
+  background: rgba(255, 255, 255, 0.04);
+  border-color: var(--oa-border);
+  border-top-color: var(--mtn-accent, #f59e0b);
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.22);
+}
+
+#ocean-admin-app.oa-theme-eyecare .oa-mtn-rank-1 {
+  background: linear-gradient(180deg, rgba(245, 158, 11, 0.2) 0%, rgba(255, 255, 255, 0.06) 65%);
+  border-color: var(--mtn-accent, #f59e0b);
+}
+
+#ocean-admin-app.oa-theme-eyecare .oa-mtn-box.oa-is-selected {
+  background: rgba(255, 255, 255, 0.09);
+  border-color: var(--mtn-accent, #f59e0b);
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.34), 0 0 0 3px rgba(251, 191, 36, 0.22);
+}
+
+#ocean-admin-app .oa-mtn-top-row {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  min-height: 20px;
+}
+
+#ocean-admin-app .oa-mtn-rank-badge {
+  font-size: 11px;
+  font-weight: 800;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: var(--oa-pill-idle-bg);
+  color: var(--oa-text-secondary);
+}
+
+#ocean-admin-app .oa-mtn-rank-badge.oa-is-peak {
+  background: #fef3c7;
+  color: #b45309;
+  border: 1px solid #fcd34d;
+}
+
+#ocean-admin-app.oa-theme-eyecare .oa-mtn-rank-badge.oa-is-peak {
+  background: rgba(245, 158, 11, 0.25);
+  color: #fde68a;
+  border-color: rgba(252, 211, 77, 0.45);
+}
+
+#ocean-admin-app .oa-mtn-active-dot {
+  font-size: 10px;
+  font-weight: 800;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: var(--mtn-accent, #d97706);
+  color: #ffffff;
+  white-space: nowrap;
+}
+
+#ocean-admin-app .oa-mtn-icon {
+  font-size: 26px;
+  line-height: 1;
+}
+
+#ocean-admin-app .oa-mtn-rank-1 .oa-mtn-icon {
+  font-size: 32px;
+}
+
+#ocean-admin-app .oa-mtn-name {
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--oa-text-main);
+  line-height: 1.3;
+}
+
+#ocean-admin-app .oa-mtn-rank-1 .oa-mtn-name {
+  font-size: 14.5px;
+}
+
+#ocean-admin-app .oa-mtn-amount-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+}
+
+#ocean-admin-app .oa-mtn-riel {
+  font-size: 15.5px;
+  font-weight: 800;
+  color: #b91c1c;
+  line-height: 1.25;
+  white-space: nowrap;
+}
+
+#ocean-admin-app .oa-mtn-rank-1 .oa-mtn-riel {
+  font-size: 18.5px;
+}
+
+#ocean-admin-app.oa-theme-eyecare .oa-mtn-riel {
+  color: #fb7185;
+}
+
+#ocean-admin-app .oa-mtn-usd {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--oa-text-secondary);
+}
+
+#ocean-admin-app .oa-mtn-foot {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding-top: 7px;
+  border-top: 1px dashed var(--oa-border);
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--oa-text-muted);
+}
+
+#ocean-admin-app .oa-mtn-pct {
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--oa-bg-card);
+  border: 1px solid var(--oa-border);
+  color: var(--oa-text-main);
+  font-size: 11px;
+}
+
+#ocean-admin-app .oa-mtn-active-filter-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  background: #fef3c7;
+  border: 1px solid #fcd34d;
+  color: #92400e;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+#ocean-admin-app .oa-mtn-active-filter-chip button {
+  border: none;
+  background: rgba(180, 83, 9, 0.14);
+  color: inherit;
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 800;
+  padding: 2px 7px;
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+#ocean-admin-app.oa-theme-eyecare .oa-mtn-active-filter-chip {
+  background: rgba(245, 158, 11, 0.18);
+  border-color: rgba(252, 211, 77, 0.4);
+  color: #fde68a;
+}
+
+/* ==========================================================================
+   STEP 5: GRAPH MODE (6 LEFT SWITCH BOXES + RIGHT INTERACTIVE BAR CHART /mp)
+   ========================================================================== */
+#ocean-admin-app .oa-graph-layout {
+  display: grid;
+  grid-template-columns: 280px minmax(0, 1fr);
+  gap: 16px;
+  align-items: stretch;
+}
+
+/* Left Column: 6 Vertical Switch Boxes */
+#ocean-admin-app .oa-graph-sidebar {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+#ocean-admin-app .oa-graph-sw-btn {
+  position: relative;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 9px 11px;
+  border-radius: 11px;
+  border: 1.5px solid var(--oa-border);
+  border-left: 4px solid var(--sw-accent, #d97706);
+  background: var(--oa-bg-card-subtle);
+  color: var(--oa-text-main);
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: transform 0.14s ease, border-color 0.15s ease, background-color 0.15s ease, box-shadow 0.16s ease;
+}
+
+#ocean-admin-app .oa-graph-sw-btn:hover:not(.oa-is-active) {
+  border-color: var(--sw-accent, #d97706);
+  background: var(--oa-bg-card);
+  transform: translateX(2px);
+}
+
+#ocean-admin-app .oa-graph-sw-btn.oa-is-active {
+  border-color: var(--sw-accent, #d97706);
+  border-left-width: 5px;
+  background: var(--oa-bg-card);
+  box-shadow: 0 6px 16px rgba(15, 23, 42, 0.1), 0 0 0 2px rgba(99, 102, 241, 0.1);
+}
+
+#ocean-admin-app .oa-graph-sw-total.oa-is-active {
+  background: linear-gradient(180deg, #fff5f5 0%, #ffffff 100%);
+  border-color: #f87171;
+  box-shadow: 0 6px 16px rgba(220, 38, 38, 0.12), 0 0 0 2px rgba(248, 113, 113, 0.14);
+}
+
+#ocean-admin-app.oa-theme-eyecare .oa-graph-sw-btn {
+  background: rgba(255, 255, 255, 0.04);
+  border-color: var(--oa-border);
+  border-left-color: var(--sw-accent, #f59e0b);
+}
+
+#ocean-admin-app.oa-theme-eyecare .oa-graph-sw-btn.oa-is-active {
+  background: rgba(255, 255, 255, 0.09);
+  border-color: var(--sw-accent, #f59e0b);
+}
+
+#ocean-admin-app.oa-theme-eyecare .oa-graph-sw-total.oa-is-active {
+  background: linear-gradient(180deg, rgba(244, 63, 94, 0.18) 0%, rgba(255, 255, 255, 0.06) 100%);
+  border-color: rgba(251, 113, 133, 0.65);
+}
+
+#ocean-admin-app .oa-graph-sw-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+#ocean-admin-app .oa-graph-sw-icon {
+  font-size: 19px;
+  line-height: 1;
+  flex-shrink: 0;
+}
+
+#ocean-admin-app .oa-graph-sw-info {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+#ocean-admin-app .oa-graph-sw-name {
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--oa-text-main);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+#ocean-admin-app .oa-graph-sw-meta {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--oa-text-muted);
+}
+
+#ocean-admin-app .oa-graph-sw-right {
+  text-align: right;
+  flex-shrink: 0;
+}
+
+#ocean-admin-app .oa-graph-sw-riel {
+  font-size: 12.5px;
+  font-weight: 800;
+  color: #b91c1c;
+  white-space: nowrap;
+}
+
+#ocean-admin-app.oa-theme-eyecare .oa-graph-sw-riel {
+  color: #fb7185;
+}
+
+#ocean-admin-app .oa-graph-sw-usd {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--oa-text-secondary);
+}
+
+/* Right Column: Precision Smooth Area-Line / Slim Bar SVG Chart Panel */
+#ocean-admin-app .oa-graph-panel {
+  border-radius: 14px;
+  border: 1.5px solid var(--oa-border);
+  background: var(--oa-bg-card);
+  padding: 16px 18px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.4);
+}
+
+#ocean-admin-app.oa-theme-eyecare .oa-graph-panel {
+  background: rgba(255, 255, 255, 0.03);
+  box-shadow: none;
+}
+
+#ocean-admin-app .oa-graph-panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--oa-border);
+}
+
+#ocean-admin-app .oa-graph-panel-title {
+  font-size: 16px;
+  font-weight: 800;
+  color: var(--oa-text-main);
+}
+
+#ocean-admin-app .oa-graph-panel-sub {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--oa-text-muted);
+  margin-top: 2px;
+}
+
+#ocean-admin-app .oa-graph-head-right {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+#ocean-admin-app .oa-graph-panel-stats {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+#ocean-admin-app .oa-graph-stat-chip {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--oa-bg-card-subtle);
+  border: 1px solid var(--oa-border);
+  font-size: 11.5px;
+  color: var(--oa-text-muted);
+}
+
+#ocean-admin-app .oa-graph-stat-chip strong {
+  font-size: 12.5px;
+  font-weight: 800;
+  color: var(--oa-text-main);
+}
+
+#ocean-admin-app .oa-graph-stat-chip small {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--oa-text-secondary);
+}
+
+#ocean-admin-app .oa-graph-stat-peak {
+  border-color: rgba(217, 119, 6, 0.38);
+  background: rgba(245, 158, 11, 0.08);
+}
+
+/* Compact Area vs Slim Bar Style Toggle */
+#ocean-admin-app .oa-graph-style-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 8px;
+  background: var(--oa-bg-card-subtle);
+  border: 1px solid var(--oa-border-strong);
+}
+
+#ocean-admin-app .oa-graph-style-btn {
+  border: none;
+  background: transparent;
+  color: var(--oa-text-muted);
+  font-family: inherit;
+  font-size: 11.5px;
+  font-weight: 700;
+  padding: 4px 9px;
+  border-radius: 6px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 0.14s ease, color 0.14s ease;
+}
+
+#ocean-admin-app .oa-graph-style-btn.oa-is-active {
+  background: var(--oa-bg-card);
+  color: var(--oa-text-main);
+  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.12);
+}
+
+#ocean-admin-app .oa-graph-empty {
+  flex: 1;
+  min-height: 240px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 20px;
+  color: var(--oa-text-muted);
+  font-size: 13.5px;
+  font-weight: 600;
+}
+
+#ocean-admin-app .oa-graph-chart-scroll {
+  flex: 1;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  display: flex;
+  align-items: center;
+}
+
+#ocean-admin-app .oa-svg-chart-stage {
+  position: relative;
+  width: 100%;
+  min-width: 500px;
+}
+
+#ocean-admin-app .oa-svg-chart {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+  user-select: none;
+}
+
+#ocean-admin-app .oa-svg-grid-line {
+  stroke: #e2e8f0;
+  stroke-width: 1;
+  stroke-dasharray: 4 4;
+}
+
+#ocean-admin-app .oa-svg-axis-base {
+  stroke: #cbd5e1;
+  stroke-width: 1.25;
+}
+
+#ocean-admin-app.oa-theme-eyecare .oa-svg-grid-line {
+  stroke: rgba(148, 163, 184, 0.2);
+}
+
+#ocean-admin-app.oa-theme-eyecare .oa-svg-axis-base {
+  stroke: rgba(148, 163, 184, 0.35);
+}
+
+#ocean-admin-app .oa-svg-y-lbl {
+  font-size: 11px;
+  font-weight: 700;
+  fill: var(--oa-text-muted);
+}
+
+#ocean-admin-app .oa-svg-x-lbl {
+  font-size: 11.5px;
+  font-weight: 600;
+  fill: var(--oa-text-muted);
+}
+
+#ocean-admin-app .oa-svg-x-lbl.oa-is-strong {
+  font-weight: 800;
+  fill: var(--oa-text-main);
+}
+
+#ocean-admin-app .oa-svg-val-lbl {
+  font-size: 10.5px;
+  font-weight: 700;
+  fill: var(--oa-text-secondary);
+}
+
+#ocean-admin-app .oa-svg-val-lbl.oa-is-strong {
+  font-size: 11.5px;
+  font-weight: 800;
+}
+
+#ocean-admin-app .oa-svg-spline-line {
+  stroke-width: 2.85;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  filter: drop-shadow(0 3px 5px rgba(15, 23, 42, 0.12));
+}
+
+#ocean-admin-app .oa-svg-crosshair {
+  stroke-width: 1.25;
+  stroke-dasharray: 3 3;
+  opacity: 0.55;
+}
+
+#ocean-admin-app .oa-svg-node {
+  transition: r 0.15s ease, stroke-width 0.15s ease;
+}
+
+#ocean-admin-app .oa-svg-bar-rect {
+  transition: opacity 0.16s ease;
+}
+
+#ocean-admin-app .oa-svg-hit-zone {
+  cursor: pointer;
+}
+
+/* Zero-Layout-Shift Floating Tooltip */
+#ocean-admin-app .oa-svg-tooltip {
+  position: absolute;
+  top: 4px;
+  transform: translateX(-50%);
+  z-index: 10;
+  pointer-events: none;
+  background: rgba(255, 255, 255, 0.96);
+  backdrop-filter: blur(8px);
+  border: 1.5px solid var(--graph-accent, #dc2626);
+  border-radius: 11px;
+  padding: 6px 12px;
+  box-shadow: 0 10px 24px rgba(15, 23, 42, 0.14);
+  text-align: center;
+  white-space: nowrap;
+  animation: oa-qc-card-in 0.12s ease-out;
+}
+
+#ocean-admin-app.oa-theme-eyecare .oa-svg-tooltip {
+  background: rgba(31, 41, 55, 0.96);
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.38);
+}
+
+#ocean-admin-app .oa-svg-tt-title {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--oa-text-muted);
+}
+
+#ocean-admin-app .oa-svg-tt-val {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 5px;
+  font-size: 13.5px;
+  font-weight: 900;
+  color: var(--oa-text-main);
+  margin-top: 1px;
+}
+
+#ocean-admin-app .oa-svg-tt-usd {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--oa-text-secondary);
+}
+
+#ocean-admin-app .oa-svg-tt-sub {
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--graph-accent, #dc2626);
+}
+
+/* ==========================================================================
+   RESPONSIVE BREAKPOINTS (Tablet & Mobile /mp)
+   ========================================================================== */
+@media (max-width: 960px) {
+  #ocean-admin-app .oa-ak-kpi-3 {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 860px) {
+  /* Pyramid/Mountain Layout on Tablet & Mobile: Total Card -> Peak #1 full-width -> 2x2 */
+  #ocean-admin-app .oa-mtn-stage {
+    padding: 12px;
+    gap: 10px;
+  }
+
+  #ocean-admin-app .oa-mtn-total-box {
+    width: 100%;
+    min-width: 0;
+    padding: 14px 16px 12px;
+    border-radius: 15px;
+  }
+
+  #ocean-admin-app .oa-mtn-total-box::after {
+    display: none;
+  }
+
+  #ocean-admin-app .oa-mtn-total-riel {
+    font-size: 23px;
+  }
+
+  #ocean-admin-app .oa-mtn-total-usd {
+    font-size: 13px;
+    padding: 2px 9px;
+  }
+
+  #ocean-admin-app .oa-mtn-total-label {
+    font-size: 13px;
+  }
+
+  #ocean-admin-app .oa-mtn-mobile-trunk {
+    display: block;
+    width: 2.5px;
+    height: 14px;
+    background: var(--oa-mtn-line);
+    border-radius: 999px;
+  }
+
+  #ocean-admin-app .oa-mtn-curves-svg {
+    display: none;
+  }
+
+  #ocean-admin-app .oa-mtn-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: stretch;
+    gap: 9px;
+    padding-top: 0;
+  }
+
+  #ocean-admin-app .oa-mtn-col {
+    padding: 0;
+  }
+
+  #ocean-admin-app .oa-mtn-col-rank-1 {
+    grid-column: 1 / -1;
+    order: 1;
+  }
+
+  #ocean-admin-app .oa-mtn-col-rank-2 { order: 2; }
+  #ocean-admin-app .oa-mtn-col-rank-3 { order: 3; }
+  #ocean-admin-app .oa-mtn-col-rank-4 { order: 4; }
+  #ocean-admin-app .oa-mtn-col-rank-5 { order: 5; }
+
+  #ocean-admin-app .oa-mtn-box {
+    height: 100%;
+    min-height: auto;
+    padding: 11px 10px 10px;
+    gap: 5px;
+  }
+
+  #ocean-admin-app .oa-mtn-box::before {
+    display: none;
+  }
+
+  #ocean-admin-app .oa-mtn-rank-1 {
+    padding: 13px 14px 12px;
+  }
+
+  #ocean-admin-app .oa-mtn-riel {
+    font-size: 14px;
+  }
+
+  #ocean-admin-app .oa-mtn-rank-1 .oa-mtn-riel {
+    font-size: 17px;
+  }
+
+  /* Graph Mode on Mobile: 2x3 Switch Grid on top + Full-width Scrollable Bar Chart */
+  #ocean-admin-app .oa-graph-layout {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+
+  #ocean-admin-app .oa-graph-sidebar {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 7px;
+  }
+
+  #ocean-admin-app .oa-graph-sw-btn {
+    flex-direction: column;
+    align-items: flex-start;
+    padding: 8px 9px;
+    gap: 4px;
+  }
+
+  #ocean-admin-app .oa-graph-sw-right {
+    width: 100%;
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    text-align: left;
+  }
+
+  #ocean-admin-app .oa-graph-panel {
+    padding: 12px;
+  }
+
+  #ocean-admin-app .oa-svg-chart-stage {
+    min-width: 460px;
+  }
+}
+
+@media (max-width: 760px) {
+  #ocean-admin-app .oa-ak-page {
+    gap: 12px;
+  }
+
+  #ocean-admin-app .oa-ak-control-card {
+    padding: 11px 12px;
+    gap: 10px;
+  }
+
+  #ocean-admin-app .oa-ak-section-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 5px;
+  }
+
+  #ocean-admin-app .oa-ak-sec-btn {
+    justify-content: flex-start;
+    padding: 9px 12px;
+    font-size: 13px;
+  }
+
+  #ocean-admin-app .oa-ak-kpi-2 {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  #ocean-admin-app .oa-ak-kpi-card {
+    padding: 13px 14px;
+  }
+
+  #ocean-admin-app .oa-ak-kpi-val {
+    font-size: 19px;
+  }
+
+  #ocean-admin-app .oa-ak-kpi-usd {
+    font-size: 13.5px;
+  }
+
+  #ocean-admin-app .oa-ak-kpi-sub {
+    font-size: 11.5px;
+  }
+
+  #ocean-admin-app .oa-ak-kpi-icon {
+    width: 38px;
+    height: 38px;
+  }
+
+  #ocean-admin-app .oa-ak-table-card-head {
+    padding: 11px 12px;
+  }
+
+  #ocean-admin-app .oa-ak-view-switch {
+    width: 100%;
+  }
+
+  #ocean-admin-app .oa-ak-view-btn {
+    flex: 1;
+    padding: 7px 8px;
+    font-size: 12px;
+  }
+
+  #ocean-admin-app .oa-ak-filter-toolbar {
+    padding: 10px 12px;
+  }
+
+  #ocean-admin-app .oa-ak-table-scroll {
+    padding: 8px 10px 10px;
+  }
+
+  #ocean-admin-app .oa-ak-table {
+    font-size: 12.5px;
+  }
+
+  #ocean-admin-app .oa-ak-table th,
+  #ocean-admin-app .oa-ak-table td {
+    padding: 7px 8px;
+  }
+
+  #ocean-admin-app .oa-money-usd {
+    font-size: 10.5px;
+  }
+
+  #ocean-admin-app .oa-ak-search-box {
+    max-width: 100%;
+  }
+
+  #ocean-admin-app .oa-ak-export-group {
+    width: 100%;
+  }
+
+  #ocean-admin-app .oa-ak-export-btn {
+    flex: 1;
+    justify-content: center;
+  }
+
+  #ocean-admin-app .oa-ak-footer-bar {
+    flex-direction: column;
+    align-items: flex-start;
+    padding: 8px 4px;
+  }
+}
+
+@media print {
+  #ocean-admin-app .oa-ak-page,
+  #ocean-admin-app .oa-ak-page * {
+    visibility: visible;
+  }
+
+  #ocean-admin-app .oa-ak-page {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100%;
+    padding: 0;
+  }
+
+  #ocean-admin-app .oa-ak-control-card,
+  #ocean-admin-app .oa-ak-filter-toolbar,
+  #ocean-admin-app .oa-ak-subfilter-strip,
+  #ocean-admin-app .oa-ak-load-more-bar,
+  #ocean-admin-app .oa-ak-view-switch {
+    display: none !important;
+  }
+
+  /* Rule 11: Crisp single-side hairlines when printing Statistics tables */
+  #ocean-admin-app .oa-ak-table {
+    border-top: 0.55px solid #4b5563 !important;
+    border-left: 0.55px solid #4b5563 !important;
+  }
+
+  #ocean-admin-app .oa-ak-table th,
+  #ocean-admin-app .oa-ak-table td,
+  #ocean-admin-app .oa-ak-nested-table th,
+  #ocean-admin-app .oa-ak-nested-table td {
+    border-right: 0.55px solid #4b5563 !important;
+    border-bottom: 0.55px solid #4b5563 !important;
+  }
+}

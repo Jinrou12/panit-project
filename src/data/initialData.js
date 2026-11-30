@@ -2755,7 +2755,7 @@ export const INITIAL_APP_STATE = {
           {
             "id": "m-19",
             "voucherNo": "54",
-            "date": "31/05/2026",
+            "date": "31/05/2025",
             "description": "ប្រាក់ចំណាយចូលបុណ្យសព យាយ ញ៉ែម",
             "type": "expense",
             "incomeRiel": 0,
@@ -3262,7 +3262,7 @@ export const INITIAL_APP_STATE = {
           {
             "id": "m-33",
             "voucherNo": "88",
-            "date": "31/08/2026",
+            "date": "31/08/2025",
             "description": "ទិញម៉ាស៊ីនបោកគក់",
             "type": "expense",
             "incomeRiel": 0,
@@ -3476,7 +3476,7 @@ export const INITIAL_APP_STATE = {
           {
             "id": "m-9",
             "voucherNo": "29",
-            "date": "30/9/2026",
+            "date": "30/09/2025",
             "description": "ចំណូលទឹកភ្លើង",
             "type": "income",
             "incomeRiel": 315000,
@@ -3487,7 +3487,7 @@ export const INITIAL_APP_STATE = {
           {
             "id": "m-10",
             "voucherNo": "30",
-            "date": "30/9/2027",
+            "date": "30/09/2025",
             "description": "ចំណូលពីព្រះសង្ឃទ្រទ្រង់ពុទ្ធិកសិក្សា",
             "type": "income",
             "incomeRiel": 4200000,
@@ -3498,7 +3498,7 @@ export const INITIAL_APP_STATE = {
           {
             "id": "m-11",
             "voucherNo": "31",
-            "date": "30/9/2028",
+            "date": "30/09/2025",
             "description": "ចំណូលពីភ្នំខ្សាច់រាប់បាត្រ",
             "type": "income",
             "incomeRiel": 26994200,
@@ -3509,7 +3509,7 @@ export const INITIAL_APP_STATE = {
           {
             "id": "m-12",
             "voucherNo": "32",
-            "date": "30/9/2029",
+            "date": "30/09/2025",
             "description": "ចំណាយការងារមនុស្សធម៌",
             "type": "expense",
             "incomeRiel": 0,
@@ -3520,7 +3520,7 @@ export const INITIAL_APP_STATE = {
           {
             "id": "m-13",
             "voucherNo": "89",
-            "date": "30/9/2030",
+            "date": "30/09/2025",
             "description": "ចំណាយលើការងារបុណ្យដាក់បិណ្ឌ និងភ្ជុំបិណ្ឌ",
             "type": "expense",
             "incomeRiel": 0,
@@ -3531,7 +3531,7 @@ export const INITIAL_APP_STATE = {
           {
             "id": "m-14",
             "voucherNo": "90",
-            "date": "30/9/2025",
+            "date": "30/09/2025",
             "description": "ចំណាយចូលបុណ្យសព លោកយាយ មួយ ជា",
             "type": "expense",
             "incomeRiel": 0,
@@ -3542,7 +3542,7 @@ export const INITIAL_APP_STATE = {
           {
             "id": "m-15",
             "voucherNo": "91",
-            "date": "30/9/2026",
+            "date": "30/09/2025",
             "description": "ចំណាយទិញកាមេរ៉ាលើកទី១",
             "type": "expense",
             "incomeRiel": 0,
@@ -3553,7 +3553,7 @@ export const INITIAL_APP_STATE = {
           {
             "id": "m-16",
             "voucherNo": "92",
-            "date": "30/9/2027",
+            "date": "30/09/2025",
             "description": "ចំណាយទិញកាមេរ៉ាលើកទី២",
             "type": "expense",
             "incomeRiel": 0,
@@ -3564,7 +3564,7 @@ export const INITIAL_APP_STATE = {
           {
             "id": "m-17",
             "voucherNo": "93",
-            "date": "30/9/2028",
+            "date": "30/09/2025",
             "description": "ចំណាយទិញសម្ភារៈកាមេរ៉ា",
             "type": "expense",
             "incomeRiel": 0,
@@ -3575,7 +3575,7 @@ export const INITIAL_APP_STATE = {
           {
             "id": "m-18",
             "voucherNo": "94",
-            "date": "30/9/2029",
+            "date": "30/09/2025",
             "description": "ចំណាយទ្រទ្រង់ក្នុងពុទ្ធិកសិក្សា",
             "type": "expense",
             "incomeRiel": 0,
@@ -3586,7 +3586,7 @@ export const INITIAL_APP_STATE = {
           {
             "id": "m-19",
             "voucherNo": "95",
-            "date": "30/9/2030",
+            "date": "30/09/2025",
             "description": "ចំណាយមូលនិធិសាលាគណ",
             "type": "expense",
             "incomeRiel": 0,
@@ -3597,7 +3597,7 @@ export const INITIAL_APP_STATE = {
           {
             "id": "m-20",
             "voucherNo": "96",
-            "date": "30/9/2025",
+            "date": "30/09/2025",
             "description": "ចំណាយលើបុណ្យសព ទាយិកា ហ៊ាង",
             "type": "expense",
             "incomeRiel": 0,
@@ -3608,7 +3608,7 @@ export const INITIAL_APP_STATE = {
           {
             "id": "m-21",
             "voucherNo": "97",
-            "date": "30/9/2026",
+            "date": "30/09/2025",
             "description": "ចំណាយលើបុណ្យសព ប្តីឧបាសិកា លី",
             "type": "expense",
             "incomeRiel": 0,
@@ -3619,7 +3619,7 @@ export const INITIAL_APP_STATE = {
           {
             "id": "m-22",
             "voucherNo": "98",
-            "date": "30/9/2027",
+            "date": "30/09/2025",
             "description": "ចំណាយទិញខ្សាច់ពូនភ្នំ",
             "type": "expense",
             "incomeRiel": 0,
@@ -3630,7 +3630,7 @@ export const INITIAL_APP_STATE = {
           {
             "id": "m-23",
             "voucherNo": "99",
-            "date": "30/9/2028",
+            "date": "30/09/2025",
             "description": "ចំណាយលើប៉ាដា",
             "type": "expense",
             "incomeRiel": 0,
@@ -3641,7 +3641,7 @@ export const INITIAL_APP_STATE = {
           {
             "id": "m-24",
             "voucherNo": "100",
-            "date": "30/9/2029",
+            "date": "30/09/2025",
             "description": "ចំណាយបង់ភ្លើងប្រចាំខែ",
             "type": "expense",
             "incomeRiel": 0,
