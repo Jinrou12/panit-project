@@ -1,12 +1,14 @@
+import crypto from 'crypto';
+
 /**
  * Vercel Serverless Function: /api/telegram
- * Securely proxies Telegram Bot API calls so TELEGRAM_BOT_TOKEN & TELEGRAM_CHAT_ID
- * stay hidden on the server in production (never committed to Git).
- *
- * Supported POST JSON actions:
- *  - { action: 'status' } -> checks whether server env vars are configured (never returns raw token)
- *  - { action: 'getUpdates', botToken? } -> discovers recent Chat IDs (private chats & groups)
- *  - { action: 'sendDocument', fileBase64, filename, mimeType, caption, botToken?, chatId? } -> sends document
+ * Per-User Private Telegram Login & Document Delivery:
+ *  - Every user authenticates with their OWN Telegram account via 1-click Deep Link:
+ *      https://t.me/<BotUsername>?start=<ONE_TIME_CODE>
+ *  - Server verifies `/start <CODE>` from that exact user's private chat, then issues an
+ *    HMAC-SHA256 signed `sessionToken` bound strictly to that user's `chatId`.
+ *  - `sendDocument` REQUIRES a valid `sessionToken` and delivers ONLY to that requester's
+ *    private Telegram DM (never falls back to any shared/admin Chat ID, zero cross-user leakage).
  */
 
 export const config = {
@@ -17,23 +19,75 @@ export const config = {
   }
 };
 
+const SESSION_TTL_MS = 180 * 24 * 60 * 60 * 1000; // 180 days
+const LOGIN_TICKET_TTL_MS = 10 * 60 * 1000; // 10 minutes
+let cachedBotInfo = null; // { username, firstName, ts }
+
 function getServerBotToken() {
   return String(
     process.env.TELEGRAM_BOT_TOKEN || process.env.VITE_TELEGRAM_BOT_TOKEN || ''
   ).trim();
 }
 
-function getServerChatId() {
-  return String(
-    process.env.TELEGRAM_CHAT_ID || process.env.VITE_TELEGRAM_CHAT_ID || ''
-  ).trim();
+function getSigningSecret(botToken) {
+  return crypto
+    .createHash('sha256')
+    .update(`${botToken}::wat-khemavan-telegram-session-v1`)
+    .digest();
 }
 
-function maskChatId(id = '') {
-  const s = String(id || '').trim();
-  if (!s) return '';
-  if (s.length <= 4) return '••••';
-  return `${s.slice(0, 3)}•••${s.slice(-3)}`;
+function signPayload(payloadObj, botToken) {
+  const encoded = Buffer.from(JSON.stringify(payloadObj), 'utf8').toString('base64url');
+  const sig = crypto
+    .createHmac('sha256', getSigningSecret(botToken))
+    .update(encoded)
+    .digest('base64url');
+  return `${encoded}.${sig}`;
+}
+
+function verifyPayload(tokenStr, botToken) {
+  const parts = String(tokenStr || '').split('.');
+  if (parts.length !== 2) return null;
+  const [encoded, providedSig] = parts;
+  if (!encoded || !providedSig) return null;
+
+  const expectedSig = crypto
+    .createHmac('sha256', getSigningSecret(botToken))
+    .update(encoded)
+    .digest('base64url');
+
+  const bufA = Buffer.from(providedSig, 'utf8');
+  const bufB = Buffer.from(expectedSig, 'utf8');
+  if (bufA.length !== bufB.length || !crypto.timingSafeEqual(bufA, bufB)) {
+    return null;
+  }
+
+  try {
+    const parsed = JSON.parse(Buffer.from(encoded, 'base64url').toString('utf8'));
+    if (parsed?.exp && Date.now() > Number(parsed.exp)) {
+      return null;
+    }
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+async function getBotInfo(token) {
+  if (cachedBotInfo && Date.now() - cachedBotInfo.ts < 10 * 60 * 1000) {
+    return cachedBotInfo;
+  }
+  const tgRes = await fetch(`https://api.telegram.org/bot${encodeURIComponent(token)}/getMe`);
+  const tgJson = await tgRes.json();
+  if (!tgJson?.ok || !tgJson?.result?.username) {
+    throw new Error(tgJson?.description || 'Bot Token លើ Server មិនត្រឹមត្រូវ');
+  }
+  cachedBotInfo = {
+    username: tgJson.result.username,
+    firstName: tgJson.result.first_name || '',
+    ts: Date.now()
+  };
+  return cachedBotInfo;
 }
 
 async function parseRequestJson(req) {
@@ -52,20 +106,46 @@ async function parseRequestJson(req) {
 export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store');
 
+  const serverToken = getServerBotToken();
+
   if (req.method === 'GET') {
-    const serverToken = getServerBotToken();
-    const serverChatId = getServerChatId();
-    return res.status(200).json({
-      ok: true,
-      serverConfigured: Boolean(serverToken && serverChatId),
-      hasServerToken: Boolean(serverToken),
-      hasServerChatId: Boolean(serverChatId),
-      maskedChatId: maskChatId(serverChatId)
-    });
+    if (!serverToken) {
+      return res.status(200).json({
+        ok: true,
+        botReady: false,
+        mode: 'per_user_login',
+        botUsername: ''
+      });
+    }
+    try {
+      const bot = await getBotInfo(serverToken);
+      return res.status(200).json({
+        ok: true,
+        botReady: true,
+        mode: 'per_user_login',
+        botUsername: bot.username,
+        botFirstName: bot.firstName
+      });
+    } catch (err) {
+      return res.status(200).json({
+        ok: false,
+        botReady: false,
+        mode: 'per_user_login',
+        error: err?.message || 'Bot Error'
+      });
+    }
   }
 
   if (req.method !== 'POST') {
     return res.status(405).json({ ok: false, error: 'Method Not Allowed' });
+  }
+
+  if (!serverToken) {
+    return res.status(500).json({
+      ok: false,
+      code: 'SERVER_BOT_NOT_CONFIGURED',
+      error: 'Server មិនទាន់បានកំណត់ TELEGRAM_BOT_TOKEN ទេ'
+    });
   }
 
   let payload;
@@ -75,117 +155,164 @@ export default async function handler(req, res) {
     return res.status(400).json({ ok: false, error: 'Invalid JSON request body' });
   }
 
-  const action = String(payload?.action || 'sendDocument').trim();
-  const token = String(payload?.botToken || '').trim() || getServerBotToken();
-  const chatId = String(payload?.chatId || '').trim() || getServerChatId();
+  const action = String(payload?.action || '').trim();
 
-  // 1. Check connection & bot info
-  if (action === 'status' || action === 'getMe') {
-    const serverToken = getServerBotToken();
-    const serverChatId = getServerChatId();
-    if (!token) {
+  // 1. Start 1-Click Telegram Deep-Link Login -> returns unique code + signed loginTicket + https://t.me/... URL
+  if (action === 'startLogin') {
+    try {
+      const bot = await getBotInfo(serverToken);
+      const code = `KHM${crypto.randomBytes(5).toString('hex').toUpperCase()}`;
+      const loginTicket = signPayload(
+        {
+          kind: 'login_ticket',
+          code,
+          iat: Date.now(),
+          exp: Date.now() + LOGIN_TICKET_TTL_MS
+        },
+        serverToken
+      );
       return res.status(200).json({
         ok: true,
-        serverConfigured: false,
-        hasServerToken: Boolean(serverToken),
-        hasServerChatId: Boolean(serverChatId),
-        maskedChatId: maskChatId(serverChatId)
-      });
-    }
-    try {
-      const tgRes = await fetch(`https://api.telegram.org/bot${encodeURIComponent(token)}/getMe`);
-      const tgJson = await tgRes.json();
-      return res.status(200).json({
-        ok: Boolean(tgJson?.ok),
-        serverConfigured: Boolean(serverToken && serverChatId),
-        hasServerToken: Boolean(serverToken),
-        hasServerChatId: Boolean(serverChatId),
-        maskedChatId: maskChatId(serverChatId),
-        botUsername: tgJson?.result?.username || '',
-        botFirstName: tgJson?.result?.first_name || '',
-        error: tgJson?.ok ? '' : tgJson?.description || 'Bot Token មិនត្រឹមត្រូវ'
+        code,
+        loginTicket,
+        botUsername: bot.username,
+        botFirstName: bot.firstName,
+        deepLink: `https://t.me/${bot.username}?start=${code}`
       });
     } catch (err) {
       return res.status(502).json({
         ok: false,
-        error: err?.message || 'មិនអាចភ្ជាប់ទៅ Telegram API បានទេ'
+        error: err?.message || 'មិនអាចបង្កើតតំណភ្ជាប់ Telegram Login បានទេ'
       });
     }
   }
 
-  // 2. Auto-detect recent Chat IDs from Bot updates
-  if (action === 'getUpdates') {
-    if (!token) {
+  // 2. Poll whether the user clicked Start in Telegram with their unique login code
+  if (action === 'pollLogin') {
+    const ticket = verifyPayload(payload?.loginTicket, serverToken);
+    if (!ticket || ticket.kind !== 'login_ticket' || !ticket.code) {
       return res.status(400).json({
         ok: false,
-        error: 'សូមបញ្ចូល Telegram Bot Token ជាមុនសិន'
+        code: 'TICKET_EXPIRED',
+        error: 'កូដភ្ជាប់ផុតកំណត់ហើយ — សូមបង្កើតតំណភ្ជាប់ថ្មី'
       });
     }
+
     try {
       const tgRes = await fetch(
-        `https://api.telegram.org/bot${encodeURIComponent(token)}/getUpdates?limit=30`
+        `https://api.telegram.org/bot${encodeURIComponent(serverToken)}/getUpdates?limit=60&allowed_updates=${encodeURIComponent('["message"]')}`
       );
       const tgJson = await tgRes.json();
       if (!tgJson?.ok) {
-        return res.status(400).json({
+        return res.status(502).json({
           ok: false,
-          error: tgJson?.description || 'Bot Token មិនត្រឹមត្រូវ'
+          error: tgJson?.description || 'មិនអាចពិនិត្យសារពី Telegram បានទេ'
         });
       }
-      const chatMap = new Map();
-      (tgJson.result || []).forEach((upd) => {
-        const msg =
-          upd.message ||
-          upd.edited_message ||
-          upd.channel_post ||
-          upd.my_chat_member ||
-          upd.callback_query?.message;
-        const chat = msg?.chat;
-        if (!chat || chat.id === undefined) return;
-        const idStr = String(chat.id);
-        const label =
-          chat.title ||
-          [chat.first_name, chat.last_name].filter(Boolean).join(' ') ||
-          (chat.username ? `@${chat.username}` : idStr);
-        chatMap.set(idStr, {
-          id: idStr,
-          type: chat.type || 'private',
-          label
+
+      const updates = Array.isArray(tgJson.result) ? tgJson.result : [];
+      const codeRe = new RegExp(`^\\/start(?:@\\S+)?\\s+${ticket.code}\\b`, 'i');
+
+      // Scan newest first for private DM matching this exact login code
+      let matchedMsg = null;
+      for (let i = updates.length - 1; i >= 0; i -= 1) {
+        const msg = updates[i]?.message;
+        if (!msg || !msg.chat || msg.chat.type !== 'private') continue;
+        const text = String(msg.text || '').trim();
+        if (codeRe.test(text)) {
+          matchedMsg = msg;
+          break;
+        }
+      }
+
+      if (!matchedMsg) {
+        return res.status(200).json({
+          ok: true,
+          authenticated: false
         });
-      });
+      }
+
+      const chatId = String(matchedMsg.chat.id);
+      const from = matchedMsg.from || matchedMsg.chat;
+      const name =
+        [from.first_name, from.last_name].filter(Boolean).join(' ').trim() ||
+        (from.username ? `@${from.username}` : `User ${chatId.slice(-4)}`);
+      const username = String(from.username || '').trim();
+
+      const sessionToken = signPayload(
+        {
+          kind: 'user_session',
+          chatId,
+          name,
+          username,
+          iat: Date.now(),
+          exp: Date.now() + SESSION_TTL_MS
+        },
+        serverToken
+      );
+
+      // Send a polite private welcome confirmation directly to THIS user only
+      fetch(`https://api.telegram.org/bot${encodeURIComponent(serverToken)}/sendMessage`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          chat_id: chatId,
+          text: `✅ ភ្ជាប់គណនីជោគជ័យ (${name})!\n\nរាល់ឯកសារ PDF / Word / Excel ដែលអ្នកស្នើពីប្រព័ន្ធវត្តខេមវ័ន នឹងផ្ញើចូលគណនី Telegram ផ្ទាល់ខ្លួនរបស់អ្នកនៅទីនេះតែម្នាក់ឯង។`
+        })
+      }).catch(() => {});
+
       return res.status(200).json({
         ok: true,
-        chats: Array.from(chatMap.values())
+        authenticated: true,
+        sessionToken,
+        user: {
+          chatId,
+          name,
+          username
+        }
       });
     } catch (err) {
       return res.status(502).json({
         ok: false,
-        error: err?.message || 'មិនអាចទាញ Chat ID ពី Telegram បានទេ'
+        error: err?.message || 'មានបញ្ហាបណ្ដាញពេលផ្ទៀងផ្ទាត់ Telegram Login'
       });
     }
   }
 
-  // 3. Send document file (PDF / DOCX / XLSX) to Telegram Bot chat
-  if (action === 'sendDocument') {
-    if (!token) {
-      return res.status(400).json({
-        ok: false,
-        code: 'MISSING_TOKEN',
-        error: 'មិនទាន់មាន Telegram Bot Token ទេ — សូមកំណត់ Bot ជាមុនសិន'
-      });
+  // 3. Verify existing signed user session
+  if (action === 'verifySession') {
+    const session = verifyPayload(payload?.sessionToken, serverToken);
+    if (!session || session.kind !== 'user_session' || !session.chatId) {
+      return res.status(200).json({ ok: true, valid: false });
     }
-    if (!chatId) {
-      return res.status(400).json({
+    return res.status(200).json({
+      ok: true,
+      valid: true,
+      user: {
+        chatId: session.chatId,
+        name: session.name || '',
+        username: session.username || ''
+      }
+    });
+  }
+
+  // 4. Send Document strictly to the logged-in requester's OWN private Telegram chat
+  if (action === 'sendDocument') {
+    const session = verifyPayload(payload?.sessionToken, serverToken);
+    if (!session || session.kind !== 'user_session' || !session.chatId) {
+      return res.status(401).json({
         ok: false,
-        code: 'MISSING_CHAT_ID',
-        error: 'មិនទាន់មាន Telegram Chat ID ទេ — សូមកំណត់ Chat ID ជាមុនសិន'
+        code: 'LOGIN_REQUIRED',
+        error: 'សូមចូលគណនី Telegram របស់អ្នកជាមុនសិន ដើម្បីផ្ញើឯកសារចូល Telegram ផ្ទាល់ខ្លួន'
       });
     }
 
     const fileBase64 = String(payload?.fileBase64 || '').trim();
     const filename = String(payload?.filename || 'document.pdf').trim();
     const mimeType = String(payload?.mimeType || 'application/octet-stream').trim();
-    const caption = String(payload?.caption || '').trim().slice(0, 1000);
+    const rawCaption = String(payload?.caption || '').trim();
+    const requesterTag = session.name ? `\n👤 ស្នើដោយ៖ ${session.name}` : '';
+    const caption = `${rawCaption}${requesterTag}`.trim().slice(0, 1000);
 
     if (!fileBase64) {
       return res.status(400).json({ ok: false, error: 'គ្មានទិន្នន័យឯកសារសម្រាប់ផ្ញើ' });
@@ -194,7 +321,8 @@ export default async function handler(req, res) {
     try {
       const fileBuffer = Buffer.from(fileBase64, 'base64');
       const formData = new FormData();
-      formData.append('chat_id', chatId);
+      // Strictly send ONLY to the verified session owner's chatId!
+      formData.append('chat_id', session.chatId);
       if (caption) {
         formData.append('caption', caption);
       }
@@ -202,7 +330,7 @@ export default async function handler(req, res) {
       formData.append('document', fileBlob, filename);
 
       const tgRes = await fetch(
-        `https://api.telegram.org/bot${encodeURIComponent(token)}/sendDocument`,
+        `https://api.telegram.org/bot${encodeURIComponent(serverToken)}/sendDocument`,
         {
           method: 'POST',
           body: formData
@@ -212,18 +340,16 @@ export default async function handler(req, res) {
       if (!tgJson?.ok) {
         return res.status(400).json({
           ok: false,
-          error: tgJson?.description || 'Telegram បដិសេធការផ្ញើឯកសារ (សូមពិនិត្យ Token / Chat ID)'
+          error:
+            tgJson?.description ||
+            'Telegram បដិសេធការផ្ញើ (សូមប្រាកដថាអ្នកមិនបាន Block Bot ទេ)'
         });
       }
 
       return res.status(200).json({
         ok: true,
         messageId: tgJson?.result?.message_id || null,
-        chatTitle:
-          tgJson?.result?.chat?.title ||
-          tgJson?.result?.chat?.first_name ||
-          tgJson?.result?.chat?.username ||
-          ''
+        recipientName: session.name || session.username || 'Telegram របស់អ្នក'
       });
     } catch (err) {
       return res.status(502).json({

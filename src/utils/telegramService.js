@@ -1,59 +1,68 @@
 /**
- * Telegram Bot Document Sender Service (PC + Mobile + Localhost + Vercel)
+ * Per-User Private Telegram Login & Document Delivery Service (PC + Mobile + Vercel + Localhost)
  *
- * Security & Reliability Architecture:
- *  - Priority 1 (Production Vercel): Calls `/api/telegram` serverless proxy so server-side
- *    TELEGRAM_BOT_TOKEN & TELEGRAM_CHAT_ID stay 100% hidden (never exposed in browser bundle).
- *  - Priority 2 (Localhost Vite dev OR large files > 3.2MB with local saved Bot Token):
- *    Falls back seamlessly to direct Telegram Bot API (`https://api.telegram.org/bot<TOKEN>/...`)
- *    when `/api/telegram` is unavailable (404 on Vite dev server) or payload exceeds Vercel's 4.5MB body cap.
+ * Privacy Model:
+ *  - Every user signs in with their OWN Telegram account via 1-click Deep Link (`/start KHM...`).
+ *  - On Vercel Production: `/api/telegram` issues an HMAC-SHA256 signed `sessionToken` bound strictly
+ *    to THAT user's private `chatId` — whoever requests a document receives it ONLY in their own DM!
+ *  - On Localhost Vite dev: seamlessly runs the exact same 1-click Deep-Link login flow using
+ *    `VITE_TELEGRAM_BOT_TOKEN` from `.env.local` so local testing matches Production 100%.
  */
 
-const STORAGE_KEY = 'oa_wat_khemavan_telegram_cfg_v1';
-const VERCEL_SAFE_BINARY_BYTES = 3.0 * 1024 * 1024; // ~3.0MB raw -> ~4.0MB base64 (safely under 4.5MB cap)
+const SESSION_STORAGE_KEY = 'oa_wat_khemavan_tg_user_session_v2';
+const SESSION_CHANGE_EVENT = 'oa-telegram-user-session-changed';
 
-export function getSavedTelegramConfig() {
-  const envToken = String(import.meta.env?.VITE_TELEGRAM_BOT_TOKEN || '').trim();
-  const envChatId = String(import.meta.env?.VITE_TELEGRAM_CHAT_ID || '').trim();
+function getLocalDevBotToken() {
+  return String(import.meta.env?.VITE_TELEGRAM_BOT_TOKEN || '').trim();
+}
 
-  if (typeof window === 'undefined') {
-    return { botToken: envToken, chatId: envChatId, chatLabel: '' };
-  }
+export function getSavedTelegramUserSession() {
+  if (typeof window === 'undefined') return null;
   try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
-    if (!raw) return { botToken: envToken, chatId: envChatId, chatLabel: '' };
+    const raw = window.localStorage.getItem(SESSION_STORAGE_KEY);
+    if (!raw) return null;
     const parsed = JSON.parse(raw);
-    return {
-      botToken: String(parsed?.botToken || envToken || '').trim(),
-      chatId: String(parsed?.chatId || envChatId || '').trim(),
-      chatLabel: String(parsed?.chatLabel || '').trim()
-    };
+    if (!parsed || !parsed.user?.chatId) return null;
+    return parsed; // { mode: 'vercel_signed' | 'local_dev', sessionToken, user: { chatId, name, username }, loggedInAt }
   } catch {
-    return { botToken: envToken, chatId: envChatId, chatLabel: '' };
+    return null;
   }
 }
 
-export function saveTelegramConfig({ botToken = '', chatId = '', chatLabel = '' } = {}) {
+export function saveTelegramUserSession(sessionObj) {
   if (typeof window === 'undefined') return;
-  const clean = {
-    botToken: String(botToken || '').trim(),
-    chatId: String(chatId || '').trim(),
-    chatLabel: String(chatLabel || '').trim()
-  };
   try {
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(clean));
+    window.localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(sessionObj));
+    window.dispatchEvent(new CustomEvent(SESSION_CHANGE_EVENT, { detail: sessionObj }));
   } catch {
     // ignore storage quota errors
   }
 }
 
-export function clearSavedTelegramConfig() {
+export function logoutTelegramUser() {
   if (typeof window === 'undefined') return;
   try {
-    window.localStorage.removeItem(STORAGE_KEY);
+    window.localStorage.removeItem(SESSION_STORAGE_KEY);
+    window.dispatchEvent(new CustomEvent(SESSION_CHANGE_EVENT, { detail: null }));
   } catch {
     // ignore
   }
+}
+
+export function subscribeTelegramUserSession(listener) {
+  if (typeof window === 'undefined') return () => {};
+  const onCustom = (e) => listener(e.detail ?? getSavedTelegramUserSession());
+  const onStorage = (e) => {
+    if (e.key === SESSION_STORAGE_KEY) {
+      listener(getSavedTelegramUserSession());
+    }
+  };
+  window.addEventListener(SESSION_CHANGE_EVENT, onCustom);
+  window.addEventListener('storage', onStorage);
+  return () => {
+    window.removeEventListener(SESSION_CHANGE_EVENT, onCustom);
+    window.removeEventListener('storage', onStorage);
+  };
 }
 
 function blobToBase64(blob) {
@@ -77,7 +86,7 @@ async function tryProxyPost(body) {
       body: JSON.stringify(body)
     });
     const ct = (res.headers.get('content-type') || '').toLowerCase();
-    // Only treat 404 or Vite dev SPA HTML fallback as proxy unavailable (localhost Vite dev)
+    // Only treat 404 or Vite SPA HTML fallback as proxy unavailable (localhost Vite dev)
     if (res.status === 404 || (res.status === 200 && ct.includes('text/html'))) {
       return { proxyAvailable: false };
     }
@@ -88,7 +97,7 @@ async function tryProxyPost(body) {
         json: {
           ok: false,
           code: 'PAYLOAD_TOO_LARGE',
-          error: 'ឯកសារមានទំហំធំពេកសម្រាប់ផ្ញើតាម Server (> 4MB) — សូមសាកផ្ញើជា Word ឬ Excel ជំនួសវិញ'
+          error: 'ឯកសារមានទំហំធំពេក (> 4MB) — សូមសាកផ្ញើជា Word ឬ Excel ជំនួសវិញ'
         }
       };
     }
@@ -111,161 +120,151 @@ async function tryProxyPost(body) {
   }
 }
 
-/**
- * Check whether Vercel server env OR local saved Telegram credentials are ready.
- */
-export async function checkTelegramStatus(explicitBotToken = '') {
-  const saved = getSavedTelegramConfig();
-  const tokenToTest = String(explicitBotToken || '').trim() || saved.botToken;
-
-  const proxy = await tryProxyPost({
-    action: 'status',
-    botToken: explicitBotToken ? tokenToTest : ''
-  });
-
-  if (proxy.proxyAvailable && proxy.json) {
-    const j = proxy.json;
-    // If server has env vars configured AND no local token override, we're ready!
-    if (j.serverConfigured && !explicitBotToken) {
-      return {
-        ok: Boolean(j.ok),
-        ready: true,
-        source: 'vercel_env',
-        serverConfigured: true,
-        maskedChatId: j.maskedChatId || '',
-        botUsername: j.botUsername || '',
-        botFirstName: j.botFirstName || '',
-        error: j.error || ''
-      };
-    }
-    if (tokenToTest) {
-      // Verify explicit or saved local token via proxy
-      const checkLocal = explicitBotToken
-        ? proxy
-        : await tryProxyPost({ action: 'status', botToken: tokenToTest });
-      const cj = checkLocal.json || {};
-      return {
-        ok: Boolean(cj.ok),
-        ready: Boolean(cj.ok && (saved.chatId || j.hasServerChatId)),
-        source: 'local',
-        serverConfigured: Boolean(j.serverConfigured),
-        maskedChatId: j.maskedChatId || '',
-        botUsername: cj.botUsername || '',
-        botFirstName: cj.botFirstName || '',
-        error: cj.error || ''
-      };
-    }
-    return {
-      ok: true,
-      ready: false,
-      source: 'none',
-      serverConfigured: false,
-      maskedChatId: '',
-      botUsername: '',
-      botFirstName: '',
-      error: ''
-    };
+function generateLocalLoginCode() {
+  const bytes = new Uint8Array(5);
+  if (typeof crypto !== 'undefined' && crypto.getRandomValues) {
+    crypto.getRandomValues(bytes);
+  } else {
+    for (let i = 0; i < 5; i += 1) bytes[i] = Math.floor(Math.random() * 256);
   }
-
-  // Direct Telegram API check (localhost Vite dev)
-  if (!tokenToTest) {
-    return {
-      ok: true,
-      ready: false,
-      source: 'none',
-      serverConfigured: false,
-      maskedChatId: '',
-      botUsername: '',
-      botFirstName: '',
-      error: ''
-    };
-  }
-
-  try {
-    const res = await fetch(`https://api.telegram.org/bot${encodeURIComponent(tokenToTest)}/getMe`);
-    const tgJson = await res.json();
-    return {
-      ok: Boolean(tgJson?.ok),
-      ready: Boolean(tgJson?.ok && saved.chatId),
-      source: 'local',
-      serverConfigured: false,
-      maskedChatId: '',
-      botUsername: tgJson?.result?.username || '',
-      botFirstName: tgJson?.result?.first_name || '',
-      error: tgJson?.ok ? '' : tgJson?.description || 'Bot Token មិនត្រឹមត្រូវ'
-    };
-  } catch {
-    return {
-      ok: false,
-      ready: false,
-      source: 'local',
-      serverConfigured: false,
-      maskedChatId: '',
-      botUsername: '',
-      botFirstName: '',
-      error: 'មិនអាចភ្ជាប់ទៅ Telegram API បានទេ (សូមពិនិត្យអ៊ីនធឺណិត)'
-    };
-  }
+  const hex = Array.from(bytes)
+    .map((b) => b.toString(16).padStart(2, '0'))
+    .join('')
+    .toUpperCase();
+  return `KHM${hex}`;
 }
 
 /**
- * Auto-detect recent private chats & groups that sent a message (/start) to the Bot.
+ * Step 1 of 1-Click Telegram Login:
+ * Generates a unique one-time login code + deep link `https://t.me/<BotUsername>?start=KHM...`
  */
-export async function detectTelegramChats(botTokenInput = '') {
-  const saved = getSavedTelegramConfig();
-  const token = String(botTokenInput || '').trim() || saved.botToken;
-
-  const proxy = await tryProxyPost({
-    action: 'getUpdates',
-    botToken: token
-  });
-
+export async function startTelegramUserLogin() {
+  const proxy = await tryProxyPost({ action: 'startLogin' });
   if (proxy.proxyAvailable && proxy.json) {
     if (!proxy.json.ok) {
-      throw new Error(proxy.json.error || 'មិនអាចទាញ Chat ID បានទេ');
+      throw new Error(proxy.json.error || 'មិនអាចបង្កើតតំណភ្ជាប់ Telegram Login បានទេ');
     }
-    return proxy.json.chats || [];
+    return {
+      mode: 'vercel_signed',
+      code: proxy.json.code,
+      loginTicket: proxy.json.loginTicket,
+      botUsername: proxy.json.botUsername,
+      botFirstName: proxy.json.botFirstName || '',
+      deepLink: proxy.json.deepLink
+    };
   }
 
-  if (!token) {
-    throw new Error('សូមបញ្ចូល Telegram Bot Token ជាមុនសិន');
+  // Localhost Vite dev fallback using VITE_TELEGRAM_BOT_TOKEN from .env.local
+  const localToken = getLocalDevBotToken();
+  if (!localToken) {
+    throw new Error('មិនទាន់មាន Bot Token ក្នុង Server ឬ .env.local ទេ');
   }
+  const meRes = await fetch(`https://api.telegram.org/bot${encodeURIComponent(localToken)}/getMe`);
+  const meJson = await meRes.json();
+  if (!meJson?.ok || !meJson?.result?.username) {
+    throw new Error(meJson?.description || 'Bot Token មិនត្រឹមត្រូវ');
+  }
+  const code = generateLocalLoginCode();
+  return {
+    mode: 'local_dev',
+    code,
+    loginTicket: code,
+    botUsername: meJson.result.username,
+    botFirstName: meJson.result.first_name || '',
+    deepLink: `https://t.me/${meJson.result.username}?start=${code}`
+  };
+}
+
+/**
+ * Step 2 of 1-Click Telegram Login:
+ * Polls to check if the user tapped `Start` in Telegram with their unique login code.
+ * On success, persists the signed user session strictly for THIS browser/device.
+ */
+export async function pollTelegramUserLogin(loginChallenge) {
+  if (!loginChallenge) return { authenticated: false };
+
+  if (loginChallenge.mode === 'vercel_signed') {
+    const proxy = await tryProxyPost({
+      action: 'pollLogin',
+      loginTicket: loginChallenge.loginTicket
+    });
+    if (!proxy.proxyAvailable || !proxy.json) {
+      throw new Error('មិនអាចភ្ជាប់ទៅ Server ដើម្បីផ្ទៀងផ្ទាត់បានទេ');
+    }
+    if (!proxy.json.ok) {
+      const err = new Error(proxy.json.error || 'ការផ្ទៀងផ្ទាត់បរាជ័យ');
+      err.code = proxy.json.code;
+      throw err;
+    }
+    if (!proxy.json.authenticated) {
+      return { authenticated: false };
+    }
+
+    const sessionObj = {
+      mode: 'vercel_signed',
+      sessionToken: proxy.json.sessionToken,
+      user: proxy.json.user,
+      loggedInAt: Date.now()
+    };
+    saveTelegramUserSession(sessionObj);
+    return { authenticated: true, session: sessionObj };
+  }
+
+  // Localhost Vite dev direct polling
+  const localToken = getLocalDevBotToken();
+  if (!localToken) throw new Error('គ្មាន VITE_TELEGRAM_BOT_TOKEN ក្នុង .env.local');
 
   const res = await fetch(
-    `https://api.telegram.org/bot${encodeURIComponent(token)}/getUpdates?limit=30`
+    `https://api.telegram.org/bot${encodeURIComponent(localToken)}/getUpdates?limit=60&allowed_updates=${encodeURIComponent('["message"]')}`
   );
   const tgJson = await res.json();
   if (!tgJson?.ok) {
-    throw new Error(tgJson?.description || 'Bot Token មិនត្រឹមត្រូវ');
+    throw new Error(tgJson?.description || 'មិនអាចពិនិត្យសារពី Telegram បានទេ');
   }
 
-  const chatMap = new Map();
-  (tgJson.result || []).forEach((upd) => {
-    const msg =
-      upd.message ||
-      upd.edited_message ||
-      upd.channel_post ||
-      upd.my_chat_member ||
-      upd.callback_query?.message;
-    const chat = msg?.chat;
-    if (!chat || chat.id === undefined) return;
-    const idStr = String(chat.id);
-    const label =
-      chat.title ||
-      [chat.first_name, chat.last_name].filter(Boolean).join(' ') ||
-      (chat.username ? `@${chat.username}` : idStr);
-    chatMap.set(idStr, {
-      id: idStr,
-      type: chat.type || 'private',
-      label
-    });
-  });
+  const updates = Array.isArray(tgJson.result) ? tgJson.result : [];
+  const codeRe = new RegExp(`^\\/start(?:@\\S+)?\\s+${loginChallenge.code}\\b`, 'i');
+  let matchedMsg = null;
+  for (let i = updates.length - 1; i >= 0; i -= 1) {
+    const msg = updates[i]?.message;
+    if (!msg || !msg.chat || msg.chat.type !== 'private') continue;
+    if (codeRe.test(String(msg.text || '').trim())) {
+      matchedMsg = msg;
+      break;
+    }
+  }
 
-  return Array.from(chatMap.values());
+  if (!matchedMsg) return { authenticated: false };
+
+  const chatId = String(matchedMsg.chat.id);
+  const from = matchedMsg.from || matchedMsg.chat;
+  const name =
+    [from.first_name, from.last_name].filter(Boolean).join(' ').trim() ||
+    (from.username ? `@${from.username}` : `User ${chatId.slice(-4)}`);
+  const username = String(from.username || '').trim();
+
+  // Send welcome confirmation privately to THIS user
+  fetch(`https://api.telegram.org/bot${encodeURIComponent(localToken)}/sendMessage`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      chat_id: chatId,
+      text: `✅ ភ្ជាប់គណនីជោគជ័យ (${name})!\n\nរាល់ឯកសារ PDF / Word / Excel ដែលអ្នកស្នើពីប្រព័ន្ធវត្តខេមវ័ន នឹងផ្ញើចូលគណនី Telegram ផ្ទាល់ខ្លួនរបស់អ្នកនៅទីនេះតែម្នាក់ឯង។`
+    })
+  }).catch(() => {});
+
+  const sessionObj = {
+    mode: 'local_dev',
+    sessionToken: '',
+    user: { chatId, name, username },
+    loggedInAt: Date.now()
+  };
+  saveTelegramUserSession(sessionObj);
+  return { authenticated: true, session: sessionObj };
 }
 
 /**
- * Send any generated Blob (PDF / DOCX / XLSX) directly to Telegram Bot chat.
+ * Send any generated Blob (PDF / DOCX / XLSX) strictly to the CURRENTLY LOGGED-IN user's private Telegram DM.
  */
 export async function sendDocumentBlobToTelegram({
   blob,
@@ -277,20 +276,23 @@ export async function sendDocumentBlobToTelegram({
     throw new Error('មិនអាចបង្កើតឯកសារសម្រាប់ផ្ញើបានទេ');
   }
 
-  const saved = getSavedTelegramConfig();
-  const useDirectFirst = Boolean(saved.botToken && saved.chatId && blob.size > VERCEL_SAFE_BINARY_BYTES);
+  const session = getSavedTelegramUserSession();
+  if (!session || !session.user?.chatId) {
+    const err = new Error('សូមចូលគណនី Telegram របស់អ្នកជាមុនសិន ដើម្បីផ្ញើឯកសារចូល Telegram ផ្ទាល់ខ្លួន');
+    err.code = 'LOGIN_REQUIRED';
+    throw err;
+  }
 
-  // Path A: Try Vercel Serverless Proxy /api/telegram first (keeps Vercel Env token 100% hidden)
-  if (!useDirectFirst) {
+  // Production Vercel Serverless Proxy path (verifies HMAC-signed sessionToken on server)
+  if (session.sessionToken) {
     const fileBase64 = await blobToBase64(blob);
     const proxy = await tryProxyPost({
       action: 'sendDocument',
+      sessionToken: session.sessionToken,
       fileBase64,
       filename,
       mimeType,
-      caption,
-      botToken: saved.botToken || '',
-      chatId: saved.chatId || ''
+      caption
     });
 
     if (proxy.proxyAvailable && proxy.json) {
@@ -299,8 +301,11 @@ export async function sendDocumentBlobToTelegram({
           ok: true,
           via: 'vercel_proxy',
           messageId: proxy.json.messageId,
-          chatTitle: proxy.json.chatTitle || saved.chatLabel || ''
+          recipientName: proxy.json.recipientName || session.user.name || ''
         };
+      }
+      if (proxy.json.code === 'LOGIN_REQUIRED') {
+        logoutTelegramUser();
       }
       const err = new Error(proxy.json.error || 'មិនអាចផ្ញើឯកសារទៅ Telegram បានទេ');
       err.code = proxy.json.code || 'TELEGRAM_ERROR';
@@ -308,24 +313,27 @@ export async function sendDocumentBlobToTelegram({
     }
   }
 
-  // Path B: Direct Browser -> Telegram Bot API (for Localhost Vite Dev OR large files > 3MB)
-  if (!saved.botToken || !saved.chatId) {
-    const err = new Error(
-      'មិនទាន់បានភ្ជាប់ Telegram Bot ទេ — សូមបញ្ចូល Bot Token និង Chat ID ជាមុនសិន'
-    );
-    err.code = 'MISSING_CONFIG';
+  // Localhost Vite dev direct path (sends ONLY to this logged-in user's chatId)
+  const localToken = getLocalDevBotToken();
+  if (!localToken) {
+    logoutTelegramUser();
+    const err = new Error('សូមចូលគណនី Telegram របស់អ្នកឡើងវិញ');
+    err.code = 'LOGIN_REQUIRED';
     throw err;
   }
 
   const formData = new FormData();
-  formData.append('chat_id', saved.chatId);
-  if (caption) {
-    formData.append('caption', String(caption).slice(0, 1000));
+  formData.append('chat_id', session.user.chatId);
+  const fullCaption = `${caption}${session.user.name ? `\n👤 ស្នើដោយ៖ ${session.user.name}` : ''}`
+    .trim()
+    .slice(0, 1000);
+  if (fullCaption) {
+    formData.append('caption', fullCaption);
   }
   formData.append('document', blob, filename);
 
   const tgRes = await fetch(
-    `https://api.telegram.org/bot${encodeURIComponent(saved.botToken)}/sendDocument`,
+    `https://api.telegram.org/bot${encodeURIComponent(localToken)}/sendDocument`,
     {
       method: 'POST',
       body: formData
@@ -334,7 +342,7 @@ export async function sendDocumentBlobToTelegram({
   const tgJson = await tgRes.json();
   if (!tgJson?.ok) {
     const err = new Error(
-      tgJson?.description || 'Telegram បដិសេធការផ្ញើ (សូមពិនិត្យ Bot Token ឬ Chat ID)'
+      tgJson?.description || 'Telegram បដិសេធការផ្ញើ (សូមប្រាកដថាអ្នកមិនបាន Block Bot ទេ)'
     );
     err.code = 'TELEGRAM_API_REJECTED';
     throw err;
@@ -342,13 +350,8 @@ export async function sendDocumentBlobToTelegram({
 
   return {
     ok: true,
-    via: 'direct',
+    via: 'local_dev',
     messageId: tgJson?.result?.message_id || null,
-    chatTitle:
-      tgJson?.result?.chat?.title ||
-      tgJson?.result?.chat?.first_name ||
-      tgJson?.result?.chat?.username ||
-      saved.chatLabel ||
-      ''
+    recipientName: session.user.name || session.user.username || ''
   };
 }
