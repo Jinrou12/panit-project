@@ -194,7 +194,7 @@ function computeSmartPageBreaks(clone, pagePxH, tablesMeta, topMarginPx = 32, bo
 async function buildA4SheetPdfDocument(
   sheetElement,
   orientation = 'portrait',
-  { compactForUpload = false } = {}
+  { compactForUpload = false, uploadScale = null, jpegQuality = 0.9 } = {}
 ) {
   if (!sheetElement) return null;
 
@@ -252,7 +252,9 @@ async function buildA4SheetPdfDocument(
 
     const tablesMeta = measureCloneTables(clone);
     const slices = computeSmartPageBreaks(clone, exactPageHeight, tablesMeta, padTopPx, padBottomPx);
-    const captureScale = 2;
+    const captureScale = compactForUpload
+      ? uploadScale || (slices.length > 6 ? 1.5 : 1.8)
+      : 2;
 
     const fullCanvas = await html2canvas(clone, {
       scale: captureScale,
@@ -265,17 +267,20 @@ async function buildA4SheetPdfDocument(
     const pdf = new jsPDF({
       orientation: isLandscape ? 'landscape' : 'portrait',
       unit: 'mm',
-      format: 'a4'
+      format: 'a4',
+      compress: true
     });
 
     const pageW = isLandscape ? 297 : 210;
     const pageH = isLandscape ? 210 : 297;
     const mmPerCssPx = pageW / exactWidth;
 
-    const useCompactJpeg = compactForUpload && slices.length >= 2;
+    // For Telegram uploads, ALWAYS use crisp high-quality JPEG (even for 1-page sheets)
+    // so 1-page PDFs stay ~200-350KB and 10-page PDFs stay ~1.5MB (well under Vercel's 4.5MB limit).
+    const useCompactJpeg = Boolean(compactForUpload);
     const imgFormat = useCompactJpeg ? 'JPEG' : 'PNG';
     const encodeCanvas = (c) =>
-      useCompactJpeg ? c.toDataURL('image/jpeg', 0.91) : c.toDataURL('image/png');
+      useCompactJpeg ? c.toDataURL('image/jpeg', jpegQuality) : c.toDataURL('image/png');
 
     if (slices.length === 1) {
       const imgData = encodeCanvas(fullCanvas);
@@ -358,13 +363,31 @@ export async function buildA4SheetPdfBlob(
   filename = 'ឯកសាររដ្ឋបាល-A4.pdf',
   orientation = 'portrait'
 ) {
-  const pdf = await buildA4SheetPdfDocument(sheetElement, orientation, { compactForUpload: true });
+  let pdf = await buildA4SheetPdfDocument(sheetElement, orientation, {
+    compactForUpload: true,
+    jpegQuality: 0.9
+  });
   if (!pdf) return null;
+
+  let blob = pdf.output('blob');
+  // Auto-downscale if an extra-long (20+ page) PDF exceeds Vercel's 3.0MB safe binary upload budget
+  if (blob.size > 3.0 * 1024 * 1024) {
+    const smallerPdf = await buildA4SheetPdfDocument(sheetElement, orientation, {
+      compactForUpload: true,
+      uploadScale: 1.25,
+      jpegQuality: 0.78
+    });
+    if (smallerPdf) {
+      pdf = smallerPdf;
+      blob = pdf.output('blob');
+    }
+  }
+
   const cleanName = String(filename || 'ឯកសាររដ្ឋបាល-A4.pdf').endsWith('.pdf')
     ? filename
     : `${filename}.pdf`;
   return {
-    blob: pdf.output('blob'),
+    blob,
     filename: cleanName,
     mimeType: 'application/pdf'
   };

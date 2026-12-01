@@ -76,10 +76,33 @@ async function tryProxyPost(body) {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body)
     });
-    // Local Vite dev server returns 404 or HTML for /api/telegram
     const ct = (res.headers.get('content-type') || '').toLowerCase();
-    if (res.status === 404 || !ct.includes('application/json')) {
+    // Only treat 404 or Vite dev SPA HTML fallback as proxy unavailable (localhost Vite dev)
+    if (res.status === 404 || (res.status === 200 && ct.includes('text/html'))) {
       return { proxyAvailable: false };
+    }
+    if (res.status === 413) {
+      return {
+        proxyAvailable: true,
+        status: 413,
+        json: {
+          ok: false,
+          code: 'PAYLOAD_TOO_LARGE',
+          error: 'ឯកសារមានទំហំធំពេកសម្រាប់ផ្ញើតាម Server (> 4MB) — សូមសាកផ្ញើជា Word ឬ Excel ជំនួសវិញ'
+        }
+      };
+    }
+    if (!ct.includes('application/json')) {
+      const txt = await res.text().catch(() => '');
+      return {
+        proxyAvailable: true,
+        status: res.status,
+        json: {
+          ok: false,
+          code: 'SERVER_ERROR',
+          error: `Server ឆ្លើយតបកំហុស HTTP ${res.status}${txt ? `: ${txt.slice(0, 120)}` : ''}`
+        }
+      };
     }
     const json = await res.json();
     return { proxyAvailable: true, status: res.status, json };
