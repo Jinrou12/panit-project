@@ -1147,9 +1147,7 @@ export default function OverallStatisticsView({
 
   // ---- Export Styled Excel (.xlsx) matching the EXACT Active View & Active Filters on Screen ----
   const handleExportExcel = async () => {
-    const activeSlugMode =
-      sectionMode === 'finance' && activeFinanceView === 'expenses' ? 'expenses' : sectionMode;
-    const slug = `${summary.activeYear}_${activeSlugMode}_${periodMode}`;
+    const periodTitleKh = summary.periodLabel || `ឆ្នាំ${summary.activeYearKh}`;
     const RIEL_FMT = '#,##0" ៛"';
     const USD_FMT = '"$"#,##0.00';
 
@@ -1157,7 +1155,7 @@ export default function OverallStatisticsView({
     if (sectionMode === 'finance' && activeFinanceView === 'summary') {
       const mRows = finance.monthlyBreakdown || [];
       await exportStatisticsToExcelXlsx({
-        filename: `ស្ថិតិសង្ខេបតាមខែ_${slug}.xlsx`,
+        filename: `ស្ថិតិសង្ខេបចំណូល-ចំណាយតាមខែ ${periodTitleKh}.xlsx`,
         sheetName: 'សង្ខេបតាមខែ',
         title: `ស្ថិតិសង្ខេបចំណូល-ចំណាយតាមខែ — វត្តខេមវ័ន (បឹងស្នាយ)`,
         subtitle: `${summary.periodLabel} • ${openingText}`,
@@ -1226,7 +1224,7 @@ export default function OverallStatisticsView({
         displayedFinanceEntries.reduce((s, e) => s + (Number(e.expenseUsd) || 0), 0).toFixed(2)
       );
       await exportStatisticsToExcelXlsx({
-        filename: `ស្ថិតិចំណូលចំណាយលម្អិត_${slug}.xlsx`,
+        filename: `ស្ថិតិបញ្ជីចំណូល-ចំណាយលម្អិត ${periodTitleKh}.xlsx`,
         sheetName: 'បញ្ជីលម្អិត',
         title: `បញ្ជីចំណូល-ចំណាយលម្អិត — វត្តខេមវ័ន (បឹងស្នាយ)`,
         subtitle: `${summary.periodLabel} • សរុប ${toKhmerDigits(displayedFinanceEntries.length)} ខ្ទង់`,
@@ -1304,7 +1302,7 @@ export default function OverallStatisticsView({
     if (sectionMode === 'ceremonies' && ceremonyFilter === 'all' && ceremonySubView === 'summary') {
       const cRows = ceremonies.summaryRows || [];
       await exportStatisticsToExcelXlsx({
-        filename: `ស្ថិតិសង្ខេបកម្មវិធីបុណ្យ_${summary.activeYear}.xlsx`,
+        filename: `ស្ថិតិសង្ខេបកម្មវិធីបុណ្យទាំងអស់ ឆ្នាំ${summary.activeYearKh}.xlsx`,
         sheetName: 'សង្ខេបបុណ្យ',
         title: `ស្ថិតិសង្ខេបកម្មវិធីបុណ្យទាំងអស់ ឆ្នាំ ${summary.activeYearKh}`,
         subtitle: `វត្តខេមវ័ន (បឹងស្នាយ) • ${toKhmerDigits(cRows.length)} កម្មវិធីបុណ្យ`,
@@ -1373,7 +1371,9 @@ export default function OverallStatisticsView({
         displayedCeremonyRecords.reduce((s, r) => s + (Number(r.expenseUsd) || 0), 0).toFixed(2)
       );
       await exportStatisticsToExcelXlsx({
-        filename: `ស្ថិតិកម្មវិធីបុណ្យលម្អិត_${slug}.xlsx`,
+        filename: selectedCeremonyObj
+          ? `ស្ថិតិលម្អិត ${selectedCeremonyObj.label} ឆ្នាំ${summary.activeYearKh}.xlsx`
+          : `ស្ថិតិកម្មវិធីបុណ្យលម្អិត ឆ្នាំ${summary.activeYearKh}.xlsx`,
         sheetName: 'បញ្ជីបុណ្យលម្អិត',
         title: selectedCeremonyObj
           ? `បញ្ជីលម្អិត ${selectedCeremonyObj.label} — ឆ្នាំ ${summary.activeYearKh}`
@@ -1440,7 +1440,7 @@ export default function OverallStatisticsView({
     // 3. Admin Letters Registry
     if (sectionMode === 'admin') {
       await exportStatisticsToExcelXlsx({
-        filename: `ស្ថិតិរដ្ឋបាល_${summary.activeYear}.xlsx`,
+        filename: `ស្ថិតិលិខិតរដ្ឋបាល ឆ្នាំ${summary.activeYearKh}.xlsx`,
         sheetName: 'ស្ថិតិរដ្ឋបាល',
         title: `បញ្ជីតាមដានលិខិតរដ្ឋបាល — ឆ្នាំ ${summary.activeYearKh}`,
         subtitle: `វត្តខេមវ័ន (បឹងស្នាយ) • សរុប ${toKhmerDigits(displayedAdminRecords.length)} លិខិត`,
@@ -1485,7 +1485,7 @@ export default function OverallStatisticsView({
         displayedCategoryExpenseItems.reduce((s, e) => s + (Number(e.expenseUsd) || 0), 0).toFixed(2)
       );
       await exportStatisticsToExcelXlsx({
-        filename: `ស្ថិតិប្រភេទចំណាយ_${slug}.xlsx`,
+        filename: `ស្ថិតិវិភាគចំណាយតាមប្រភេទ ${periodTitleKh}.xlsx`,
         sheetName: 'ប្រភេទចំណាយ',
         title: `វិភាគចំណាយតាមប្រភេទ — វត្តខេមវ័ន (បឹងស្នាយ)`,
         subtitle: `${summary.periodLabel} • សរុប ${toKhmerDigits(displayedCategoryExpenseItems.length)} ខ្ទង់`,
@@ -1534,7 +1534,7 @@ export default function OverallStatisticsView({
 
     // 4B. Finance Expenses -> Responsible Persons Breakdown
     await exportStatisticsToExcelXlsx({
-      filename: `ស្ថិតិអ្នកទទួលបន្ទុក_${slug}.xlsx`,
+      filename: `ស្ថិតិចំណាយតាមអ្នកទទួលបន្ទុក ${periodTitleKh}.xlsx`,
       sheetName: 'អ្នកទទួលបន្ទុក',
       title: `ស្ថិតិចំណាយតាមអ្នកទទួលបន្ទុក — វត្តខេមវ័ន (បឹងស្នាយ)`,
       subtitle: `${summary.periodLabel} • សរុប ${toKhmerDigits(displayedPersons.length)} នាក់`,

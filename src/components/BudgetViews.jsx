@@ -1144,6 +1144,12 @@ export default function BudgetViews({
 
     const isOpeningEditing = editingRow?.kind === 'opening';
     const isEomDepositEditing = editingRow?.kind === 'eom_deposit';
+    const budgetExportTitle =
+      viewSubMode === 'eom_bank'
+        ? `ថវិកាសម្រាប់ដំណាច់${monthFullTitle}`
+        : viewSubMode === 'annual_2026'
+          ? `តារាងតាមដានថវិកា ចំណូល-ចំណាយ ប្រចាំឆ្នាំ${activeYearKh}`
+          : `បញ្ជីចំណូល-ចំណាយសម្រាប់${monthFullTitle}`;
 
     return (
       <div
@@ -1153,8 +1159,8 @@ export default function BudgetViews({
         }}
       >
         <A4SheetScaler
-          title=""
-          pdfFileName={`ថវិកា-${activeMonthKey}-${viewSubMode}.pdf`}
+          title={budgetExportTitle}
+          pdfFileName={`${budgetExportTitle}.pdf`}
           orientation={currentOrientation}
           headerControls={modeSelectorControls}
           paperLeftControl={paperLeftEdgeTabs}
@@ -2604,11 +2610,13 @@ export default function BudgetViews({
     </div>
   );
 
+  const budgetReqExportTitle = `លិខិតស្នើសុំថវិកាប្រចាំ${monthFullTitle}`;
+
   return (
     <div className="oa-split-layout oa-paper-only">
       <A4SheetScaler
-        title={`លិខិតស្នើសុំថវិកា — ${monthFullTitle}`}
-        pdfFileName={`លិខិតស្នើសុំថវិកា-${activeMonthKey}-A4.pdf`}
+        title={budgetReqExportTitle}
+        pdfFileName={`${budgetReqExportTitle}.pdf`}
         orientation="portrait"
         headerControls={budgetReqToolbarControls}
         paperSideControl={paperRightEdgeTabs}

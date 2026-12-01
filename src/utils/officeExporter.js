@@ -16,6 +16,8 @@ function stripFileExtension(filename = 'ឯកសាររដ្ឋបាល-A4'
   return (
     String(filename || 'ឯកសាររដ្ឋបាល-A4')
       .replace(/\.(pdf|docx?|xlsx?|csv)$/i, '')
+      .replace(/[\\/:*?"<>|]+/g, ' ')
+      .replace(/\s+/g, ' ')
       .trim() || 'ឯកសាររដ្ឋបាល-A4'
   );
 }

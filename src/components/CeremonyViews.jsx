@@ -627,6 +627,15 @@ export default function CeremonyViews({
       </div>
     );
 
+    const pbExportTitle =
+      docMode === 'bela_summary'
+        ? `បញ្ជីបេឡាបច្ច័យកាន់បិណ្ឌ និងភ្ជុំបិណ្ឌទាំង ១៥ វេន ឆ្នាំ${activeYearKh}`
+        : docMode === 'announcement_card'
+          ? `ទឹកប្រាក់ប្រកាសសម្រាប់${activeShiftKey} បុណ្យភ្ជុំបិណ្ឌ ឆ្នាំ${activeYearKh}`
+          : docMode === 'year_comparison'
+            ? `របាយការណ៍សង្ខេបប្រាក់ចំណូលបុណ្យកាន់បិណ្ឌ និងភ្ជុំបិណ្ឌ ឆ្នាំ${activeYearKh}`
+            : `បញ្ជីបេឡាបច្ច័យកសាងបុណ្យភ្ជុំបិណ្ឌ ${activeShiftKey} ឆ្នាំ${activeYearKh}`;
+
     return (
       <div
         className="oa-split-layout oa-paper-only"
@@ -635,8 +644,8 @@ export default function CeremonyViews({
         }}
       >
         <A4SheetScaler
-          title={`បុណ្យភ្ជុំបិណ្ឌ (${activeShiftKey})`}
-          pdfFileName={`ភ្ជុំបិណ្ឌ-${activeShiftKey}-${docMode}.pdf`}
+          title={pbExportTitle}
+          pdfFileName={`${pbExportTitle}.pdf`}
           orientation={pbOrientation}
           headerControls={pbHeaderControls}
           paperTopBar={pbTopSearchBar}
@@ -1787,6 +1796,14 @@ export default function CeremonyViews({
       </div>
     );
 
+    const ktExportTitle =
+      docMode === 'summary_all'
+        ? `បញ្ជីសរុបបច្ច័យបុណ្យកឋិនទានសាមគ្គី ឆ្នាំ${activeYearKh}`
+        : docMode === 'monk_requisites'
+          ? `របាយការណ៍ប្រាក់ចំណូលសរុប និងបរិក្ខារព្រះសង្ឃ បុណ្យកឋិនទាន ឆ្នាំ${activeYearKh}`
+          : currentGroup.title?.trim() ||
+            `បញ្ជីសប្បុរសជនបុណ្យកឋិនទាន ${activeGroupKey} ឆ្នាំ${activeYearKh}`;
+
     return (
       <div
         className="oa-split-layout oa-paper-only"
@@ -1795,8 +1812,8 @@ export default function CeremonyViews({
         }}
       >
         <A4SheetScaler
-          title="បុណ្យកឋិនទាន វត្តខេមវ័ន"
-          pdfFileName={`បុណ្យកឋិនទាន-${docMode}.pdf`}
+          title={ktExportTitle}
+          pdfFileName={`${ktExportTitle}.pdf`}
           orientation={ktOrientation}
           headerControls={ktHeaderControls}
           paperTopBar={ktTopSearchBar}
@@ -2739,6 +2756,16 @@ export default function CeremonyViews({
     </div>
   );
 
+  const simpleExportTitle =
+    isKny && ceremony.docMode === 'comparison_24_25'
+      ? 'របាយការណ៍សង្ខេបប្រាក់ចំណូលបុណ្យចូលឆ្នាំប្រពៃណីជាតិខ្មែរ'
+      : `បញ្ជីបេឡាចំណូល-ចំណាយ ${ceremony.name}${
+          String(ceremony.name || '').includes(activeYearKh) ||
+          String(ceremony.name || '').includes(activeYear)
+            ? ''
+            : ` ឆ្នាំ${activeYearKh}`
+        }`;
+
   return (
     <div
       className="oa-split-layout oa-paper-only"
@@ -2747,8 +2774,8 @@ export default function CeremonyViews({
       }}
     >
       <A4SheetScaler
-        title={`${ceremonyShortTitle} (វត្តខេមវ័ន)`}
-        pdfFileName={`${ceremonyShortTitle}-វត្តខេមវ័ន.pdf`}
+        title={simpleExportTitle}
+        pdfFileName={`${simpleExportTitle}.pdf`}
         orientation={ceremonyOrientation}
         headerControls={simpleHeaderControls}
         paperTopBar={simpleTopSearchBar}

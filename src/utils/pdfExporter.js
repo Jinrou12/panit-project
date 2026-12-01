@@ -355,6 +355,16 @@ async function buildA4SheetPdfDocument(
   }
 }
 
+function sanitizePdfFilename(filename = 'ឯកសាររដ្ឋបាល-A4.pdf') {
+  const base =
+    String(filename || 'ឯកសាររដ្ឋបាល-A4')
+      .replace(/\.(pdf|docx?|xlsx?|csv)$/i, '')
+      .replace(/[\\/:*?"<>|]+/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim() || 'ឯកសាររដ្ឋបាល-A4';
+  return `${base}.pdf`;
+}
+
 /**
  * Builds an exact 100% WYSIWYG A4 PDF Blob + filename (used by Telegram Bot upload).
  */
@@ -383,12 +393,9 @@ export async function buildA4SheetPdfBlob(
     }
   }
 
-  const cleanName = String(filename || 'ឯកសាររដ្ឋបាល-A4.pdf').endsWith('.pdf')
-    ? filename
-    : `${filename}.pdf`;
   return {
     blob,
-    filename: cleanName,
+    filename: sanitizePdfFilename(filename),
     mimeType: 'application/pdf'
   };
 }
@@ -403,10 +410,7 @@ export async function exportA4SheetToPdf(
 ) {
   const pdf = await buildA4SheetPdfDocument(sheetElement, orientation);
   if (!pdf) return;
-  const finalName = String(filename || 'ឯកសាររដ្ឋបាល-A4.pdf').endsWith('.pdf')
-    ? filename
-    : `${filename}.pdf`;
-  pdf.save(finalName);
+  pdf.save(sanitizePdfFilename(filename));
 }
 
 function setDynamicPrintPageRule(cssRuleText) {

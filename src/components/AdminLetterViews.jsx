@@ -230,11 +230,15 @@ export default function AdminLetterViews({
     const updateField = (key, val) =>
       updateActiveSheetField('transfer_authority', doc._sheetId, key, val);
 
+    const transferExportTitle = doc.grantorName?.trim()
+      ? `លិខិតផ្ទេរសិទ្ធិ - ${doc.grantorName.trim()}`
+      : 'លិខិតផ្ទេរសិទ្ធិ វត្តខេមវ័ន';
+
     return (
       <div className="oa-split-layout oa-paper-only">
         <A4SheetScaler
-          title="លិខិតផ្ទេរសិទ្ធិ (តាមទម្រង់ Word ដើម)"
-          pdfFileName="លិខិតផ្ទេរសិទ្ធិ-វត្តខេមវ័ន-A4.pdf"
+          title={transferExportTitle}
+          pdfFileName={`${transferExportTitle}.pdf`}
           orientation="portrait"
           headerControls={renderToolbarControls('transfer_authority', sheets, doc)}
           paperLeftControl={renderLeftBookmarks('transfer_authority', sheets, doc)}
@@ -463,11 +467,15 @@ export default function AdminLetterViews({
     const updateField = (key, val) =>
       updateActiveSheetField('general_request', doc._sheetId, key, val);
 
+    const stupaExportTitle = doc.requesterName?.trim()
+      ? `លិខិតស្នើសុំធ្វើចេតិយ - ${doc.requesterName.trim()}`
+      : 'លិខិតស្នើសុំធ្វើចេតិយ វត្តខេមវ័ន';
+
     return (
       <div className="oa-split-layout oa-paper-only">
         <A4SheetScaler
-          title="លិខិតស្នើសុំធ្វើចេតិយ (តាមទម្រង់ Word ដើម)"
-          pdfFileName="លិខិតស្នើសុំធ្វើចេតិយ-វត្តខេមវ័ន-A4.pdf"
+          title={stupaExportTitle}
+          pdfFileName={`${stupaExportTitle}.pdf`}
           orientation="portrait"
           headerControls={renderToolbarControls('general_request', sheets, doc)}
           paperLeftControl={renderLeftBookmarks('general_request', sheets, doc)}
@@ -746,11 +754,15 @@ export default function AdminLetterViews({
   const updateField = (key, val) =>
     updateActiveSheetField('monk_disrobe', doc._sheetId, key, val);
 
+  const disrobeExportTitle = doc.monkName?.trim()
+    ? `លិខិតលាចាកសិក្ខាបទ - ${doc.monkName.trim()}`
+    : 'លិខិតលាចាកសិក្ខាបទ វត្តខេមវ័ន';
+
   return (
     <div className="oa-split-layout oa-paper-only">
       <A4SheetScaler
-        title="លិខិតលាចាកសិក្ខាបទ (តាមទម្រង់ Word ដើម)"
-        pdfFileName="លិខិតលាចាកសិក្ខាបទ-វត្តខេមវ័ន-A4.pdf"
+        title={disrobeExportTitle}
+        pdfFileName={`${disrobeExportTitle}.pdf`}
         orientation="portrait"
         headerControls={renderToolbarControls('monk_disrobe', sheets, doc)}
         paperLeftControl={renderLeftBookmarks('monk_disrobe', sheets, doc)}
