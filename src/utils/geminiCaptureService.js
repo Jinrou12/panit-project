@@ -470,12 +470,26 @@ function parseRawGeminiJson(rawText, modelUsed, normalizeOptions = {}) {
   try {
     parsed = JSON.parse(cleanedJson);
   } catch {
+    const firstBracket = cleanedJson.indexOf('[');
+    const lastBracket = cleanedJson.lastIndexOf(']');
     const firstBrace = cleanedJson.indexOf('{');
     const lastBrace = cleanedJson.lastIndexOf('}');
-    if (firstBrace >= 0 && lastBrace > firstBrace) {
+    if (firstBracket >= 0 && lastBracket > firstBracket && (firstBrace < 0 || firstBracket < firstBrace)) {
+      parsed = JSON.parse(cleanedJson.slice(firstBracket, lastBracket + 1));
+    } else if (firstBrace >= 0 && lastBrace > firstBrace) {
       parsed = JSON.parse(cleanedJson.slice(firstBrace, lastBrace + 1));
     } else {
       throw new Error('ទម្រង់ទិន្នន័យពី AI មិនត្រឹមត្រូវ សូមសាកម្ដងទៀត');
+    }
+  }
+
+  // Unwrap accidental top-level arrays returned by Gemini 3 Flash (e.g. `[{ items: [...] }]` or `[item1, item2]`)
+  if (Array.isArray(parsed)) {
+    const objWithItems = parsed.find((entry) => entry && typeof entry === 'object' && Array.isArray(entry.items));
+    if (objWithItems) {
+      parsed = objWithItems;
+    } else {
+      parsed = { rotateClockwiseDegrees: 0, transcript: '', items: parsed };
     }
   }
 
