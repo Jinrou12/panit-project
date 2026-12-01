@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import KhmerJustifiedText from './KhmerJustifiedText';
 import KhmerRichTextarea from './KhmerRichTextarea';
+import { registerInlineEditFlusher } from '../utils/inlineEditGuard';
 
 const KHMER_TO_ASCII = {
   '០': '0',
@@ -48,6 +49,30 @@ export function parseLiveCommaNumber(raw, allowDecimal = false) {
   if (!clean || clean === '.') return 0;
   const num = Number(clean);
   return Number.isFinite(num) ? num : 0;
+}
+
+function addCommasToDigitRun(digits) {
+  let out = '';
+  for (let i = 0; i < digits.length; i += 1) {
+    const fromRight = digits.length - i;
+    if (i > 0 && fromRight % 3 === 0) out += ',';
+    out += digits[i];
+  }
+  return out;
+}
+
+/**
+ * Format integer runs of BOTH Khmer digits (០-៩) and Latin digits (0-9) with live thousands
+ * commas while preserving currency symbols (៛, $), connectors (និង), and decimals (.50).
+ */
+export function formatLiveCurrencyTextCommas(rawText = '') {
+  return String(rawText || '').replace(
+    /([0-9០-៩][0-9០-៩,]*)(\.[0-9០-៩]*)?/g,
+    (_, intPart, decPart = '') => {
+      const digits = intPart.replace(/,/g, '');
+      return addCommasToDigitRun(digits) + decPart;
+    }
+  );
 }
 
 /**
@@ -164,31 +189,70 @@ export function InlinePaperRichBlock({
 }) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(text || '');
+  const editingRef = useRef(false);
+  const draftRef = useRef(text || '');
+  const textRef = useRef(text || '');
+  const onCommitRef = useRef(onCommit);
+  textRef.current = text || '';
+  onCommitRef.current = onCommit;
+
+  const updateDraft = (nextVal) => {
+    draftRef.current = nextVal;
+    setDraft(nextVal);
+  };
 
   const openEditor = () => {
     if (disabled) return;
-    setDraft(text || '');
+    const initial = text || '';
+    draftRef.current = initial;
+    editingRef.current = true;
+    setDraft(initial);
     setEditing(true);
   };
 
   const commit = () => {
+    if (!editingRef.current) return false;
+    editingRef.current = false;
     setEditing(false);
-    if (draft !== text) {
-      onCommit(draft);
+    if (draftRef.current !== textRef.current) {
+      onCommitRef.current(draftRef.current);
     }
+    return true;
   };
+
+  const cancel = () => {
+    editingRef.current = false;
+    setEditing(false);
+  };
+
+  const commitRef = useRef(commit);
+  commitRef.current = commit;
+
+  useEffect(() => {
+    const unregister = registerInlineEditFlusher(() => {
+      if (!editingRef.current) return false;
+      return Boolean(commitRef.current());
+    });
+    return () => {
+      unregister();
+      if (editingRef.current) {
+        commitRef.current();
+      }
+    };
+  }, []);
 
   if (editing) {
     return (
       <div
         className="oa-inline-rich-editor-box oa-no-print"
+        data-oa-active-edit="true"
         onClick={(e) => e.stopPropagation()}
         onDoubleClick={(e) => e.stopPropagation()}
       >
         <KhmerRichTextarea
           label={label}
           value={draft}
-          onChange={setDraft}
+          onChange={updateDraft}
           disabled={disabled}
         />
         <div className="oa-inline-rich-actions">
@@ -198,7 +262,7 @@ export function InlinePaperRichBlock({
           <button
             type="button"
             className="oa-row-cancel-pill"
-            onClick={() => setEditing(false)}
+            onClick={cancel}
           >
             ✕ បោះបង់
           </button>
@@ -248,6 +312,9 @@ export default function InlinePaperCell({
   value,
   display,
   onCommit,
+  onLiveChange = null,
+  onCancel = null,
+  autoCommaText = false,
   numeric = false,
   allowDecimal = false,
   align = 'left',
@@ -263,15 +330,29 @@ export default function InlinePaperCell({
 }) {
   const [editing, setEditing] = useState(Boolean(autoEdit && !disabled));
   const [draft, setDraft] = useState('');
-  const inputRef = useRef(null);
+  const editingRef = useRef(Boolean(autoEdit && !disabled));
+  const draftRef = useRef('');
+  const editableRef = useRef(null);
+  const initialTextRef = useRef('');
+  const finishGuardRef = useRef(false);
+  const isComposingRef = useRef(false);
+
+  const setDraftSynced = (nextVal) => {
+    draftRef.current = nextVal;
+    setDraft(nextVal);
+  };
 
   const openEditor = () => {
     if (disabled) return;
+    finishGuardRef.current = false;
+    editingRef.current = true;
     if (numeric) {
       const n = Number(value);
-      setDraft(n ? String(n) : '');
+      setDraftSynced(n ? String(n) : '');
     } else {
-      setDraft(value === null || value === undefined ? '' : String(value));
+      const textVal = value === null || value === undefined ? '' : String(value);
+      initialTextRef.current = textVal;
+      setDraftSynced(textVal);
     }
     setEditing(true);
   };
@@ -284,32 +365,124 @@ export default function InlinePaperCell({
   }, [autoEdit]);
 
   useEffect(() => {
-    if (editing && !numeric && inputRef.current) {
-      inputRef.current.focus();
-      inputRef.current.select();
+    if (editing && !numeric && editableRef.current) {
+      const el = editableRef.current;
+      el.textContent = initialTextRef.current;
+      el.focus();
+      try {
+        const range = document.createRange();
+        range.selectNodeContents(el);
+        const sel = window.getSelection();
+        if (sel) {
+          sel.removeAllRanges();
+          sel.addRange(range);
+        }
+      } catch {
+        // ignore selection errors
+      }
     }
   }, [editing, numeric]);
 
   const commit = () => {
+    if (finishGuardRef.current || !editingRef.current) return false;
+    finishGuardRef.current = true;
+    editingRef.current = false;
     setEditing(false);
     if (onEditEnd) onEditEnd();
     if (numeric) {
-      const safeNum = parseLiveCommaNumber(draft, allowDecimal);
+      const safeNum = parseLiveCommaNumber(draftRef.current, allowDecimal);
       if (safeNum !== (Number(value) || 0)) {
         onCommit(safeNum);
       }
     } else {
-      const trimmed = draft.trim();
+      const rawText = editableRef.current ? editableRef.current.textContent || '' : draftRef.current;
+      const trimmed = rawText.replace(/[\r\n]+/g, ' ').replace(/\u00A0/g, ' ').trim();
       const prev = value === null || value === undefined ? '' : String(value).trim();
       if (trimmed !== prev) {
         onCommit(trimmed);
       }
     }
+    return true;
   };
 
   const cancel = () => {
+    if (finishGuardRef.current) return;
+    finishGuardRef.current = true;
+    editingRef.current = false;
     setEditing(false);
+    if (onCancel) onCancel();
     if (onEditEnd) onEditEnd();
+  };
+
+  const commitRef = useRef(commit);
+  commitRef.current = commit;
+
+  useEffect(() => {
+    const unregister = registerInlineEditFlusher(() => {
+      if (!editingRef.current || finishGuardRef.current) return false;
+      return Boolean(commitRef.current());
+    });
+    return () => {
+      unregister();
+      if (editingRef.current && !finishGuardRef.current) {
+        commitRef.current();
+      }
+    };
+  }, []);
+
+  const getEditableCaretOffset = (el) => {
+    const sel = window.getSelection();
+    if (!sel || sel.rangeCount === 0) return (el.textContent || '').length;
+    const range = sel.getRangeAt(0);
+    const pre = document.createRange();
+    pre.selectNodeContents(el);
+    pre.setEnd(range.endContainer, range.endOffset);
+    return pre.toString().length;
+  };
+
+  const setEditableCaretOffset = (el, targetOffset) => {
+    const sel = window.getSelection();
+    if (!sel) return;
+    const textNode = el.firstChild;
+    const range = document.createRange();
+    if (textNode && textNode.nodeType === Node.TEXT_NODE) {
+      const clamped = Math.max(0, Math.min(targetOffset, textNode.textContent.length));
+      range.setStart(textNode, clamped);
+      range.collapse(true);
+    } else {
+      range.selectNodeContents(el);
+      range.collapse(false);
+    }
+    sel.removeAllRanges();
+    sel.addRange(range);
+  };
+
+  const applyLiveAutoCommaAndEmit = () => {
+    if (!editableRef.current) return;
+    const el = editableRef.current;
+    let text = el.textContent || '';
+
+    if (autoCommaText && !isComposingRef.current) {
+      const caretOffset = getEditableCaretOffset(el);
+      const sigBefore = text.slice(0, caretOffset).replace(/,/g, '').length;
+      const formatted = formatLiveCurrencyTextCommas(text);
+      if (formatted !== text) {
+        el.textContent = formatted;
+        let seen = 0;
+        let pos = 0;
+        while (pos < formatted.length && seen < sigBefore) {
+          if (formatted[pos] !== ',') seen += 1;
+          pos += 1;
+        }
+        setEditableCaretOffset(el, pos);
+        text = formatted;
+      }
+    }
+
+    draftRef.current = text;
+    if (onLiveChange) {
+      onLiveChange(text.replace(/[\r\n]+/g, ' ').replace(/\u00A0/g, ' '));
+    }
   };
 
   const handleKeyDown = (e) => {
@@ -319,20 +492,63 @@ export default function InlinePaperCell({
     } else if (e.key === 'Escape') {
       e.preventDefault();
       cancel();
+    } else if (autoCommaText && !numeric && e.key === 'Backspace' && editableRef.current) {
+      const el = editableRef.current;
+      const sel = window.getSelection();
+      if (sel && sel.isCollapsed) {
+        const text = el.textContent || '';
+        const caret = getEditableCaretOffset(el);
+        // If caret is immediately after a comma, delete the digit to the left of the comma smoothly
+        if (caret >= 2 && text[caret - 1] === ',') {
+          e.preventDefault();
+          const withoutDigitAndComma = text.slice(0, caret - 2) + text.slice(caret);
+          const sigBefore = text.slice(0, caret - 2).replace(/,/g, '').length;
+          const formatted = formatLiveCurrencyTextCommas(withoutDigitAndComma);
+          el.textContent = formatted;
+          let seen = 0;
+          let pos = 0;
+          while (pos < formatted.length && seen < sigBefore) {
+            if (formatted[pos] !== ',') seen += 1;
+            pos += 1;
+          }
+          setEditableCaretOffset(el, pos);
+          if (onLiveChange) {
+            onLiveChange(formatted.replace(/[\r\n]+/g, ' ').replace(/\u00A0/g, ' '));
+          }
+        }
+      }
+    }
+  };
+
+  const handleEditablePaste = (e) => {
+    e.preventDefault();
+    const plain = (e.clipboardData?.getData('text/plain') || '').replace(/[\r\n]+/g, ' ');
+    if (!plain) return;
+    const sel = window.getSelection();
+    if (sel && sel.rangeCount > 0) {
+      const range = sel.getRangeAt(0);
+      range.deleteContents();
+      const node = document.createTextNode(plain);
+      range.insertNode(node);
+      range.setStartAfter(node);
+      range.setEndAfter(node);
+      sel.removeAllRanges();
+      sel.addRange(range);
+      applyLiveAutoCommaAndEmit();
     }
   };
 
   if (editing) {
     if (numeric) {
       return (
-        <span onBlur={commit}>
+        <span data-oa-active-edit="true" onBlur={commit}>
           <InlineCommaInput
             value={draft}
             allowDecimal={allowDecimal}
             align={align}
             placeholder={placeholder}
             autoFocus
-            onChangeRaw={setDraft}
+            onChangeRaw={setDraftSynced}
             onKeyDown={handleKeyDown}
             style={inputStyle}
           />
@@ -341,19 +557,29 @@ export default function InlinePaperCell({
     }
 
     return (
-      <input
-        ref={inputRef}
-        type="text"
-        className="oa-inline-paper-input oa-no-print"
-        value={draft}
-        placeholder={placeholder}
-        onChange={(e) => setDraft(e.target.value)}
+      <span
+        ref={editableRef}
+        data-oa-active-edit="true"
+        contentEditable
+        suppressContentEditableWarning
+        role="textbox"
+        aria-label={placeholder || 'កែអក្សរផ្ទាល់'}
+        className={`oa-inline-paper-editable ${className}`.trim()}
+        onCompositionStart={() => {
+          isComposingRef.current = true;
+        }}
+        onCompositionEnd={() => {
+          isComposingRef.current = false;
+          applyLiveAutoCommaAndEmit();
+        }}
+        onInput={applyLiveAutoCommaAndEmit}
         onBlur={commit}
         onKeyDown={handleKeyDown}
+        onPaste={handleEditablePaste}
         onClick={(e) => e.stopPropagation()}
         onDoubleClick={(e) => e.stopPropagation()}
         style={{
-          textAlign: align,
+          ...style,
           ...inputStyle
         }}
       />

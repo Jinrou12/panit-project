@@ -18,6 +18,8 @@ import {
 import { getTodayDDMMYYYY } from '../utils/khmerCalendar';
 import { InlineCommaInput, parseLiveCommaNumber } from './InlinePaperCell';
 import ReceiptCameraModal from './ReceiptCameraModal';
+import RoyalPopoverSelect from './RoyalPopoverSelect';
+import Gemini2BasketStatusBar from './Gemini2BasketStatusBar';
 import { toKhmerDigits } from '../utils/khmerUtils';
 
 const CUSTOM_PERSON_VALUE = '__custom__';
@@ -354,11 +356,6 @@ export default function QuickCaptureModal({
     if (!files || files.length === 0 || isAiBusy) return;
 
     const activeKey = apiKey.trim();
-    if (!activeKey) {
-      setShowKeyBox(true);
-      setErrorMsg('ដើម្បីអានរូបភាពវិក្កយបត្រ/បុងដោយស្វ័យប្រវត្តិ សូមបញ្ចូល Gemini API Key ក្នុងប្រអប់ខាងលើជាមុនសិន។');
-      return;
-    }
 
     const ctrl = new AbortController();
     abortCtrlRef.current = ctrl;
@@ -431,6 +428,9 @@ export default function QuickCaptureModal({
           if (err?.name === 'AbortError') break;
           failedCount += 1;
           lastErrorMessage = err.message || 'មានបញ្ហាក្នុងការអានរូបភាពបុង';
+          if (/api key|ai key/i.test(lastErrorMessage)) {
+            setShowKeyBox(true);
+          }
         }
       }
 
@@ -816,7 +816,7 @@ export default function QuickCaptureModal({
                   <div className="oa-qc-key-row">
                     <input
                       type="password"
-                      placeholder="AIzaSy..."
+                      placeholder="ដាក់ ១ Key ឬច្រើន Keys ខណ្ឌដោយក្បៀស (,)"
                       value={apiKey}
                       onChange={(e) => {
                         setApiKey(e.target.value);
@@ -832,6 +832,7 @@ export default function QuickCaptureModal({
                       រក្សាទុក
                     </button>
                   </div>
+                  <Gemini2BasketStatusBar apiKeyInput={apiKey} />
                 </div>
               )}
 
@@ -1046,20 +1047,40 @@ export default function QuickCaptureModal({
                                           </button>
                                         </div>
                                       ) : (
-                                        <select
-                                          className={`oa-qc-person-select ${it.person ? 'oa-has-person' : ''}`}
+                                        <RoyalPopoverSelect
+                                          variant="modal"
+                                          tone={it.person ? 'royal' : 'amber'}
+                                          columns={1}
+                                          menuWidth={244}
+                                          className={it.person ? 'oa-qc-has-person' : ''}
                                           value={it.person || ''}
-                                          onChange={(e) => handlePersonSelectChange(it.id, e.target.value)}
-                                          title="អ្នកទទួលបន្ទុក (អាចដូរបាន)"
-                                        >
-                                          <option value="">👤 គ្មាន</option>
-                                          {historyIndex.allPersons.map((pName) => (
-                                            <option key={pName} value={pName}>
-                                              👤 ({pName})
-                                            </option>
-                                          ))}
-                                          <option value={CUSTOM_PERSON_VALUE}>✏️ វាយឈ្មោះផ្សេង...</option>
-                                        </select>
+                                          triggerIcon="👤"
+                                          triggerLabel={it.person ? `(${it.person})` : 'គ្មាន'}
+                                          triggerTitle="អ្នកទទួលបន្ទុក (អាចដូរបាន)"
+                                          sectionLabel="ជ្រើសអ្នកទទួលបន្ទុក"
+                                          options={[
+                                            {
+                                              value: '',
+                                              icon: '—',
+                                              label: 'គ្មាន'
+                                            },
+                                            ...historyIndex.allPersons.map((pName) => ({
+                                              value: pName,
+                                              icon: '👤',
+                                              label: pName,
+                                              hasData: true
+                                            }))
+                                          ]}
+                                          footerAction={{
+                                            icon: '✏️',
+                                            label: 'វាយឈ្មោះផ្សេង...',
+                                            onClick: () =>
+                                              handlePersonSelectChange(it.id, CUSTOM_PERSON_VALUE)
+                                          }}
+                                          onChange={(nextPerson) =>
+                                            handlePersonSelectChange(it.id, nextPerson)
+                                          }
+                                        />
                                       )}
 
                                       {it.person && it.personAutoRecommended && (

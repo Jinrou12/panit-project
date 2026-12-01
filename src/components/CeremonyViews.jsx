@@ -1,5 +1,9 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import A4SheetScaler, { WatKhemavanHeader } from './A4SheetScaler';
+import RoyalPopoverSelect from './RoyalPopoverSelect';
+import CeremonyToolbarSwitcher from './CeremonyMenuDropdown';
+import { CeremonyDonorSearchBar, QuickAddDonorModal } from './CeremonyDonorTools';
 import InlinePaperCell, {
   InlineCommaInput,
   InlineTextInput,
@@ -7,6 +11,8 @@ import InlinePaperCell, {
 } from './InlinePaperCell';
 import { formatRiel, formatUsd, toKhmerDigits } from '../utils/khmerUtils';
 import { getTodayDDMMYYYY } from '../utils/khmerCalendar';
+import { getVisibleCeremonyIds } from '../utils/yearDataManager';
+import { registerInlineEditFlusher } from '../utils/inlineEditGuard';
 
 /**
  * Wat Khemavan (Boeng Snay) 4 Ceremonies — Pure Paper-First Full-Row Inline Editing (/mp)
@@ -19,21 +25,109 @@ export default function CeremonyViews({
   activeSubTab,
   appState,
   mutateAppState,
-  isMobile = false
+  isMobile = false,
+  onSelectCeremony = null,
+  onRequestAddCeremony = null,
+  onRequestEditCeremony = null,
+  onDeleteCeremony = null
 }) {
   const { ceremonies, isHistoricalLocked } = appState;
   const activeYear = String(appState.activeYear || '2026');
   const activeYearKh = toKhmerDigits(activeYear);
+  const visibleCeremonyIds = getVisibleCeremonyIds(ceremonies);
+  const resolvedSubTab =
+    visibleCeremonyIds.length === 0
+      ? ''
+      : visibleCeremonyIds.includes(activeSubTab)
+        ? activeSubTab
+        : visibleCeremonyIds[0];
 
   const [searchQuery, setSearchQuery] = useState('');
-  const [donorPage, setDonorPage] = useState(1);
-  const PAGE_SIZE = 32;
+  const [addDonorModal, setAddDonorModal] = useState(null); // { ceremony: 'pchum_ben' | 'kathin', initialName: string }
+  const [highlightedDonorId, setHighlightedDonorId] = useState(null);
+  const [ktRequisitesReturnMode, setKtRequisitesReturnMode] = useState('summary_all');
+  const [showAddKtGroupModal, setShowAddKtGroupModal] = useState(false);
+  const [ktGroupNameDraft, setKtGroupNameDraft] = useState('');
+  const [ktGroupError, setKtGroupError] = useState('');
+  const ktGroupInputRef = useRef(null);
+  const highlightTimerRef = useRef(null);
+
+  useEffect(() => {
+    setSearchQuery('');
+    setAddDonorModal(null);
+    setHighlightedDonorId(null);
+    setShowAddKtGroupModal(false);
+    setKtGroupNameDraft('');
+    setKtGroupError('');
+  }, [activeSubTab]);
+
+  useEffect(() => {
+    if (!showAddKtGroupModal) return undefined;
+    const focusTimer = setTimeout(() => {
+      if (ktGroupInputRef.current) ktGroupInputRef.current.focus();
+    }, 50);
+    const onEsc = (e) => {
+      if (e.key === 'Escape') setShowAddKtGroupModal(false);
+    };
+    document.addEventListener('keydown', onEsc);
+    return () => {
+      clearTimeout(focusTimer);
+      document.removeEventListener('keydown', onEsc);
+    };
+  }, [showAddKtGroupModal]);
+
+  useEffect(() => {
+    return () => {
+      if (highlightTimerRef.current) clearTimeout(highlightTimerRef.current);
+    };
+  }, []);
+
+  const jumpToDonorRow = (donorId) => {
+    if (!donorId) return;
+    setHighlightedDonorId(donorId);
+    if (highlightTimerRef.current) clearTimeout(highlightTimerRef.current);
+    setTimeout(() => {
+      const el = document.querySelector(`[data-donor-row-id="${CSS.escape(String(donorId))}"]`);
+      if (el) {
+        el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }
+    }, 90);
+    highlightTimerRef.current = setTimeout(() => {
+      setHighlightedDonorId((cur) => (cur === donorId ? null : cur));
+    }, 3000);
+  };
 
   /**
    * Unified Full-Row Inline Edit State across all Ceremony tables:
    * null OR { kind: string, id: string|number, focusField: string, draft: object }
    */
-  const [editingRow, setEditingRow] = useState(null);
+  const [editingRow, setEditingRowState] = useState(null);
+  const editingRowRef = useRef(null);
+  const activeCommitRef = useRef(null);
+
+  const setEditingRow = (nextOrUpdater) => {
+    if (typeof nextOrUpdater === 'function') {
+      const nextVal = nextOrUpdater(editingRowRef.current);
+      editingRowRef.current = nextVal;
+      setEditingRowState(nextVal);
+    } else {
+      editingRowRef.current = nextOrUpdater;
+      setEditingRowState(nextOrUpdater);
+    }
+  };
+
+  useEffect(() => {
+    const unregister = registerInlineEditFlusher(() => {
+      if (!editingRowRef.current || !activeCommitRef.current) return false;
+      return Boolean(activeCommitRef.current(editingRowRef.current));
+    });
+    return () => {
+      unregister();
+      if (editingRowRef.current && activeCommitRef.current) {
+        activeCommitRef.current(editingRowRef.current);
+      }
+    };
+  }, []);
 
   const updateRowDraft = (patch) => {
     setEditingRow((prev) => (prev ? { ...prev, draft: { ...prev.draft, ...patch } } : prev));
@@ -85,10 +179,68 @@ export default function CeremonyViews({
     </div>
   );
 
+  const ceremonySwitcherEl = (
+    <CeremonyToolbarSwitcher
+      activeSubTab={resolvedSubTab}
+      ceremonies={ceremonies}
+      activeYear={activeYear}
+      isHistoricalLocked={isHistoricalLocked}
+      onSelectCeremony={onSelectCeremony}
+      onRequestAddCeremony={onRequestAddCeremony}
+      onRequestEditCeremony={onRequestEditCeremony}
+      onDeleteCeremony={onDeleteCeremony}
+    />
+  );
+
+  // ==========================================================================
+  // 0. NEW YEAR EMPTY STATE (Shows ONLY "+ បន្ថែមបុណ្យ" until user adds a ceremony)
+  // ==========================================================================
+  if (visibleCeremonyIds.length === 0) {
+    return (
+      <div className="oa-split-layout oa-paper-only">
+        <div className="oa-a4-desk-panel">
+          <div className="oa-a4-desk-toolbar">
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+              <div className="oa-paper-toolbar-controls">{ceremonySwitcherEl}</div>
+            </div>
+            <div />
+          </div>
+
+          <div className="oa-cer-empty-desk-wrap">
+            <div className="oa-cer-empty-desk-card">
+              <div className="oa-cer-empty-desk-icon" aria-hidden="true">
+                🪷
+              </div>
+              <h2 className="oa-cer-empty-desk-title">
+                ពិធីបុណ្យ ឆ្នាំ {activeYearKh}
+              </h2>
+              <p className="oa-cer-empty-desk-desc">
+                ឆ្នាំថ្មីនេះមិនទាន់មានពិធីបុណ្យនៅឡើយទេ — ចុចប៊ូតុងខាងក្រោមដើម្បីបន្ថែមពិធីបុណ្យដំបូង
+                (ភ្ជុំបិណ្ឌ, កឋិនទាន, ចូលឆ្នាំខ្មែរ, ឆេងម៉េង ឬបុណ្យផ្សេងៗ)។
+              </p>
+              <button
+                type="button"
+                className="oa-cer-empty-add-btn"
+                disabled={isHistoricalLocked}
+                onClick={() => {
+                  if (!isHistoricalLocked && onRequestAddCeremony) {
+                    onRequestAddCeremony();
+                  }
+                }}
+              >
+                <span>+ បន្ថែមបុណ្យ</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   // ==========================================================================
   // 1. [ 🌾 ភ្ជុំបិណ្ឌ ]
   // ==========================================================================
-  if (activeSubTab === 'pchum_ben') {
+  if (resolvedSubTab === 'pchum_ben') {
     const pb = ceremonies.pchum_ben;
     const shiftsData = pb.shiftsData || {};
     const shiftKeys = Object.keys(shiftsData);
@@ -114,18 +266,18 @@ export default function CeremonyViews({
       bayBattaboRiel: 0
     };
 
-    const filteredShiftDonors = (currentShift.donors || []).filter(
-      (d) =>
-        !searchQuery.trim() ||
-        (d.name || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
-        (d.note && d.note.toLowerCase().includes(searchQuery.toLowerCase()))
-    );
+    const currentShiftDonors = currentShift.donors || [];
 
-    const totalPbPages = Math.max(1, Math.ceil(filteredShiftDonors.length / PAGE_SIZE));
-    const safePbPage = Math.min(donorPage, totalPbPages);
-    const pagedPbDonors = filteredShiftDonors.slice(
-      (safePbPage - 1) * PAGE_SIZE,
-      safePbPage * PAGE_SIZE
+    const allPbDonors = shiftKeys.flatMap((sk) =>
+      (shiftsData[sk]?.donors || []).map((d) => ({
+        id: d.id,
+        name: d.name || '',
+        note: d.note || '',
+        amountRiel: Number(d.amountRiel) || 0,
+        amountUsd: Number(d.amountUsd) || 0,
+        bucketKey: sk,
+        bucketLabel: sk
+      }))
     );
 
     const shiftTotals = (currentShift.donors || []).reduce(
@@ -170,12 +322,18 @@ export default function CeremonyViews({
     const grandBelaUsd =
       belaTotals.kasangUsd + belaTotals.bangsukolUsd + belaTotals.phnomKhsachUsd;
 
-    const commitPbRow = (rowState = editingRow) => {
-      if (!rowState || isHistoricalLocked) {
-        setEditingRow(null);
-        return;
+    const commitPbRow = (rowState = editingRowRef.current) => {
+      const target = rowState || editingRowRef.current;
+      if (!target || editingRowRef.current !== target) {
+        if (!editingRowRef.current) setEditingRowState(null);
+        return false;
       }
-      const { kind, id, draft } = rowState;
+      editingRowRef.current = null;
+      if (isHistoricalLocked) {
+        setEditingRowState(null);
+        return false;
+      }
+      const { kind, id, draft } = target;
       if (kind === 'pb_bela') {
         mutateAppState((d) => {
           const row = (d.ceremonies.pchum_ben.belaRows || []).find((r) => r.id === id);
@@ -202,8 +360,10 @@ export default function CeremonyViews({
           item.note = draft.note.trim();
         });
       }
-      setEditingRow(null);
+      setEditingRowState(null);
+      return true;
     };
+    activeCommitRef.current = commitPbRow;
 
     const handlePbKeyDown = (e) => {
       if (e.key === 'Enter') {
@@ -254,30 +414,28 @@ export default function CeremonyViews({
       });
     };
 
-    const handleQuickAddPbDonor = () => {
-      if (isHistoricalLocked) return;
+    const handleSubmitPbDonorBatch = (donorsList = []) => {
+      if (isHistoricalLocked || !Array.isArray(donorsList) || donorsList.length === 0) return;
       if (editingRow) commitPbRow(editingRow);
-      const newId = `pb-${Date.now()}`;
-      setSearchQuery('');
+      let lastId = '';
       mutateAppState((d) => {
         if (!d.ceremonies.pchum_ben.shiftsData[activeShiftKey].donors) {
           d.ceremonies.pchum_ben.shiftsData[activeShiftKey].donors = [];
         }
-        d.ceremonies.pchum_ben.shiftsData[activeShiftKey].donors.unshift({
-          id: newId,
-          name: '',
-          amountRiel: 0,
-          amountUsd: 0,
-          note: ''
+        donorsList.forEach((entry, idx) => {
+          const newId = `pb-${Date.now()}-${idx}-${Math.random().toString(36).slice(2, 6)}`;
+          lastId = newId;
+          d.ceremonies.pchum_ben.shiftsData[activeShiftKey].donors.push({
+            id: newId,
+            name: String(entry.name || '').trim(),
+            amountRiel: Number(entry.amountRiel) || 0,
+            amountUsd: Number(entry.amountUsd) || 0,
+            note: String(entry.note || '').trim()
+          });
         });
+        d.ceremonies.pchum_ben.docMode = 'shift_donors';
       });
-      setDonorPage(1);
-      setEditingRow({
-        kind: 'pb_donor',
-        id: newId,
-        focusField: 'name',
-        draft: { name: '', amountRiel: '', amountUsd: '', note: '' }
-      });
+      if (lastId) jumpToDonorRow(lastId);
     };
 
     const handleDeletePbDonor = (id) => {
@@ -298,102 +456,174 @@ export default function CeremonyViews({
     };
 
     const pbOrientation = docMode === 'announcement_card' ? 'portrait' : 'landscape';
+    const BELA_SUMMARY_VALUE = '__BELA_15__';
+    const isBelaScope = docMode === 'bela_summary' || docMode === 'year_comparison';
+    const totalPbDonorsCount = shiftKeys.reduce(
+      (sum, k) => sum + (shiftsData[k]?.donors || []).length,
+      0
+    );
+
+    const switchPbDocMode = (targetMode) => {
+      if (editingRow) commitPbRow(editingRow);
+      mutateAppState((d) => {
+        d.ceremonies.pchum_ben.docMode = targetMode;
+      });
+    };
+
+    const pbRightEdgeTabs = (
+      <div className="oa-paper-edge-stack">
+        {isBelaScope ? (
+          docMode === 'year_comparison' ? (
+            <button
+              type="button"
+              className="oa-paper-edge-toggle-btn oa-edge-mode-back"
+              onClick={(e) => {
+                e.stopPropagation();
+                switchPbDocMode('bela_summary');
+              }}
+              title="ត្រឡប់ទៅបញ្ជីបេឡា ១៥វេន"
+            >
+              <span className="oa-edge-btn-icon" aria-hidden="true">↩️</span>
+              <span className="oa-edge-btn-label">ត្រឡប់</span>
+            </button>
+          ) : (
+            <button
+              type="button"
+              className="oa-paper-edge-toggle-btn oa-edge-mode-eom"
+              onClick={(e) => {
+                e.stopPropagation();
+                switchPbDocMode('year_comparison');
+              }}
+              title="មើលរបាយការណ៍ប្រៀបធៀបកើន/ថយប្រចាំឆ្នាំ"
+            >
+              <span className="oa-edge-btn-icon" aria-hidden="true">📈</span>
+              <span className="oa-edge-btn-label">កើន/ថយ</span>
+            </button>
+          )
+        ) : docMode === 'announcement_card' ? (
+          <button
+            type="button"
+            className="oa-paper-edge-toggle-btn oa-edge-mode-back"
+            onClick={(e) => {
+              e.stopPropagation();
+              switchPbDocMode('shift_donors');
+            }}
+            title={`ត្រឡប់ទៅបញ្ជីសប្បុរសជន (${activeShiftKey})`}
+          >
+            <span className="oa-edge-btn-icon" aria-hidden="true">↩️</span>
+            <span className="oa-edge-btn-label">ត្រឡប់</span>
+          </button>
+        ) : (
+          <button
+            type="button"
+            className="oa-paper-edge-toggle-btn oa-edge-mode-request"
+            onClick={(e) => {
+              e.stopPropagation();
+              switchPbDocMode('announcement_card');
+            }}
+            title={`បើកក្រដាសទឹកប្រាក់ប្រកាស (${activeShiftKey})`}
+          >
+            <span className="oa-edge-btn-icon" aria-hidden="true">📢</span>
+            <span className="oa-edge-btn-label">ប្រាក់ប្រកាស</span>
+          </button>
+        )}
+      </div>
+    );
+
+    const pbLeftEdgeTabs =
+      isHistoricalLocked || docMode !== 'shift_donors' ? null : (
+        <div className="oa-paper-edge-stack">
+          <button
+            type="button"
+            className="oa-paper-edge-toggle-btn oa-edge-mode-add-row"
+            onClick={(e) => {
+              e.stopPropagation();
+              if (editingRow) commitPbRow(editingRow);
+              setAddDonorModal({ ceremony: 'pchum_ben', initialName: '' });
+            }}
+            title={`បញ្ចូលសប្បុរសជនថ្មី (${activeShiftKey})`}
+          >
+            <span className="oa-edge-btn-plus" aria-hidden="true">+</span>
+            <span className="oa-edge-btn-label">សប្បុរសជន</span>
+          </button>
+        </div>
+      );
+
+    const pbTopSearchBar = (
+      <CeremonyDonorSearchBar
+        query={searchQuery}
+        onQueryChange={setSearchQuery}
+        allDonors={allPbDonors}
+        activeBucketKey={activeShiftKey}
+        bucketIcon="🌾"
+        bucketUnitLabel="វេន"
+        totalBucketsCount={shiftKeys.length}
+        placeholder="ស្វែងរកឈ្មោះសប្បុរសជនគ្រប់វេន (ស្គាល់សំឡេង ភ/ផ/ព/ប, ន/ណ, ល/ឡ...)"
+        onSelectResult={(item) => {
+          if (editingRow) commitPbRow(editingRow);
+          mutateAppState((d) => {
+            d.ceremonies.pchum_ben.activeShiftKey = item.bucketKey;
+            d.ceremonies.pchum_ben.docMode = 'shift_donors';
+          });
+          jumpToDonorRow(item.id);
+        }}
+        canQuickAdd={!isHistoricalLocked}
+        onQuickAddFromSearch={(typedName) => {
+          if (editingRow) commitPbRow(editingRow);
+          setAddDonorModal({ ceremony: 'pchum_ben', initialName: typedName });
+        }}
+      />
+    );
 
     const pbHeaderControls = (
       <div className="oa-paper-toolbar-controls">
-        <div className="oa-month-combo-pill">
-          <select
-            className="oa-month-combo-select"
-            value={activeShiftKey}
-            onChange={(e) => {
-              if (editingRow) commitPbRow(editingRow);
-              setDonorPage(1);
-              mutateAppState((d) => {
-                d.ceremonies.pchum_ben.activeShiftKey = e.target.value;
-              });
-            }}
-          >
-            {shiftKeys.map((k) => (
-              <option key={k} value={k}>
-                {k} ({toKhmerDigits((shiftsData[k]?.donors || []).length)})
-              </option>
-            ))}
-          </select>
-        </div>
-
-        <div className="oa-paper-submode-group">
-          {[
-            { id: 'bela_summary', label: 'បញ្ជីបេឡា ១៥វេន' },
-            { id: 'shift_donors', label: 'សប្បុរសជនវេន' },
-            { id: 'announcement_card', label: 'ប្រាក់ប្រកាស' },
-            { id: 'year_comparison', label: 'កើន/ថយ' }
-          ].map((m) => (
-            <button
-              key={m.id}
-              type="button"
-              className={`oa-desk-zoom-btn ${docMode === m.id ? 'oa-is-on' : ''}`}
-              onClick={() => {
-                if (editingRow) commitPbRow(editingRow);
-                mutateAppState((d) => {
-                  d.ceremonies.pchum_ben.docMode = m.id;
-                });
-              }}
-            >
-              {m.label}
-            </button>
-          ))}
-        </div>
-
-        {docMode === 'shift_donors' && (
-          <div className="oa-paper-quick-btns">
-            {!isHistoricalLocked && (
-              <button
-                type="button"
-                className="oa-desk-zoom-btn oa-paper-action-btn"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  handleQuickAddPbDonor();
-                }}
-              >
-                + សប្បុរសជន
-              </button>
-            )}
-            <input
-              type="text"
-              className="oa-toolbar-search-input"
-              placeholder="🔍 ស្វែងរក..."
-              value={searchQuery}
-              onClick={(e) => e.stopPropagation()}
-              onChange={(e) => {
-                setSearchQuery(e.target.value);
-                setDonorPage(1);
-              }}
-            />
-            {totalPbPages > 1 && (
-              <div className="oa-toolbar-pager">
-                <button
-                  type="button"
-                  className="oa-desk-zoom-btn"
-                  disabled={safePbPage <= 1}
-                  onClick={() => setDonorPage((p) => Math.max(1, p - 1))}
-                >
-                  ◀
-                </button>
-                <span>
-                  {toKhmerDigits(safePbPage)}/{toKhmerDigits(totalPbPages)}
-                </span>
-                <button
-                  type="button"
-                  className="oa-desk-zoom-btn"
-                  disabled={safePbPage >= totalPbPages}
-                  onClick={() => setDonorPage((p) => Math.min(totalPbPages, p + 1))}
-                >
-                  ▶
-                </button>
-              </div>
-            )}
-          </div>
-        )}
+        {ceremonySwitcherEl}
+        <RoyalPopoverSelect
+          variant="toolbar"
+          tone="royal"
+          columns={2}
+          menuWidth={340}
+          value={isBelaScope ? BELA_SUMMARY_VALUE : activeShiftKey}
+          triggerIcon={isBelaScope ? '📊' : '🌾'}
+          triggerLabel={
+            isBelaScope
+              ? 'បញ្ជីបេឡា ១៥វេន'
+              : `${activeShiftKey} (${toKhmerDigits(
+                  (shiftsData[activeShiftKey]?.donors || []).length
+                )})`
+          }
+          triggerTitle="ជ្រើសបញ្ជីបេឡា ១៥វេន ឬវេនបុណ្យភ្ជុំបិណ្ឌ"
+          featuredOption={{
+            value: BELA_SUMMARY_VALUE,
+            icon: '📊',
+            label: 'បញ្ជីបេឡា ១៥វេន',
+            badge:
+              totalPbDonorsCount > 0
+                ? `${toKhmerDigits(totalPbDonorsCount)} នាក់`
+                : `${toKhmerDigits(shiftKeys.length)} វេន`
+          }}
+          sectionLabel={`ជ្រើសវេនបុណ្យភ្ជុំបិណ្ឌ — សប្បុរសជន (${toKhmerDigits(shiftKeys.length)} វេន)`}
+          options={shiftKeys.map((k) => {
+            const cnt = (shiftsData[k]?.donors || []).length;
+            return {
+              value: k,
+              label: k,
+              hasData: cnt > 0,
+              badge: cnt > 0 ? toKhmerDigits(cnt) : ''
+            };
+          })}
+          onChange={(nextVal) => {
+            if (editingRow) commitPbRow(editingRow);
+            mutateAppState((d) => {
+              if (nextVal === BELA_SUMMARY_VALUE) {
+                d.ceremonies.pchum_ben.docMode = 'bela_summary';
+              } else {
+                d.ceremonies.pchum_ben.activeShiftKey = nextVal;
+                d.ceremonies.pchum_ben.docMode = 'shift_donors';
+              }
+            });
+          }}
+        />
       </div>
     );
 
@@ -409,6 +639,10 @@ export default function CeremonyViews({
           pdfFileName={`ភ្ជុំបិណ្ឌ-${activeShiftKey}-${docMode}.pdf`}
           orientation={pbOrientation}
           headerControls={pbHeaderControls}
+          paperTopBar={pbTopSearchBar}
+          paperLeftControl={pbLeftEdgeTabs}
+          paperLeftVariant="tabs"
+          paperSideControl={pbRightEdgeTabs}
         >
           <WatKhemavanHeader
             leftLines={['វត្តខេមវ័ន បឹងស្នាយ', 'សង្កាត់សំបួរមាស ក្រុងកំពង់ចាម ខេត្តកំពង់ចាម']}
@@ -674,17 +908,19 @@ export default function CeremonyViews({
                   </tr>
                 </thead>
                 <tbody>
-                  {pagedPbDonors.map((d, idx) => {
+                  {currentShiftDonors.map((d, idx) => {
                     const isEditing = editingRow?.kind === 'pb_donor' && editingRow.id === d.id;
+                    const isHighlighted = highlightedDonorId === d.id;
                     if (isEditing) {
                       return (
                         <tr
                           key={d.id}
+                          data-donor-row-id={d.id}
                           className="oa-editing-active-row"
                           onClick={(e) => e.stopPropagation()}
                         >
                           <td style={{ textAlign: 'center' }}>
-                            {toKhmerDigits((safePbPage - 1) * PAGE_SIZE + idx + 1)}
+                            {toKhmerDigits(idx + 1)}
                           </td>
                           <td>
                             <InlineTextInput
@@ -734,9 +970,13 @@ export default function CeremonyViews({
                     }
 
                     return (
-                      <tr key={d.id} className="oa-editable-data-row">
+                      <tr
+                        key={d.id}
+                        data-donor-row-id={d.id}
+                        className={`oa-editable-data-row ${isHighlighted ? 'oa-donor-jump-highlight' : ''}`}
+                      >
                         <td style={{ textAlign: 'center' }}>
-                          {toKhmerDigits((safePbPage - 1) * PAGE_SIZE + idx + 1)}
+                          {toKhmerDigits(idx + 1)}
                         </td>
                         <td
                           className={!isHistoricalLocked ? 'oa-inline-editable-cell' : ''}
@@ -1046,8 +1286,18 @@ export default function CeremonyViews({
             <div>
               <div>
                 <InlinePaperCell
-                  value={pb.signatureDate || 'ខេមវ័ន, ថ្ងៃទី១២ ខែតុលា ឆ្នាំ២០២៦'}
-                  display={pb.signatureDate || 'ខេមវ័ន, ថ្ងៃទី១២ ខែតុលា ឆ្នាំ២០២៦'}
+                  value={
+                    pb.signatureDate ||
+                    (activeYear === '2026'
+                      ? 'ខេមវ័ន, ថ្ងៃទី១២ ខែតុលា ឆ្នាំ២០២៦'
+                      : `វត្តខេមវ័ន, ថ្ងៃទី...... ខែ...... ឆ្នាំ${activeYearKh}`)
+                  }
+                  display={
+                    pb.signatureDate ||
+                    (activeYear === '2026'
+                      ? 'ខេមវ័ន, ថ្ងៃទី១២ ខែតុលា ឆ្នាំ២០២៦'
+                      : `វត្តខេមវ័ន, ថ្ងៃទី...... ខែ...... ឆ្នាំ${activeYearKh}`)
+                  }
                   align="center"
                   disabled={isHistoricalLocked}
                   isMobile={isMobile}
@@ -1065,6 +1315,15 @@ export default function CeremonyViews({
             </div>
           </div>
         </A4SheetScaler>
+
+        <QuickAddDonorModal
+          isOpen={addDonorModal?.ceremony === 'pchum_ben'}
+          onClose={() => setAddDonorModal(null)}
+          contextLabel={activeShiftKey}
+          initialName={addDonorModal?.initialName || ''}
+          supportQr={false}
+          onSubmitDonorBatch={handleSubmitPbDonorBatch}
+        />
       </div>
     );
   }
@@ -1072,7 +1331,7 @@ export default function CeremonyViews({
   // ==========================================================================
   // 2. [ ☸️ កឋិនទាន ]
   // ==========================================================================
-  if (activeSubTab === 'kathin') {
+  if (resolvedSubTab === 'kathin') {
     const kt = ceremonies.kathin;
     const groupsData = kt.groupsData || {};
     const groupKeys = Object.keys(groupsData);
@@ -1085,16 +1344,21 @@ export default function CeremonyViews({
     const rawDocMode = kt.docMode || 'summary_all';
     const docMode = rawDocMode === 'summary_2025' ? 'summary_all' : rawDocMode;
 
-    const filteredDonors = (currentGroup.donors || []).filter(
-      (d) =>
-        !searchQuery.trim() ||
-        (d.name || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
-        (d.note && d.note.toLowerCase().includes(searchQuery.toLowerCase()))
-    );
+    const currentGroupDonors = currentGroup.donors || [];
 
-    const totalPages = Math.max(1, Math.ceil(filteredDonors.length / PAGE_SIZE));
-    const safePage = Math.min(donorPage, totalPages);
-    const pagedDonors = filteredDonors.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
+    const allKtDonors = groupKeys.flatMap((gk) =>
+      (groupsData[gk]?.donors || []).map((d) => ({
+        id: d.id,
+        name: d.name || '',
+        note: d.note || '',
+        amountRiel: Number(d.cashRiel) || 0,
+        amountUsd: Number(d.cashUsd) || 0,
+        qrRiel: Number(d.qrRiel) || 0,
+        qrUsd: Number(d.qrUsd) || 0,
+        bucketKey: gk,
+        bucketLabel: gk
+      }))
+    );
 
     const groupTotals = (currentGroup.donors || []).reduce(
       (acc, d) => {
@@ -1124,12 +1388,18 @@ export default function CeremonyViews({
       { cashRiel: 0, cashUsd: 0, qrRiel: 0, qrUsd: 0, totalRiel: 0, totalUsd: 0 }
     );
 
-    const commitKtRow = (rowState = editingRow) => {
-      if (!rowState || isHistoricalLocked) {
-        setEditingRow(null);
-        return;
+    const commitKtRow = (rowState = editingRowRef.current) => {
+      const target = rowState || editingRowRef.current;
+      if (!target || editingRowRef.current !== target) {
+        if (!editingRowRef.current) setEditingRowState(null);
+        return false;
       }
-      const { kind, id, draft } = rowState;
+      editingRowRef.current = null;
+      if (isHistoricalLocked) {
+        setEditingRowState(null);
+        return false;
+      }
+      const { kind, id, draft } = target;
       if (kind === 'kt_summary') {
         const cR = parseLiveCommaNumber(draft.cashRiel, false);
         const cU = parseLiveCommaNumber(draft.cashUsd, true);
@@ -1167,8 +1437,10 @@ export default function CeremonyViews({
           req.qty = draft.qty.trim();
         });
       }
-      setEditingRow(null);
+      setEditingRowState(null);
+      return true;
     };
+    activeCommitRef.current = commitKtRow;
 
     const handleKtKeyDown = (e) => {
       if (e.key === 'Enter') {
@@ -1232,32 +1504,31 @@ export default function CeremonyViews({
       });
     };
 
-    const handleQuickAddKtDonor = () => {
-      if (isHistoricalLocked) return;
+    const handleSubmitKtDonorBatch = (donorsList = []) => {
+      if (isHistoricalLocked || !Array.isArray(donorsList) || donorsList.length === 0) return;
       if (editingRow) commitKtRow(editingRow);
-      const newId = `kt-${Date.now()}`;
-      setSearchQuery('');
+      let lastId = '';
       mutateAppState((d) => {
         if (!d.ceremonies.kathin.groupsData[activeGroupKey].donors) {
           d.ceremonies.kathin.groupsData[activeGroupKey].donors = [];
         }
-        d.ceremonies.kathin.groupsData[activeGroupKey].donors.unshift({
-          id: newId,
-          name: '',
-          cashRiel: 0,
-          cashUsd: 0,
-          qrRiel: 0,
-          qrUsd: 0,
-          note: ''
+        donorsList.forEach((entry, idx) => {
+          const newId = `kt-${Date.now()}-${idx}-${Math.random().toString(36).slice(2, 6)}`;
+          lastId = newId;
+          const isQr = entry.channel === 'qr';
+          d.ceremonies.kathin.groupsData[activeGroupKey].donors.push({
+            id: newId,
+            name: String(entry.name || '').trim(),
+            cashRiel: isQr ? 0 : Number(entry.amountRiel) || 0,
+            cashUsd: isQr ? 0 : Number(entry.amountUsd) || 0,
+            qrRiel: isQr ? Number(entry.amountRiel) || 0 : 0,
+            qrUsd: isQr ? Number(entry.amountUsd) || 0 : 0,
+            note: String(entry.note || '').trim()
+          });
         });
+        d.ceremonies.kathin.docMode = 'donor_list';
       });
-      setDonorPage(1);
-      setEditingRow({
-        kind: 'kt_donor',
-        id: newId,
-        focusField: 'name',
-        draft: { name: '', cashRiel: '', cashUsd: '', qrRiel: '', qrUsd: '', note: '' }
-      });
+      if (lastId) jumpToDonorRow(lastId);
     };
 
     const handleDeleteKtDonor = (id) => {
@@ -1296,114 +1567,223 @@ export default function CeremonyViews({
     };
 
     const ktOrientation = docMode === 'monk_requisites' ? 'portrait' : 'landscape';
+    const KATHIN_SUMMARY_VALUE = '__KATHIN_SUMMARY__';
+    const isKtSummaryScope = docMode === 'summary_all' || docMode === 'monk_requisites';
+    const totalKtDonorsCount = allKtDonors.length;
+
+    const switchKtDocMode = (targetMode) => {
+      if (editingRow) commitKtRow(editingRow);
+      mutateAppState((d) => {
+        d.ceremonies.kathin.docMode = targetMode;
+      });
+    };
+
+    const ktRightEdgeTabs = (
+      <div className="oa-paper-edge-stack">
+        {docMode === 'monk_requisites' ? (
+          <button
+            type="button"
+            className="oa-paper-edge-toggle-btn oa-edge-mode-back"
+            onClick={(e) => {
+              e.stopPropagation();
+              switchKtDocMode(ktRequisitesReturnMode || 'summary_all');
+            }}
+            title="ត្រឡប់ទៅបញ្ជីមុន"
+          >
+            <span className="oa-edge-btn-icon" aria-hidden="true">↩️</span>
+            <span className="oa-edge-btn-label">ត្រឡប់</span>
+          </button>
+        ) : (
+          <button
+            type="button"
+            className="oa-paper-edge-toggle-btn oa-edge-mode-request"
+            onClick={(e) => {
+              e.stopPropagation();
+              setKtRequisitesReturnMode(docMode);
+              switchKtDocMode('monk_requisites');
+            }}
+            title="បើកបញ្ជីបរិក្ខារព្រះសង្ឃ"
+          >
+            <span className="oa-edge-btn-icon" aria-hidden="true">🧺</span>
+            <span className="oa-edge-btn-label">បរិក្ខារព្រះសង្ឃ</span>
+          </button>
+        )}
+      </div>
+    );
+
+    const ktLeftEdgeTabs =
+      isHistoricalLocked || docMode === 'summary_all' ? null : (
+        <div className="oa-paper-edge-stack">
+          {docMode === 'donor_list' ? (
+            <button
+              type="button"
+              className="oa-paper-edge-toggle-btn oa-edge-mode-add-row"
+              onClick={(e) => {
+                e.stopPropagation();
+                if (editingRow) commitKtRow(editingRow);
+                setAddDonorModal({ ceremony: 'kathin', initialName: '' });
+              }}
+              title={`បញ្ចូលសប្បុរសជនថ្មី (${activeGroupKey})`}
+            >
+              <span className="oa-edge-btn-plus" aria-hidden="true">+</span>
+              <span className="oa-edge-btn-label">សប្បុរសជន</span>
+            </button>
+          ) : (
+            <button
+              type="button"
+              className="oa-paper-edge-toggle-btn oa-edge-mode-add-row"
+              onClick={(e) => {
+                e.stopPropagation();
+                handleQuickAddKtReq();
+              }}
+              title="បន្ថែមក្រឡោងបរិក្ខារថ្មី"
+            >
+              <span className="oa-edge-btn-plus" aria-hidden="true">+</span>
+              <span className="oa-edge-btn-label">បន្ថែមក្រឡោង</span>
+            </button>
+          )}
+        </div>
+      );
+
+    const ktTopSearchBar = (
+      <CeremonyDonorSearchBar
+        query={searchQuery}
+        onQueryChange={setSearchQuery}
+        allDonors={allKtDonors}
+        activeBucketKey={activeGroupKey}
+        bucketIcon="☸️"
+        bucketUnitLabel="ក្រុម"
+        totalBucketsCount={groupKeys.length}
+        placeholder="ស្វែងរកឈ្មោះសប្បុរសជនកឋិនគ្រប់ក្រុម (ស្គាល់សំឡេង ភ/ផ/ព/ប, ន/ណ, ល/ឡ...)"
+        onSelectResult={(item) => {
+          if (editingRow) commitKtRow(editingRow);
+          mutateAppState((d) => {
+            d.ceremonies.kathin.activeGroupKey = item.bucketKey;
+            d.ceremonies.kathin.docMode = 'donor_list';
+          });
+          jumpToDonorRow(item.id);
+        }}
+        canQuickAdd={!isHistoricalLocked}
+        onQuickAddFromSearch={(typedName) => {
+          if (editingRow) commitKtRow(editingRow);
+          setAddDonorModal({ ceremony: 'kathin', initialName: typedName });
+        }}
+      />
+    );
+
+    const handleCreateKtGroup = (e) => {
+      if (e) e.preventDefault();
+      if (isHistoricalLocked) return;
+      const cleanName = ktGroupNameDraft.trim();
+      if (!cleanName) {
+        setKtGroupError('សូមសរសេរឈ្មោះកន្លែងទទួល ឬក្រុមជាមុនសិន។');
+        return;
+      }
+      const normalized = cleanName.toLowerCase();
+      const exists = groupKeys.some((k) => String(k || '').trim().toLowerCase() === normalized);
+      if (exists) {
+        setKtGroupError('ឈ្មោះនេះមានរួចហើយ — សូមវាយឈ្មោះផ្សេង។');
+        return;
+      }
+      if (editingRow) commitKtRow(editingRow);
+      mutateAppState((d) => {
+        if (!d.ceremonies.kathin.groupsData) d.ceremonies.kathin.groupsData = {};
+        d.ceremonies.kathin.groupsData[cleanName] = {
+          label: cleanName,
+          title: `នាមពុទ្ធបរិស័ទចូលបច្ច័យកសាងក្នុងកម្មវិធីបុណ្យកឋិនទាន ឆ្នាំ${activeYearKh} (${cleanName})`,
+          donors: [],
+          isCustomGroup: true
+        };
+        if (!Array.isArray(d.ceremonies.kathin.summary2026)) {
+          d.ceremonies.kathin.summary2026 = [];
+        }
+        const alreadyInSummary = d.ceremonies.kathin.summary2026.some(
+          (row) => String(row?.title || '').trim().toLowerCase() === normalized
+        );
+        if (!alreadyInSummary) {
+          d.ceremonies.kathin.summary2026.push({
+            id: `kt-sum-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
+            title: cleanName,
+            cashRiel: 0,
+            cashUsd: 0,
+            qrRiel: 0,
+            qrUsd: 0,
+            totalRiel: 0,
+            totalUsd: 0,
+            linkedGroupKey: cleanName
+          });
+        }
+        d.ceremonies.kathin.activeGroupKey = cleanName;
+        d.ceremonies.kathin.docMode = 'donor_list';
+      });
+      setKtGroupNameDraft('');
+      setKtGroupError('');
+      setShowAddKtGroupModal(false);
+    };
 
     const ktHeaderControls = (
       <div className="oa-paper-toolbar-controls">
-        <div className="oa-month-combo-pill">
-          <select
-            className="oa-month-combo-select"
-            value={activeGroupKey}
-            onChange={(e) => {
-              if (editingRow) commitKtRow(editingRow);
-              setDonorPage(1);
-              mutateAppState((d) => {
-                d.ceremonies.kathin.activeGroupKey = e.target.value;
-              });
-            }}
-          >
-            {groupKeys.map((k) => (
-              <option key={k} value={k}>
-                {k} ({toKhmerDigits((groupsData[k]?.donors || []).length)})
-              </option>
-            ))}
-          </select>
-        </div>
-
-        <div className="oa-paper-submode-group">
-          {[
-            { id: 'summary_all', label: 'បញ្ជីសរុប (QR)' },
-            { id: 'donor_list', label: 'បញ្ជីពុទ្ធបរិស័ទ' },
-            { id: 'monk_requisites', label: 'បរិក្ខារព្រះសង្ឃ' }
-          ].map((m) => (
-            <button
-              key={m.id}
-              type="button"
-              className={`oa-desk-zoom-btn ${docMode === m.id ? 'oa-is-on' : ''}`}
-              onClick={() => {
-                if (editingRow) commitKtRow(editingRow);
-                mutateAppState((d) => {
-                  d.ceremonies.kathin.docMode = m.id;
-                });
-              }}
-            >
-              {m.label}
-            </button>
-          ))}
-        </div>
-
-        {docMode === 'donor_list' && (
-          <div className="oa-paper-quick-btns">
-            {!isHistoricalLocked && (
-              <button
-                type="button"
-                className="oa-desk-zoom-btn oa-paper-action-btn"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  handleQuickAddKtDonor();
-                }}
-              >
-                + សប្បុរសជន
-              </button>
-            )}
-            <input
-              type="text"
-              className="oa-toolbar-search-input"
-              placeholder="🔍 ស្វែងរក..."
-              value={searchQuery}
-              onClick={(e) => e.stopPropagation()}
-              onChange={(e) => {
-                setSearchQuery(e.target.value);
-                setDonorPage(1);
-              }}
-            />
-            {totalPages > 1 && (
-              <div className="oa-toolbar-pager">
-                <button
-                  type="button"
-                  className="oa-desk-zoom-btn"
-                  disabled={safePage <= 1}
-                  onClick={() => setDonorPage((p) => Math.max(1, p - 1))}
-                >
-                  ◀
-                </button>
-                <span>
-                  {toKhmerDigits(safePage)}/{toKhmerDigits(totalPages)}
-                </span>
-                <button
-                  type="button"
-                  className="oa-desk-zoom-btn"
-                  disabled={safePage >= totalPages}
-                  onClick={() => setDonorPage((p) => Math.min(totalPages, p + 1))}
-                >
-                  ▶
-                </button>
-              </div>
-            )}
-          </div>
-        )}
-
-        {docMode === 'monk_requisites' && !isHistoricalLocked && (
-          <button
-            type="button"
-            className="oa-desk-zoom-btn oa-paper-action-btn"
-            onClick={(e) => {
-              e.stopPropagation();
-              handleQuickAddKtReq();
-            }}
-          >
-            + បរិក្ខារ
-          </button>
-        )}
+        {ceremonySwitcherEl}
+        <RoyalPopoverSelect
+          variant="toolbar"
+          tone="emerald"
+          columns={1}
+          menuWidth={350}
+          value={isKtSummaryScope ? KATHIN_SUMMARY_VALUE : activeGroupKey}
+          triggerIcon={isKtSummaryScope ? '📊' : '☸️'}
+          triggerLabel={
+            isKtSummaryScope
+              ? 'បញ្ជីសរុប (QR)'
+              : `${activeGroupKey} (${toKhmerDigits(
+                  (groupsData[activeGroupKey]?.donors || []).length
+                )})`
+          }
+          triggerTitle="ជ្រើសបញ្ជីសរុប ឬក្រុមសប្បុរសជនកឋិនទាន"
+          featuredOption={{
+            value: KATHIN_SUMMARY_VALUE,
+            icon: '📊',
+            label: 'បញ្ជីសរុប (QR)',
+            badge:
+              totalKtDonorsCount > 0
+                ? `${toKhmerDigits(totalKtDonorsCount)} នាក់`
+                : `${toKhmerDigits(groupKeys.length)} ក្រុម`
+          }}
+          sectionLabel="ជ្រើសកន្លែងទទួល / ក្រុម — បញ្ជីពុទ្ធបរិស័ទ"
+          options={groupKeys.map((k) => {
+            const cnt = (groupsData[k]?.donors || []).length;
+            return {
+              value: k,
+              label: k,
+              hasData: cnt > 0,
+              badge: cnt > 0 ? `${toKhmerDigits(cnt)} នាក់` : ''
+            };
+          })}
+          footerAction={
+            !isHistoricalLocked
+              ? {
+                  icon: '+',
+                  label: 'បន្ថែមថ្មី',
+                  onClick: () => {
+                    if (editingRow) commitKtRow(editingRow);
+                    setKtGroupNameDraft('');
+                    setKtGroupError('');
+                    setShowAddKtGroupModal(true);
+                  }
+                }
+              : null
+          }
+          onChange={(nextVal) => {
+            if (editingRow) commitKtRow(editingRow);
+            mutateAppState((d) => {
+              if (nextVal === KATHIN_SUMMARY_VALUE) {
+                d.ceremonies.kathin.docMode = 'summary_all';
+              } else {
+                d.ceremonies.kathin.activeGroupKey = nextVal;
+                d.ceremonies.kathin.docMode = 'donor_list';
+              }
+            });
+          }}
+        />
       </div>
     );
 
@@ -1419,6 +1799,10 @@ export default function CeremonyViews({
           pdfFileName={`បុណ្យកឋិនទាន-${docMode}.pdf`}
           orientation={ktOrientation}
           headerControls={ktHeaderControls}
+          paperTopBar={ktTopSearchBar}
+          paperLeftControl={ktLeftEdgeTabs}
+          paperLeftVariant="tabs"
+          paperSideControl={ktRightEdgeTabs}
         >
           <WatKhemavanHeader
             leftLines={['វត្តខេមវ័ន បឹងស្នាយ', 'សង្កាត់សំបួរមាស ក្រុងកំពង់ចាម ខេត្តកំពង់ចាម']}
@@ -1566,7 +1950,7 @@ export default function CeremonyViews({
                   })}
                   <tr>
                     <td colSpan={2} style={{ textAlign: 'right', fontWeight: 700 }}>
-                      សរុបរួមបុណ្យកឋិនទាន ឆ្នាំ២០២៦
+                      សរុបរួមបុណ្យកឋិនទាន ឆ្នាំ{activeYearKh}
                     </td>
                     <td style={{ textAlign: 'right', fontWeight: 700 }}>{formatRiel(summaryTotals.cashRiel)}</td>
                     <td style={{ textAlign: 'right', fontWeight: 700 }}>{formatUsd(summaryTotals.cashUsd)}</td>
@@ -1610,8 +1994,18 @@ export default function CeremonyViews({
                 <div>
                   <div>
                     <InlinePaperCell
-                      value={kt.signatureDate || 'ខេមវ័ន, ថ្ងៃទី១៦ វិច្ឆិកា ២០២៦'}
-                      display={kt.signatureDate || 'ខេមវ័ន, ថ្ងៃទី១៦ វិច្ឆិកា ២០២៦'}
+                      value={
+                        kt.signatureDate ||
+                        (activeYear === '2026'
+                          ? 'ខេមវ័ន, ថ្ងៃទី១៦ វិច្ឆិកា ២០២៦'
+                          : `វត្តខេមវ័ន, ថ្ងៃទី...... ខែ...... ឆ្នាំ${activeYearKh}`)
+                      }
+                      display={
+                        kt.signatureDate ||
+                        (activeYear === '2026'
+                          ? 'ខេមវ័ន, ថ្ងៃទី១៦ វិច្ឆិកា ២០២៦'
+                          : `វត្តខេមវ័ន, ថ្ងៃទី...... ខែ...... ឆ្នាំ${activeYearKh}`)
+                      }
                       align="center"
                       disabled={isHistoricalLocked}
                       isMobile={isMobile}
@@ -1633,8 +2027,7 @@ export default function CeremonyViews({
           {docMode === 'donor_list' && (
             <>
               <h1 className="oa-a4-doc-title" style={{ marginTop: '2px' }}>
-                {currentGroup.title || activeGroupKey} (ទំព័រ {toKhmerDigits(safePage)} /{' '}
-                {toKhmerDigits(totalPages)})
+                {currentGroup.title || activeGroupKey}
               </h1>
 
               <table>
@@ -1658,17 +2051,19 @@ export default function CeremonyViews({
                   </tr>
                 </thead>
                 <tbody>
-                  {pagedDonors.map((d, idx) => {
+                  {currentGroupDonors.map((d, idx) => {
                     const isEditing = editingRow?.kind === 'kt_donor' && editingRow.id === d.id;
+                    const isHighlighted = highlightedDonorId === d.id;
                     if (isEditing) {
                       return (
                         <tr
                           key={d.id}
+                          data-donor-row-id={d.id}
                           className="oa-editing-active-row"
                           onClick={(e) => e.stopPropagation()}
                         >
                           <td style={{ textAlign: 'center' }}>
-                            {toKhmerDigits((safePage - 1) * PAGE_SIZE + idx + 1)}
+                            {toKhmerDigits(idx + 1)}
                           </td>
                           <td>
                             <InlineTextInput
@@ -1732,9 +2127,13 @@ export default function CeremonyViews({
                     }
 
                     return (
-                      <tr key={d.id} className="oa-editable-data-row">
+                      <tr
+                        key={d.id}
+                        data-donor-row-id={d.id}
+                        className={`oa-editable-data-row ${isHighlighted ? 'oa-donor-jump-highlight' : ''}`}
+                      >
                         <td style={{ textAlign: 'center' }}>
-                          {toKhmerDigits((safePage - 1) * PAGE_SIZE + idx + 1)}
+                          {toKhmerDigits(idx + 1)}
                         </td>
                         <td
                           className={!isHistoricalLocked ? 'oa-inline-editable-cell' : ''}
@@ -1837,7 +2236,9 @@ export default function CeremonyViews({
               </h1>
 
               <div style={{ fontWeight: 700, marginBottom: '4px' }}>
-                ១. ចំណូលគ្រប់ផ្នែក (ថ្ងៃទី០១-០២ ខែវិច្ឆិកា ឆ្នាំ២០២៥)
+                {activeYear === '2025'
+                  ? '១. ចំណូលគ្រប់ផ្នែក (ថ្ងៃទី០១-០២ ខែវិច្ឆិកា ឆ្នាំ២០២៥)'
+                  : `១. ចំណូលគ្រប់ផ្នែក (ឆ្នាំ${activeYearKh})`}
               </div>
               <table>
                 <thead>
@@ -1863,14 +2264,26 @@ export default function CeremonyViews({
                       </td>
                     </tr>
                   ))}
-                  <tr>
-                    <td colSpan={3} style={{ textAlign: 'right', fontWeight: 700 }}>
-                      សរុបគ្រប់ផ្នែកទាំង ៣
-                    </td>
-                    <td style={{ textAlign: 'right', fontWeight: 700 }}>
-                      96,754,500 ៛ និង $1,390
-                    </td>
-                  </tr>
+                  {(() => {
+                    const secTotals = (kt.summary2025Sections || []).reduce(
+                      (acc, s) => {
+                        acc.r += Number(s.totalRiel) || 0;
+                        acc.u = Number((acc.u + (Number(s.totalUsd) || 0)).toFixed(2));
+                        return acc;
+                      },
+                      { r: 0, u: 0 }
+                    );
+                    return (
+                      <tr>
+                        <td colSpan={3} style={{ textAlign: 'right', fontWeight: 700 }}>
+                          សរុបគ្រប់ផ្នែកទាំង {toKhmerDigits((kt.summary2025Sections || []).length || 3)}
+                        </td>
+                        <td style={{ textAlign: 'right', fontWeight: 700 }}>
+                          {formatRiel(secTotals.r)} និង {formatUsd(secTotals.u)}
+                        </td>
+                      </tr>
+                    );
+                  })()}
                 </tbody>
               </table>
 
@@ -1972,18 +2385,130 @@ export default function CeremonyViews({
             </>
           )}
         </A4SheetScaler>
+
+        <QuickAddDonorModal
+          isOpen={addDonorModal?.ceremony === 'kathin'}
+          onClose={() => setAddDonorModal(null)}
+          contextLabel={activeGroupKey}
+          initialName={addDonorModal?.initialName || ''}
+          supportQr={true}
+          onSubmitDonorBatch={handleSubmitKtDonorBatch}
+        />
+
+        {showAddKtGroupModal &&
+          typeof document !== 'undefined' &&
+          createPortal(
+            <div
+              className="oa-cermodal-backdrop oa-no-print"
+              onClick={() => setShowAddKtGroupModal(false)}
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="oa-kt-add-group-title"
+            >
+              <div
+                className="oa-cermodal-card"
+                style={{ maxWidth: '430px' }}
+                onClick={(e) => e.stopPropagation()}
+              >
+                <div className="oa-cermodal-accent" aria-hidden="true" />
+                <div className="oa-cermodal-header">
+                  <div className="oa-cermodal-title-wrap">
+                    <span className="oa-cermodal-icon-badge" aria-hidden="true">
+                      ☸️
+                    </span>
+                    <div>
+                      <h2 id="oa-kt-add-group-title" className="oa-cermodal-title">
+                        បន្ថែមថ្មី — កន្លែងទទួល / ក្រុម
+                      </h2>
+                      <p className="oa-cermodal-subtitle">
+                        បុណ្យកឋិនទាន • ឆ្នាំ {activeYearKh}
+                      </p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    className="oa-cermodal-close-btn"
+                    onClick={() => setShowAddKtGroupModal(false)}
+                    aria-label="បិទ"
+                  >
+                    ✕
+                  </button>
+                </div>
+
+                <form className="oa-cermodal-body" onSubmit={handleCreateKtGroup}>
+                  <div className="oa-cermodal-field">
+                    <label htmlFor="oa-kt-group-name-input" className="oa-cermodal-label">
+                      សរសេរឈ្មោះកន្លែងទទួល ឬក្រុមថ្មី
+                    </label>
+                    <input
+                      ref={ktGroupInputRef}
+                      id="oa-kt-group-name-input"
+                      type="text"
+                      className="oa-cermodal-input"
+                      placeholder={`ឧ. កន្លែងទទួលបច្ច័យ ថ្ងៃទី៣ (${activeYearKh}) ឬ តាមរយៈ...`}
+                      value={ktGroupNameDraft}
+                      onChange={(e) => {
+                        setKtGroupNameDraft(e.target.value);
+                        if (ktGroupError) setKtGroupError('');
+                      }}
+                      maxLength={80}
+                    />
+                    {ktGroupError && <div className="oa-cermodal-error">{ktGroupError}</div>}
+                  </div>
+
+                  <div className="oa-cermodal-footer">
+                    <button
+                      type="button"
+                      className="oa-cermodal-btn-cancel"
+                      onClick={() => setShowAddKtGroupModal(false)}
+                    >
+                      បោះបង់
+                    </button>
+                    <button type="submit" className="oa-cermodal-btn-submit">
+                      + បន្ថែមថ្មី
+                    </button>
+                  </div>
+                </form>
+              </div>
+            </div>,
+            document.getElementById('ocean-admin-app') || document.body
+          )}
       </div>
     );
   }
 
   // ==========================================================================
-  // 3. [ 🌴 ចូលឆ្នាំខ្មែរ ] (A4 Landscape) & 4. [ 🕯️ ឆេងម៉េង ] (A4 Portrait)
+  // 3. [ 🌴 ចូលឆ្នាំខ្មែរ ] (Landscape), 4. [ 🕯️ ឆេងម៉េង ] (Portrait) & Custom Ceremonies
   // ==========================================================================
-  const ceremonyKey = activeSubTab === 'khmer_new_year' ? 'khmer_new_year' : 'cheng_meng';
-  const ceremony = ceremonies[ceremonyKey];
-  const isKny = ceremonyKey === 'khmer_new_year';
+  const customList = Array.isArray(ceremonies?.customList) ? ceremonies.customList : [];
+  const customCeremony = customList.find((c) => c.id === resolvedSubTab) || null;
+  const isCustomCeremony = Boolean(customCeremony);
+  const ceremonyKey = isCustomCeremony
+    ? customCeremony.id
+    : resolvedSubTab === 'khmer_new_year'
+      ? 'khmer_new_year'
+      : 'cheng_meng';
+  const ceremony = isCustomCeremony ? customCeremony : ceremonies[ceremonyKey];
+  const isKny = !isCustomCeremony && ceremonyKey === 'khmer_new_year';
+  const ceremonyIcon = isCustomCeremony ? ceremony.icon || '🪷' : isKny ? '🌴' : '🕯️';
+  const ceremonyShortTitle =
+    ceremony?.shortTitle || (isKny ? 'ចូលឆ្នាំខ្មែរ' : isCustomCeremony ? 'ពិធីបុណ្យ' : 'ឆេងម៉េង');
+  const ceremonyOrientation = isCustomCeremony
+    ? ceremony.orientation === 'landscape'
+      ? 'landscape'
+      : 'portrait'
+    : isKny
+      ? 'landscape'
+      : 'portrait';
 
-  const totals = (ceremony.items || []).reduce(
+  const getTargetCeremony = (draft) => {
+    if (isCustomCeremony) {
+      return (draft.ceremonies.customList || []).find((c) => c.id === ceremonyKey) || null;
+    }
+    return draft.ceremonies[ceremonyKey] || null;
+  };
+
+  const totals = (ceremony?.items || []).reduce(
     (acc, item) => {
       const r = Number(item.amountRiel) || 0;
       const u = Number(item.amountUsd) || 0;
@@ -1999,12 +2524,18 @@ export default function CeremonyViews({
     { incR: 0, incU: 0, expR: 0, expU: 0 }
   );
 
-  const commitSimpleRow = (rowState = editingRow) => {
-    if (!rowState || isHistoricalLocked) {
-      setEditingRow(null);
-      return;
+  const commitSimpleRow = (rowState = editingRowRef.current) => {
+    const target = rowState || editingRowRef.current;
+    if (!target || editingRowRef.current !== target) {
+      if (!editingRowRef.current) setEditingRowState(null);
+      return false;
     }
-    const { kind, id, draft } = rowState;
+    editingRowRef.current = null;
+    if (isHistoricalLocked) {
+      setEditingRowState(null);
+      return false;
+    }
+    const { kind, id, draft } = target;
     if (kind === 'simple_item') {
       const incR = parseLiveCommaNumber(draft.incomeRiel, false);
       const incU = parseLiveCommaNumber(draft.incomeUsd, true);
@@ -2012,7 +2543,9 @@ export default function CeremonyViews({
       const expU = parseLiveCommaNumber(draft.expenseUsd, true);
       const isExp = expR > 0 || expU > 0 || (draft.type === 'expense' && incR === 0 && incU === 0);
       mutateAppState((d) => {
-        const item = (d.ceremonies[ceremonyKey].items || []).find((x) => x.id === id);
+        const targetCer = getTargetCeremony(d);
+        if (!targetCer) return;
+        const item = (targetCer.items || []).find((x) => x.id === id);
         if (!item) return;
         item.date = draft.date.trim() || getTodayDDMMYYYY();
         item.description = draft.description.trim();
@@ -2021,8 +2554,10 @@ export default function CeremonyViews({
         item.amountUsd = isExp ? expU : incU;
       });
     }
-    setEditingRow(null);
+    setEditingRowState(null);
+    return true;
   };
+  activeCommitRef.current = commitSimpleRow;
 
   const handleSimpleKeyDown = (e) => {
     if (e.key === 'Enter') {
@@ -2055,101 +2590,151 @@ export default function CeremonyViews({
     });
   };
 
-  const handleQuickAddSimple = (type) => {
-    if (isHistoricalLocked) return;
+  const handleSubmitSimpleDonorBatch = (donorsList = []) => {
+    if (isHistoricalLocked || !Array.isArray(donorsList) || donorsList.length === 0) return;
     if (editingRow) commitSimpleRow(editingRow);
-    const newId = `${ceremonyKey}-${Date.now()}`;
     const todayStr = getTodayDDMMYYYY();
+    let lastId = '';
     mutateAppState((d) => {
-      if (!d.ceremonies[ceremonyKey].items) d.ceremonies[ceremonyKey].items = [];
-      d.ceremonies[ceremonyKey].items.push({
-        id: newId,
-        date: todayStr,
-        category: 'បញ្ជីបេឡា (កសាង)',
-        description: '',
-        type,
-        amountRiel: 0,
-        amountUsd: 0
+      const target = getTargetCeremony(d);
+      if (!target) return;
+      if (!Array.isArray(target.items)) target.items = [];
+      donorsList.forEach((entry, idx) => {
+        const newId = `${ceremonyKey}-${Date.now()}-${idx}-${Math.random().toString(36).slice(2, 6)}`;
+        lastId = newId;
+        target.items.push({
+          id: newId,
+          date: todayStr,
+          category: 'បញ្ជីបេឡា (កសាង)',
+          description: String(entry.name || '').trim(),
+          type: entry.type === 'expense' ? 'expense' : 'income',
+          amountRiel: Number(entry.amountRiel) || 0,
+          amountUsd: Number(entry.amountUsd) || 0
+        });
       });
-    });
-    setEditingRow({
-      kind: 'simple_item',
-      id: newId,
-      focusField: 'description',
-      draft: {
-        date: todayStr,
-        description: '',
-        type,
-        incomeRiel: '',
-        incomeUsd: '',
-        expenseRiel: '',
-        expenseUsd: ''
+      if (isKny) {
+        d.ceremonies.khmer_new_year.docMode = 'bela_all';
       }
     });
+    if (lastId) jumpToDonorRow(lastId);
   };
 
   const handleDeleteSimple = (id) => {
     if (isHistoricalLocked) return;
     if (editingRow?.kind === 'simple_item' && editingRow.id === id) setEditingRow(null);
     mutateAppState((d) => {
-      d.ceremonies[ceremonyKey].items = d.ceremonies[ceremonyKey].items.filter((x) => x.id !== id);
+      const target = getTargetCeremony(d);
+      if (!target) return;
+      target.items = (target.items || []).filter((x) => x.id !== id);
     });
   };
 
+  const allSimpleDonors = (ceremony?.items || []).map((item) => ({
+    id: item.id,
+    name: item.description || '',
+    note: item.date || '',
+    amountRiel: Number(item.amountRiel) || 0,
+    amountUsd: Number(item.amountUsd) || 0,
+    bucketKey: ceremonyKey,
+    bucketLabel: ceremonyShortTitle
+  }));
+
   const simpleHeaderControls = (
     <div className="oa-paper-toolbar-controls">
-      {isKny && (
-        <div className="oa-paper-submode-group">
-          <button
-            type="button"
-            className={`oa-desk-zoom-btn ${ceremony.docMode !== 'comparison_24_25' ? 'oa-is-on' : ''}`}
-            onClick={() => {
-              if (editingRow) commitSimpleRow(editingRow);
-              mutateAppState((d) => {
-                d.ceremonies.khmer_new_year.docMode = 'bela_all';
-              });
-            }}
-          >
-            បញ្ជីបេឡា ៣ ផ្នែក
-          </button>
-          <button
-            type="button"
-            className={`oa-desk-zoom-btn ${ceremony.docMode === 'comparison_24_25' ? 'oa-is-on' : ''}`}
-            onClick={() => {
-              if (editingRow) commitSimpleRow(editingRow);
-              mutateAppState((d) => {
-                d.ceremonies.khmer_new_year.docMode = 'comparison_24_25';
-              });
-            }}
-          >
-            កើន/ថយ (២៤-២៥)
-          </button>
-        </div>
+      {ceremonySwitcherEl}
+      {isCustomCeremony && !isHistoricalLocked && onRequestEditCeremony && (
+        <button
+          type="button"
+          className="oa-cer-edit-meta-btn"
+          onClick={() => onRequestEditCeremony(ceremony)}
+          title="កែឈ្មោះ Icon ឬទិសក្រដាស A4 របស់ពិធីបុណ្យនេះ"
+        >
+          ✏️ កែឈ្មោះ/ទិសក្រដាស
+        </button>
       )}
+    </div>
+  );
 
-      {!isHistoricalLocked && !(isKny && ceremony.docMode === 'comparison_24_25') && (
-        <div className="oa-paper-quick-btns">
-          <button
-            type="button"
-            className="oa-desk-zoom-btn oa-paper-action-btn"
-            onClick={(e) => {
-              e.stopPropagation();
-              handleQuickAddSimple('income');
-            }}
-          >
-            + ចំណូល
-          </button>
-          <button
-            type="button"
-            className="oa-desk-zoom-btn oa-paper-action-btn"
-            onClick={(e) => {
-              e.stopPropagation();
-              handleQuickAddSimple('expense');
-            }}
-          >
-            + ចំណាយ
-          </button>
-        </div>
+  const simpleTopSearchBar = (
+    <CeremonyDonorSearchBar
+      query={searchQuery}
+      onQueryChange={setSearchQuery}
+      allDonors={allSimpleDonors}
+      activeBucketKey={ceremonyKey}
+      bucketIcon={ceremonyIcon}
+      bucketUnitLabel="បញ្ជី"
+      totalBucketsCount={1}
+      placeholder={`ស្វែងរកឈ្មោះក្នុង${ceremonyShortTitle} (ស្គាល់សំឡេង ភ/ផ/ព/ប, ន/ណ, ល/ឡ...)`}
+      onSelectResult={(item) => {
+        if (editingRow) commitSimpleRow(editingRow);
+        if (isKny && ceremony.docMode === 'comparison_24_25') {
+          mutateAppState((d) => {
+            d.ceremonies.khmer_new_year.docMode = 'bela_all';
+          });
+        }
+        jumpToDonorRow(item.id);
+      }}
+      canQuickAdd={!isHistoricalLocked}
+      onQuickAddFromSearch={(typedName) => {
+        if (editingRow) commitSimpleRow(editingRow);
+        setAddDonorModal({ ceremony: ceremonyKey, initialName: typedName });
+      }}
+    />
+  );
+
+  const simpleLeftEdgeTabs =
+    isHistoricalLocked || (isKny && ceremony.docMode === 'comparison_24_25') ? null : (
+      <div className="oa-paper-edge-stack">
+        <button
+          type="button"
+          className="oa-paper-edge-toggle-btn oa-edge-mode-add-row"
+          onClick={(e) => {
+            e.stopPropagation();
+            if (editingRow) commitSimpleRow(editingRow);
+            setAddDonorModal({ ceremony: ceremonyKey, initialName: '' });
+          }}
+          title={`បញ្ចូលសប្បុរសជន / បញ្ជីថ្មី (${ceremonyShortTitle})`}
+        >
+          <span className="oa-edge-btn-plus" aria-hidden="true">+</span>
+          <span className="oa-edge-btn-label">សប្បុរសជន</span>
+        </button>
+      </div>
+    );
+
+  const simpleRightEdgeTabs = !isKny ? null : (
+    <div className="oa-paper-edge-stack">
+      {ceremony.docMode === 'comparison_24_25' ? (
+        <button
+          type="button"
+          className="oa-paper-edge-toggle-btn oa-edge-mode-back"
+          onClick={(e) => {
+            e.stopPropagation();
+            if (editingRow) commitSimpleRow(editingRow);
+            mutateAppState((d) => {
+              d.ceremonies.khmer_new_year.docMode = 'bela_all';
+            });
+          }}
+          title="ត្រឡប់ទៅបញ្ជីបេឡា ៣ ផ្នែក"
+        >
+          <span className="oa-edge-btn-icon" aria-hidden="true">↩️</span>
+          <span className="oa-edge-btn-label">ត្រឡប់</span>
+        </button>
+      ) : (
+        <button
+          type="button"
+          className="oa-paper-edge-toggle-btn oa-edge-mode-eom"
+          onClick={(e) => {
+            e.stopPropagation();
+            if (editingRow) commitSimpleRow(editingRow);
+            mutateAppState((d) => {
+              d.ceremonies.khmer_new_year.docMode = 'comparison_24_25';
+            });
+          }}
+          title="មើលរបាយការណ៍ប្រៀបធៀបកើន/ថយ (២៤-២៥)"
+        >
+          <span className="oa-edge-btn-icon" aria-hidden="true">📈</span>
+          <span className="oa-edge-btn-label">កើន/ថយ</span>
+        </button>
       )}
     </div>
   );
@@ -2162,10 +2747,14 @@ export default function CeremonyViews({
       }}
     >
       <A4SheetScaler
-        title={`${ceremony.shortTitle} (វត្តខេមវ័ន)`}
-        pdfFileName={`${ceremony.shortTitle}-វត្តខេមវ័ន.pdf`}
-        orientation={isKny ? 'landscape' : 'portrait'}
+        title={`${ceremonyShortTitle} (វត្តខេមវ័ន)`}
+        pdfFileName={`${ceremonyShortTitle}-វត្តខេមវ័ន.pdf`}
+        orientation={ceremonyOrientation}
         headerControls={simpleHeaderControls}
+        paperTopBar={simpleTopSearchBar}
+        paperLeftControl={simpleLeftEdgeTabs}
+        paperLeftVariant="tabs"
+        paperSideControl={simpleRightEdgeTabs}
       >
         <WatKhemavanHeader
           leftLines={['វត្តខេមវ័ន បឹងស្នាយ', 'សង្កាត់សំបួរមាស ក្រុងកំពង់ចាម ខេត្តកំពង់ចាម']}
@@ -2256,11 +2845,13 @@ export default function CeremonyViews({
                 const isInc = item.type === 'income';
                 const isEditing =
                   editingRow?.kind === 'simple_item' && editingRow.id === item.id;
+                const isHighlighted = highlightedDonorId === item.id;
 
                 if (isEditing) {
                   return (
                     <tr
                       key={item.id}
+                      data-donor-row-id={item.id}
                       className="oa-editing-active-row"
                       onClick={(e) => e.stopPropagation()}
                     >
@@ -2342,7 +2933,11 @@ export default function CeremonyViews({
                 }
 
                 return (
-                  <tr key={item.id} className="oa-editable-data-row">
+                  <tr
+                    key={item.id}
+                    data-donor-row-id={item.id}
+                    className={`oa-editable-data-row ${isHighlighted ? 'oa-donor-jump-highlight' : ''}`}
+                  >
                     <td style={{ textAlign: 'center' }}>{toKhmerDigits(idx + 1)}</td>
                     <td
                       className={!isHistoricalLocked ? 'oa-inline-editable-cell' : ''}
@@ -2411,6 +3006,21 @@ export default function CeremonyViews({
                   </tr>
                 );
               })}
+              {(ceremony?.items || []).length === 0 && (
+                <tr className="oa-no-print">
+                  <td
+                    colSpan={9}
+                    style={{
+                      textAlign: 'center',
+                      padding: '18px 12px',
+                      color: '#64748b',
+                      fontStyle: 'italic'
+                    }}
+                  >
+                    មិនទាន់មានទិន្នន័យនៅឡើយទេ — ចុចប៊ូតុង «+ សប្បុរសជន» ដើម្បីចាប់ផ្ដើមបញ្ចូលបញ្ជីចំណូល-ចំណាយ
+                  </td>
+                </tr>
+              )}
               <tr>
                 <td colSpan={3} style={{ textAlign: 'right', fontWeight: 700 }}>
                   សរុបទាំងអស់ / នៅសល់សរុប
@@ -2436,28 +3046,50 @@ export default function CeremonyViews({
               <>
                 <div>
                   <InlinePaperCell
-                    value={ceremony.lunarDate || 'ថ្ងៃសុក្រ ៦រោច ខែចេត្រ ឆ្នាំម្សាញ់ សប្តស័ក ព.ស. ២៥៦៨'}
-                    display={ceremony.lunarDate || 'ថ្ងៃសុក្រ ៦រោច ខែចេត្រ ឆ្នាំម្សាញ់ សប្តស័ក ព.ស. ២៥៦៨'}
+                    value={
+                      ceremony.lunarDate ||
+                      (activeYear === '2025'
+                        ? 'ថ្ងៃសុក្រ ៦រោច ខែចេត្រ ឆ្នាំម្សាញ់ សប្តស័ក ព.ស. ២៥៦៨'
+                        : 'ថ្ងៃ...... ខែ...... ឆ្នាំ...... ព.ស. ......')
+                    }
+                    display={
+                      ceremony.lunarDate ||
+                      (activeYear === '2025'
+                        ? 'ថ្ងៃសុក្រ ៦រោច ខែចេត្រ ឆ្នាំម្សាញ់ សប្តស័ក ព.ស. ២៥៦៨'
+                        : 'ថ្ងៃ...... ខែ...... ឆ្នាំ...... ព.ស. ......')
+                    }
                     align="center"
                     disabled={isHistoricalLocked}
                     isMobile={isMobile}
                     onCommit={(val) =>
                       mutateAppState((d) => {
-                        d.ceremonies[ceremonyKey].lunarDate = val;
+                        const target = getTargetCeremony(d);
+                        if (target) target.lunarDate = val;
                       })
                     }
                   />
                 </div>
                 <div>
                   <InlinePaperCell
-                    value={ceremony.solarDate || 'ត្រូវនឹងថ្ងៃទី១៨ ខែមេសា ឆ្នាំ២០២៥'}
-                    display={ceremony.solarDate || 'ត្រូវនឹងថ្ងៃទី១៨ ខែមេសា ឆ្នាំ២០២៥'}
+                    value={
+                      ceremony.solarDate ||
+                      (activeYear === '2025'
+                        ? 'ត្រូវនឹងថ្ងៃទី១៨ ខែមេសា ឆ្នាំ២០២៥'
+                        : `វត្តខេមវ័ន, ថ្ងៃទី...... ខែ...... ឆ្នាំ${activeYearKh}`)
+                    }
+                    display={
+                      ceremony.solarDate ||
+                      (activeYear === '2025'
+                        ? 'ត្រូវនឹងថ្ងៃទី១៨ ខែមេសា ឆ្នាំ២០២៥'
+                        : `វត្តខេមវ័ន, ថ្ងៃទី...... ខែ...... ឆ្នាំ${activeYearKh}`)
+                    }
                     align="center"
                     disabled={isHistoricalLocked}
                     isMobile={isMobile}
                     onCommit={(val) =>
                       mutateAppState((d) => {
-                        d.ceremonies[ceremonyKey].solarDate = val;
+                        const target = getTargetCeremony(d);
+                        if (target) target.solarDate = val;
                       })
                     }
                   />
@@ -2468,14 +3100,15 @@ export default function CeremonyViews({
                 <div>បានឃើញ និងឯកភាព</div>
                 <div>
                   <InlinePaperCell
-                    value={ceremony.solarDate || 'វត្តខេមវ័ន, ខែមេសា ឆ្នាំ២០២៦'}
-                    display={ceremony.solarDate || 'វត្តខេមវ័ន, ខែមេសា ឆ្នាំ២០២៦'}
+                    value={ceremony.solarDate || `វត្តខេមវ័ន, ឆ្នាំ${activeYearKh}`}
+                    display={ceremony.solarDate || `វត្តខេមវ័ន, ឆ្នាំ${activeYearKh}`}
                     align="center"
                     disabled={isHistoricalLocked}
                     isMobile={isMobile}
                     onCommit={(val) =>
                       mutateAppState((d) => {
-                        d.ceremonies[ceremonyKey].solarDate = val;
+                        const target = getTargetCeremony(d);
+                        if (target) target.solarDate = val;
                       })
                     }
                   />
@@ -2489,11 +3122,21 @@ export default function CeremonyViews({
           <div>
             {isKny ? (
               <>
-                <div>{ceremony.lunarDate || 'ថ្ងៃសុក្រ ៦រោច ខែចេត្រ ឆ្នាំម្សាញ់ សប្តស័ក ព.ស. ២៥៦៨'}</div>
-                <div>{ceremony.solarDate || 'ត្រូវនឹងថ្ងៃទី១៨ ខែមេសា ឆ្នាំ២០២៥'}</div>
+                <div>
+                  {ceremony.lunarDate ||
+                    (activeYear === '2025'
+                      ? 'ថ្ងៃសុក្រ ៦រោច ខែចេត្រ ឆ្នាំម្សាញ់ សប្តស័ក ព.ស. ២៥៦៨'
+                      : 'ថ្ងៃ...... ខែ...... ឆ្នាំ...... ព.ស. ......')}
+                </div>
+                <div>
+                  {ceremony.solarDate ||
+                    (activeYear === '2025'
+                      ? 'ត្រូវនឹងថ្ងៃទី១៨ ខែមេសា ឆ្នាំ២០២៥'
+                      : `វត្តខេមវ័ន, ថ្ងៃទី...... ខែ...... ឆ្នាំ${activeYearKh}`)}
+                </div>
               </>
             ) : (
-              <div>{ceremony.solarDate || 'វត្តខេមវ័ន, ខែមេសា ឆ្នាំ២០២៦'}</div>
+              <div>{ceremony.solarDate || `វត្តខេមវ័ន, ឆ្នាំ${activeYearKh}`}</div>
             )}
             <div className="oa-moul-heading" style={{ fontSize: '13px', marginTop: '4px' }}>
               អ្នកធ្វើតារាង
@@ -2502,6 +3145,16 @@ export default function CeremonyViews({
           </div>
         </div>
       </A4SheetScaler>
+
+      <QuickAddDonorModal
+        isOpen={addDonorModal?.ceremony === ceremonyKey}
+        onClose={() => setAddDonorModal(null)}
+        contextLabel={ceremonyShortTitle}
+        initialName={addDonorModal?.initialName || ''}
+        supportQr={false}
+        supportTypeToggle={true}
+        onSubmitDonorBatch={handleSubmitSimpleDonorBatch}
+      />
     </div>
   );
 }

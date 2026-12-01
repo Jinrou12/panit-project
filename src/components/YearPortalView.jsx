@@ -185,8 +185,9 @@ export default function YearPortalView({
             </div>
             <h3 className="oa-year-create-title">បង្កើតទិន្នន័យឆ្នាំថ្មី</h3>
             <p className="oa-year-create-desc">
-              បង្កើត ១២ ខែថ្មីស្វ័យប្រវត្តិ និងយោងសមតុល្យចុងក្រោយពីឆ្នាំ {toKhmerDigits(latestYear)}{' '}
-              មកដាក់ជាសមតុល្យដើមគ្រា ដោយរក្សាទិន្នន័យឆ្នាំចាស់ទាំងអស់ឱ្យនៅដដែល។
+              {Number(newYearInput || suggestedNextYear) >= 2027
+                ? `បង្កើត ១២ ខែថ្មីស្វ័យប្រវត្តិ ដោយចាប់ផ្ដើមសមតុល្យដើមគ្រាពី ០ ៛ / $0.00 (មិនបូកលុយសល់ពីឆ្នាំ ${toKhmerDigits(latestYear)} ឡើយ) និងរក្សាទិន្នន័យឆ្នាំចាស់ទាំងអស់ឱ្យនៅដដែល។`
+                : `បង្កើត ១២ ខែថ្មីស្វ័យប្រវត្តិ និងយោងសមតុល្យចុងក្រោយពីឆ្នាំ ${toKhmerDigits(latestYear)} មកដាក់ជាសមតុល្យដើមគ្រា ដោយរក្សាទិន្នន័យឆ្នាំចាស់ទាំងអស់ឱ្យនៅដដែល។`}
             </p>
 
             <form onSubmit={handleCreateSubmit} className="oa-year-create-form">

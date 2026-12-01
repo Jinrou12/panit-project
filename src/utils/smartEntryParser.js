@@ -361,37 +361,57 @@ const IMPLICIT_BUY_PREFIXES = [
   'ម៉ាស៊ីន'
 ];
 
+const KHMER_SMALL_WORD_PATTERN = Object.keys(KHMER_SMALL_WORDS)
+  .sort((a, b) => b.length - a.length)
+  .join('|');
+
+const KNOWN_PERSON_ALIASES_PATTERN = KNOWN_PERSONS.flatMap((p) => p.aliases)
+  .sort((a, b) => b.length - a.length)
+  .map((a) => a.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
+  .join('|');
+
+const QUANTITY_UNIT_PATTERN = QUANTITY_UNIT_SUFFIXES.join('|');
+const LATIN_SPEC_UNIT_RE = /^(?:v|w|ml|mm|cm|kg|g|gb|mb|tb|hz|mah|px|m\b|mx)/i;
+
 /**
  * Parse Khmer spoken multiplier phrases like:
  *  - "៣លាន៣សែន២ពាន់" -> 3302000
  *  - "3លាន 3សែន 2ពាន់" -> 3302000
  *  - "៥សែន" -> 500000
  *  - "២ម៉ឺន៥ពាន់" -> 25000
+ *  - "បីលានប្រាំសែន" -> 3500000
  */
-function extractSpokenKhmerAmount(text) {
+function extractSpokenKhmerAmount(text, { stripPricePrefixes = true } = {}) {
   const ascii = toAsciiDigits(text);
-  // Replace small Khmer number words right before multipliers (e.g. បីលាន -> 3លាន)
-  let normalized = ascii;
-  Object.entries(KHMER_SMALL_WORDS).forEach(([word, val]) => {
-    const re = new RegExp(`${word}(?=\\s*(?:លាន|សែន|ម៉ឺន|ពាន់|ពាក់|រយ))`, 'g');
-    normalized = normalized.replace(re, String(val));
-  });
-
-  // Match contiguous sequence of "<num><unit>" pairs (e.g. "3លាន3សែន2ពាន់" or "3លាន 3សែន 2ពាន់")
-  const seqRegex =
-    /(?:(?:អស់|ប្រាក់|ប្រាប់|តម្លៃ|ចំនួន|បច្ច័យ)\s*)?(?:\d+(?:\.\d+)?\s*(?:លាន|សែន|ម៉ឺន|ពាន់|ពាក់|រយ)\s*)+(?:\d{1,3}(?!\s*(?:ឡាន|គ្រាប់|កេស|ដង)))?(?:\s*(?:រៀល|៛))?/g;
+  const spokenToken = `(?:\\d+(?:\\.\\d+)?|${KHMER_SMALL_WORD_PATTERN})`;
+  const prefixPart = stripPricePrefixes
+    ? '(?:(?:អស់|ប្រាក់|ប្រាប់|តម្លៃ|ចំនួន|បច្ច័យ)\\s*)?'
+    : '';
+  const seqRegex = new RegExp(
+    `${prefixPart}(?:${spokenToken}\\s*(?:លាន|សែន|ម៉ឺន|ពាន់|ពាក់|រយ)\\s*)+(?:\\d{1,3}(?!\\s*(?:${QUANTITY_UNIT_PATTERN}|លាន|សែន|ម៉ឺន|ពាន់|ពាក់|រយ)))?(?:\\s*(?:រៀល|៛))?`,
+    'g'
+  );
+  const partRegex = new RegExp(
+    `(${spokenToken})\\s*(លាន|សែន|ម៉ឺន|ពាន់|ពាក់|រយ)`,
+    'g'
+  );
 
   let bestMatch = null;
   let bestVal = 0;
+  let bestStart = -1;
+  let bestEnd = -1;
 
   let m;
-  while ((m = seqRegex.exec(normalized)) !== null) {
-    const chunk = m[0];
-    const partRegex = /(\d+(?:\.\d+)?)\s*(លាន|សែន|ម៉ឺន|ពាន់|ពាក់|រយ)/g;
+  while ((m = seqRegex.exec(ascii)) !== null) {
+    const trimmedChunk = m[0].trimEnd();
+    partRegex.lastIndex = 0;
     let total = 0;
     let pm;
-    while ((pm = partRegex.exec(chunk)) !== null) {
-      const n = Number(pm[1]);
+    while ((pm = partRegex.exec(trimmedChunk)) !== null) {
+      const rawToken = pm[1];
+      const n = Object.prototype.hasOwnProperty.call(KHMER_SMALL_WORDS, rawToken)
+        ? KHMER_SMALL_WORDS[rawToken]
+        : Number(rawToken);
       const unitObj = KHMER_UNIT_WORDS.find((u) => u.word === pm[2]);
       if (Number.isFinite(n) && unitObj) {
         total += n * unitObj.value;
@@ -399,54 +419,76 @@ function extractSpokenKhmerAmount(text) {
     }
     if (total > bestVal) {
       bestVal = Math.round(total);
-      bestMatch = chunk;
+      bestMatch = trimmedChunk;
+      bestStart = m.index;
+      bestEnd = m.index + trimmedChunk.length;
     }
   }
 
-  return { amount: bestVal, matchedText: bestMatch };
+  return { amount: bestVal, matchedText: bestMatch, start: bestStart, end: bestEnd };
 }
 
 /**
  * Extract USD amounts like "$20", "20$", "$1,500", "20 ដុល្លារ", "២០ដុល្លា"
  */
-function extractUsdAmount(text) {
+function extractUsdAmount(text, { stripPricePrefixes = true } = {}) {
   const ascii = toAsciiDigits(text);
-  const patterns = [
-    /\$\s*(\d{1,3}(?:,\d{3})+|\d+(?:\.\d{1,2})?)/i,
-    /(\d{1,3}(?:,\d{3})+|\d+(?:\.\d{1,2})?)\s*(?:\$|usd|ដុល្លារ|ដុល្លា)/i
-  ];
+  const patterns = stripPricePrefixes
+    ? [
+        /(?:(?:អស់|តម្លៃ|ប្រាក់|ប្រាប់|ចំនួន|បច្ច័យ)\s*)?\$\s*(\d{1,3}(?:,\d{3})+(?!\d)|\d+(?:\.\d{1,2})?)/i,
+        /(?:(?:អស់|តម្លៃ|ប្រាក់|ប្រាប់|ចំនួន|បច្ច័យ)\s*)?(\d{1,3}(?:,\d{3})+(?!\d)|\d+(?:\.\d{1,2})?)\s*(?:\$|usd(?![a-zA-Z])|ដុល្លារ|ដុល្លា)/i
+      ]
+    : [
+        /\$\s*(\d{1,3}(?:,\d{3})+(?!\d)|\d+(?:\.\d{1,2})?)/i,
+        /(\d{1,3}(?:,\d{3})+(?!\d)|\d+(?:\.\d{1,2})?)\s*(?:\$|usd(?![a-zA-Z])|ដុល្លារ|ដុល្លា)/i
+      ];
   for (const re of patterns) {
     const m = ascii.match(re);
     if (m) {
       const val = Number(m[1].replace(/,/g, ''));
       if (Number.isFinite(val) && val > 0) {
-        return { usd: Number(val.toFixed(2)), matchedText: m[0] };
+        return {
+          usd: Number(val.toFixed(2)),
+          matchedText: m[0],
+          start: m.index,
+          end: m.index + m[0].length
+        };
       }
     }
   }
-  return { usd: 0, matchedText: null };
+  return { usd: 0, matchedText: null, start: -1, end: -1 };
 }
 
 /**
  * Extract numeric Riel amounts like "1008349", "1,008,349", "500k", "100000រៀល", "អស់ 45000"
  * Carefully skips small quantity numbers attached to item units like "2ឡាន", "4គ្រាប់", "1កេស".
  */
-function extractNumericRielAmount(text) {
+function extractNumericRielAmount(text, { stripPricePrefixes = true } = {}) {
   const ascii = toAsciiDigits(text);
 
   // 1. Shorthand "k" / "K" (e.g., 500k -> 500,000, 1.5m -> 1,500,000)
-  const kMatch = ascii.match(/(?:(?:អស់|តម្លៃ|ប្រាក់)\s*)?(\d+(?:\.\d+)?)\s*([kKmM])(?![a-zA-Z])/);
+  const kRe = stripPricePrefixes
+    ? /(?:(?:អស់|តម្លៃ|ប្រាក់|ប្រាប់|ចំនួន)\s*)?(\d+(?:\.\d+)?)\s*([kKmM])(?![a-zA-Z])/
+    : /(\d+(?:\.\d+)?)\s*([kKmM])(?![a-zA-Z])/;
+  const kMatch = ascii.match(kRe);
   if (kMatch) {
     const base = Number(kMatch[1]);
     const mult = kMatch[2].toLowerCase() === 'm' ? 1000000 : 1000;
     if (Number.isFinite(base) && base > 0) {
-      return { riel: Math.round(base * mult), matchedText: kMatch[0] };
+      return {
+        riel: Math.round(base * mult),
+        matchedText: kMatch[0],
+        start: kMatch.index,
+        end: kMatch.index + kMatch[0].length
+      };
     }
   }
 
   // 2. Explicit currency suffix or comma-formatted or >= 3-digit numbers
-  const unitSuffixPattern = QUANTITY_UNIT_SUFFIXES.join('|');
-  const numRegex = /(?:(?:អស់|តម្លៃ|ប្រាក់|ប្រាប់|ចំនួន)\s*)?(\d{1,3}(?:,\d{3})+|\d{3,})(?:\s*(?:រៀល|៛))?/g;
+  const numRegex = stripPricePrefixes
+    ? /(?:(?:អស់|តម្លៃ|ប្រាក់|ប្រាប់|ចំនួន)\s*)?(\d{1,3}(?:,\d{3})+(?!\d)|\d{3,}|\d{1,2}(?=\s*(?:រៀល|៛)))(?:\s*(?:រៀល|៛))?/g
+    : /(\d{1,3}(?:,\d{3})+(?!\d)|\d{3,}|\d{1,2}(?=\s*(?:រៀល|៛)))(?:\s*(?:រៀល|៛))?/g;
+  const qtySuffixRe = new RegExp(`^(?:${QUANTITY_UNIT_PATTERN})`);
 
   let found = null;
   let m;
@@ -455,24 +497,37 @@ function extractNumericRielAmount(text) {
     const numVal = Number(rawNum);
     if (!Number.isFinite(numVal) || numVal <= 0) continue;
 
-    // Check what follows right after this number in ascii
-    const after = ascii.slice(m.index + m[0].length).trimStart();
-    const followedByQtyUnit = new RegExp(`^(?:${unitSuffixPattern})`).test(after);
-    if (followedByQtyUnit) continue;
+    // Skip numbers glued to Latin measurement/spec units like "220V", "500ml", "1.22MX2.22M"
+    const rawAfter = ascii.slice(m.index + m[0].length);
+    if (LATIN_SPEC_UNIT_RE.test(rawAfter)) continue;
 
-    // Skip 4-digit years like 2025, 2026 if surrounded by ឆ្នាំ or /
+    // Check what follows right after this number in ascii
+    const after = rawAfter.trimStart();
+    if (qtySuffixRe.test(after)) continue;
+
+    // Skip 4-digit years like 2025, 2026 if surrounded by ឆ្នាំ, / or -
     const before = ascii.slice(Math.max(0, m.index - 6), m.index);
-    if ((numVal >= 2020 && numVal <= 2035) && (before.includes('ឆ្នាំ') || before.endsWith('/'))) {
+    if (
+      numVal >= 2020 &&
+      numVal <= 2035 &&
+      (before.includes('ឆ្នាំ') || before.endsWith('/') || before.endsWith('-'))
+    ) {
       continue;
     }
 
     // Prefer the last/largest monetary number on the line (people write "item qty ... amount")
-    if (!found || numVal >= 100) {
-      found = { riel: numVal, matchedText: m[0] };
+    const hasExplicitCurrency = /(?:រៀល|៛)\s*$/.test(m[0]);
+    if (!found || numVal >= 100 || hasExplicitCurrency) {
+      found = {
+        riel: numVal,
+        matchedText: m[0],
+        start: m.index,
+        end: m.index + m[0].length
+      };
     }
   }
 
-  return found || { riel: 0, matchedText: null };
+  return found || { riel: 0, matchedText: null, start: -1, end: -1 };
 }
 
 function removeMatchedFragment(original, matchedAscii) {
@@ -490,10 +545,30 @@ function removeMatchedFragment(original, matchedAscii) {
     '8': '[8៨]',
     '9': '[9៩]'
   };
-  const escaped = matchedAscii
+  let escaped = matchedAscii
     .replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
     .replace(/[0-9]/g, (d) => digitMap[d] || d);
+  if (/^[0-9]/.test(matchedAscii)) {
+    escaped = `(?<![0-9០-៩])${escaped}`;
+  }
+  if (/[0-9]$/.test(matchedAscii)) {
+    escaped = `${escaped}(?![0-9០-៩])`;
+  }
   return original.replace(new RegExp(escaped, 'i'), ' ');
+}
+
+function removeMatchedSpan(original, res) {
+  if (!res) return original;
+  if (
+    Number.isInteger(res.start) &&
+    Number.isInteger(res.end) &&
+    res.start >= 0 &&
+    res.end > res.start &&
+    res.end <= original.length
+  ) {
+    return `${original.slice(0, res.start)} ${original.slice(res.end)}`;
+  }
+  return removeMatchedFragment(original, res.matchedText);
 }
 
 function extractPersonTag(text) {
@@ -528,7 +603,9 @@ export function parseSingleQuickNoteLine(rawLine, index = 0) {
   const line = String(rawLine || '').trim();
   if (!line) return null;
 
-  let working = line.replace(/^[-•*▪❖\d០-៩]+[.)\s]+/, '').trim();
+  // Strip leading bullet symbols (with or without space, e.g. "-លើសដ", "• ទិញខ្សាច់")
+  // or numbered list prefixes ("1.", "1)", "១.", "១)") without eating standalone leading amounts like "50000 ទិញខ្សាច់"
+  let working = line.replace(/^(?:[-–—•*▪❖⁃]+\s*|[0-9០-៩]{1,3}[.)]\s*)/, '').trim();
   // Common typo fix requested by user: ខ្បាច់ -> ខ្សាច់
   working = working.replace(/ខ្បាច់/g, 'ខ្សាច់');
 
@@ -537,7 +614,7 @@ export function parseSingleQuickNoteLine(rawLine, index = 0) {
   const usdRes = extractUsdAmount(working);
   if (usdRes.usd > 0) {
     usd = usdRes.usd;
-    working = removeMatchedFragment(working, usdRes.matchedText);
+    working = removeMatchedSpan(working, usdRes);
   }
 
   // 2. Extract spoken Khmer Riel (e.g., ៣លាន៣សែន២ពាន់)
@@ -545,13 +622,13 @@ export function parseSingleQuickNoteLine(rawLine, index = 0) {
   const spokenRes = extractSpokenKhmerAmount(working);
   if (spokenRes.amount > 0) {
     riel = spokenRes.amount;
-    working = removeMatchedFragment(working, spokenRes.matchedText);
+    working = removeMatchedSpan(working, spokenRes);
   } else {
     // 3. Extract numeric Riel (e.g., 1008349, 500k)
     const numRes = extractNumericRielAmount(working);
     if (numRes.riel > 0) {
       riel = numRes.riel;
-      working = removeMatchedFragment(working, numRes.matchedText);
+      working = removeMatchedSpan(working, numRes);
     }
   }
 
@@ -639,31 +716,190 @@ export function parseSingleQuickNoteLine(rawLine, index = 0) {
 const ENTRY_START_KEYWORDS =
   'ចំណូល|ចំណាយ|ទិញ|ជួល|បង់|ជួសជុល|ចូលបុណ្យសព|បុណ្យសព|ផ្សារ|កាត់|ដឹក|ធ្វើ';
 
+function hasMeaningfulDescriptionText(gap = '') {
+  const cleaned = String(gap || '')
+    .replace(/\u200b/g, '')
+    .replace(
+      /(?:^|\s)(?:អស់|ប្រាក់|ប្រាប់|តម្លៃ|ចំនួន|បច្ច័យ|និង|ហើយ|រៀល|ដុល្លារ|ដុល្លា|usd|៛|\$)(?=\s|$)/gi,
+      ' '
+    )
+    .replace(/[-–—•*▪❖⁃+=/៖:,.\s()0-9០-៩]+/g, '');
+  return cleaned.length > 0;
+}
+
+/**
+ * Find all non-overlapping monetary spans in a single text chunk (exact 1:1 indices on original text).
+ */
+function collectMonetarySpans(segment = '') {
+  const ascii = toAsciiDigits(segment);
+  const spans = [];
+
+  const overlapsExisting = (start, end) =>
+    spans.some((s) => start < s.end && end > s.start);
+
+  const pushSpan = (start, end, kind) => {
+    if (end > start && !overlapsExisting(start, end)) {
+      spans.push({ start, end, kind });
+    }
+  };
+
+  // 1. USD spans ($20, 20$, 20 ដុល្លារ)
+  const usdRegex =
+    /(?:(?:អស់|តម្លៃ|ប្រាក់|ប្រាប់|ចំនួន|បច្ច័យ)\s*)?(?:\$\s*(?:\d{1,3}(?:,\d{3})+(?!\d)|\d+(?:\.\d{1,2})?)|(?:\d{1,3}(?:,\d{3})+(?!\d)|\d+(?:\.\d{1,2})?)\s*(?:\$|usd(?![a-zA-Z])|ដុល្លារ|ដុល្លា))/gi;
+  let m;
+  while ((m = usdRegex.exec(ascii)) !== null) {
+    pushSpan(m.index, m.index + m[0].length, 'usd');
+  }
+
+  // 2. Spoken Khmer spans (៣លាន៣សែន២ពាន់, ៥សែន, បីម៉ឺន)
+  const spokenToken = `(?:\\d+(?:\\.\\d+)?|${KHMER_SMALL_WORD_PATTERN})`;
+  const spokenRegex = new RegExp(
+    `(?:(?:អស់|ប្រាក់|ប្រាប់|តម្លៃ|ចំនួន|បច្ច័យ)\\s*)?(?:${spokenToken}\\s*(?:លាន|សែន|ម៉ឺន|ពាន់|ពាក់|រយ)\\s*)+(?:\\d{1,3}(?!\\s*(?:${QUANTITY_UNIT_PATTERN}|លាន|សែន|ម៉ឺន|ពាន់|ពាក់|រយ)))?(?:\\s*(?:រៀល|៛))?`,
+    'g'
+  );
+  while ((m = spokenRegex.exec(ascii)) !== null) {
+    const trimmed = m[0].trimEnd();
+    pushSpan(m.index, m.index + trimmed.length, 'spoken');
+  }
+
+  // 3. Shorthand k/m spans (50k, 1.5m)
+  const kRegex =
+    /(?:(?:អស់|តម្លៃ|ប្រាក់|ប្រាប់|ចំនួន)\s*)?\d+(?:\.\d+)?\s*[kKmM](?![a-zA-Z])/g;
+  while ((m = kRegex.exec(ascii)) !== null) {
+    pushSpan(m.index, m.index + m[0].length, 'shorthand');
+  }
+
+  // 4. Numeric Riel spans (1234, 234, 3,600,000, 50៛)
+  const numRegex =
+    /(?:(?:អស់|តម្លៃ|ប្រាក់|ប្រាប់|ចំនួន)\s*)?(\d{1,3}(?:,\d{3})+(?!\d)|\d{3,}|\d{1,2}(?=\s*(?:រៀល|៛)))(?:\s*(?:រៀល|៛))?/g;
+  const qtyOrUnitRe = new RegExp(
+    `^(?:${QUANTITY_UNIT_PATTERN}|លាន|សែន|ម៉ឺន|ពាន់|ពាក់|រយ)`
+  );
+  while ((m = numRegex.exec(ascii)) !== null) {
+    const start = m.index;
+    const end = m.index + m[0].length;
+    if (overlapsExisting(start, end)) continue;
+
+    const rawNum = m[1].replace(/,/g, '');
+    const numVal = Number(rawNum);
+    if (!Number.isFinite(numVal) || numVal <= 0) continue;
+
+    const rawAfter = ascii.slice(end);
+    if (LATIN_SPEC_UNIT_RE.test(rawAfter)) continue;
+
+    const after = rawAfter.trimStart();
+    if (qtyOrUnitRe.test(after)) continue;
+
+    const before = ascii.slice(Math.max(0, start - 6), start);
+    if (
+      numVal >= 2020 &&
+      numVal <= 2035 &&
+      (before.includes('ឆ្នាំ') || before.endsWith('/') || before.endsWith('-'))
+    ) {
+      continue;
+    }
+
+    pushSpan(start, end, 'riel');
+  }
+
+  spans.sort((a, b) => a.start - b.start);
+  return spans;
+}
+
+/**
+ * Split a chunk containing 2+ monetary amounts separated by whitespace + description text
+ * (e.g. "លើសដ១២៣៤ សដលថកល២៣៤" -> ["លើសដ១២៣៤", "សដលថកល២៣៤"],
+ *  or "ទិញខ្សាច់ 100000 តាថុន សោ 20000" -> ["ទិញខ្សាច់ 100000 តាថុន", "សោ 20000"]).
+ */
+function splitChunkByMultiAmounts(chunk = '') {
+  const spans = collectMonetarySpans(chunk);
+  if (spans.length < 2) return [chunk];
+
+  const trailingTagRe = new RegExp(
+    `^\\s*(?:\\([^()]+\\)|(?:${KNOWN_PERSON_ALIASES_PATTERN})(?=\\s|$))`
+  );
+  const cutPoints = [];
+
+  for (let i = 0; i < spans.length - 1; i += 1) {
+    const cur = spans[i];
+    const next = spans[i + 1];
+    let splitPos = cur.end;
+
+    // Keep optional trailing "(person)" or known person name attached to cur when next still has its own description
+    for (let step = 0; step < 2; step += 1) {
+      const candidateGap = chunk.slice(splitPos, next.start);
+      const tagMatch = candidateGap.match(trailingTagRe);
+      if (!tagMatch) break;
+      const advancedPos = splitPos + tagMatch[0].length;
+      const remainingGap = chunk.slice(advancedPos, next.start);
+      if (/^\s+/.test(remainingGap) && hasMeaningfulDescriptionText(remainingGap)) {
+        splitPos = advancedPos;
+      } else {
+        break;
+      }
+    }
+
+    const between = chunk.slice(splitPos, next.start);
+    if (/^\s+/.test(between) && hasMeaningfulDescriptionText(between)) {
+      cutPoints.push(splitPos);
+    }
+  }
+
+  if (cutPoints.length === 0) return [chunk];
+
+  const parts = [];
+  let prev = 0;
+  cutPoints.forEach((pos) => {
+    const piece = chunk.slice(prev, pos).trim();
+    if (piece) parts.push(piece);
+    prev = pos;
+  });
+  const tail = chunk.slice(prev).trim();
+  if (tail) parts.push(tail);
+  return parts;
+}
+
 function splitSegmentBySpaceBoundaries(segment) {
   let text = String(segment || '').trim();
   if (!text) return [];
 
-  // 1. Insert split marker after an explicit currency unit (+ optional "(person)") followed by space
-  //    e.g. "ចំណូលកសាង ៣,៦០០,០០០រៀល ចំណូលទឹក ២,០០០,០០០រៀល"
+  // 1. Insert split marker after an explicit trailing currency unit (+ optional "(person)") followed by space,
+  //    ONLY when description text already appeared before this amount (so "50000រៀល ទិញខ្សាច់" stays 1 item).
+  //    Avoid splitting a leading "$ 10" where "$" is followed by digits.
   text = text.replace(
-    /((?:រៀល|៛|ដុល្លារ|ដុល្លា|usd|\$)(?:\s*\([^()]+\))?)\s+(?=[^\s])/gi,
-    '$1\n'
+    /((?:រៀល|៛|ដុល្លារ|ដុល្លា|usd(?![a-zA-Z])|\$(?!\s*[0-9០-៩]))(?:\s*\([^()]+\))?)\s+(?=[^\s])/gi,
+    (match, p1, offset, fullStr) => {
+      const lineStart = fullStr.lastIndexOf('\n', offset) + 1;
+      if (!hasMeaningfulDescriptionText(fullStr.slice(lineStart, offset))) {
+        return match;
+      }
+      return `${p1}\n`;
+    }
   );
 
   // 2. Also split after a monetary number (without currency word) when followed by space + explicit entry-starter keyword
-  //    e.g. "ចំណូលកសាង 3,600,000 ចំណូលទឹក 2,000,000" or "ទិញខ្សាច់ 50k ទិញសោ 20k"
+  //    or an inline attached bullet (e.g. "លើសដ១២៣៤ -សដលថកល"), ONLY when description text appeared before it.
   text = text.replace(
     new RegExp(
-      `((?:[0-9០-៩]{1,3}(?:,[0-9០-៩]{3})+|[0-9០-៩]{3,}|[0-9០-៩]+(?:\\.[0-9០-៩]+)?[kKmM])(?:\\s*\\([^()]+\\))?)\\s+(?=(?:${ENTRY_START_KEYWORDS}))`,
+      `((?:[0-9០-៩]{1,3}(?:,[0-9០-៩]{3})+(?![0-9០-៩])|[0-9០-៩]{3,}|[0-9០-៩]+(?:\\.[0-9០-៩]+)?[kKmM])(?:\\s*\\([^()]+\\))?)\\s+(?=(?:${ENTRY_START_KEYWORDS})|[-–—•*▪❖⁃][^\\s0-9០-៩])`,
       'gi'
     ),
-    '$1\n'
+    (match, p1, offset, fullStr) => {
+      const lineStart = fullStr.lastIndexOf('\n', offset) + 1;
+      if (!hasMeaningfulDescriptionText(fullStr.slice(lineStart, offset))) {
+        return match;
+      }
+      return `${p1}\n`;
+    }
   );
 
+  // 3. Smart multi-amount space split for free-form shorthand without explicit verbs/currency suffixes
+  //    e.g. "លើសដ១២៣៤ សដលថកល២៣៤" or "កាហ្វេ 5000 ទឹកសុទ្ធ 10000"
   return text
     .split('\n')
     .map((p) => p.trim())
-    .filter(Boolean);
+    .filter(Boolean)
+    .flatMap((chunk) => splitChunkByMultiAmounts(chunk));
 }
 
 /**
@@ -720,6 +956,213 @@ export function parseQuickNoteText(rawText = '') {
   const results = [];
   segments.forEach((seg, idx) => {
     const parsed = parseSingleQuickNoteLine(seg, idx);
+    if (parsed) results.push(parsed);
+  });
+  return results;
+}
+
+// ============================================================================
+// Ceremony Donor Bulk Quick-Note Parser (Pchum Ben & Kathin)
+// - Auto-splits multi-line, comma/semicolon, AND space-separated donor entries
+// - Auto-expands short honorifics (ឧ.ស -> ឧបាសក, ឧ.សិ -> ឧបាសិកា, ទ.ក -> ទាយក, etc.)
+// - Never strips pagoda staff names like វ៉ាន / ផានិត or injects ទិញ / ចំណូល
+// ============================================================================
+
+const LEADING_HONORIFIC_MATCHERS = [
+  { id: 'osi', re: /^(?:ឧបាសិកា|ឧ\.?\s*សិ\.?)(?:\s+|(?=[^\s]))/ },
+  { id: 'os', re: /^(?:ឧបាសក|ឧ\.?\s*ស\.?)(?:\s+|(?=[^\s]))/ },
+  { id: 'tka', re: /^(?:ទាយិកា|ទ\.?\s*កា\.?)(?:\s+|(?=[^\s]))/ },
+  { id: 'tk', re: /^(?:ទាយក|ទ\.?\s*ក\.?)(?:\s+|(?=[^\s]))/ },
+  { id: 'eu', re: /^(?:ឯកឧត្តម|ឯ\.?\s*ឧ\.?)(?:\s+|(?=[^\s]))/ },
+  { id: 'lj', re: /^(?:លោកជំទាវ|ល\.?\s*ជ\.?)(?:\s+|(?=[^\s]))/ },
+  { id: 'ls', re: /^(?:លោកស្រី|ល\.?\s*ស\.?)(?:\s+|(?=[^\s]))/ },
+  { id: 'ok', re: /^(?:ឧកញ៉ា|ឧ\.?\s*ញ៉ា\.?)(?:\s+|(?=[^\s]))/ },
+  { id: 'lk', re: /^លោក(?!(?:ស្រី|ជំទាវ))(?:\s+)/ }
+];
+
+const INLINE_HONORIFIC_EXPANSIONS = [
+  [/(^|\s|និង)ឧ\.?\s*សិ\.?(?=\s|$|[^\s.])/g, '$1ឧបាសិកា '],
+  [/(^|\s|និង)ឧ\.?\s*ស\.?(?!ិ)(?=\s|$|[^\s.])/g, '$1ឧបាសក '],
+  [/(^|\s|និង)ទ\.?\s*កា\.?(?=\s|$|[^\s.])/g, '$1ទាយិកា '],
+  [/(^|\s|និង)ទ\.?\s*ក\.?(?!ា)(?=\s|$|[^\s.])/g, '$1ទាយក '],
+  [/(^|\s|និង)ឯ\.?\s*ឧ\.?(?=\s|$|[^\s.])/g, '$1ឯកឧត្តម '],
+  [/(^|\s|និង)ល\.?\s*ជ\.?(?=\s|$|[^\s.])/g, '$1លោកជំទាវ '],
+  [/(^|\s|និង)ល\.?\s*ស\.?(?=\s|$|[^\s.])/g, '$1លោកស្រី '],
+  [/(^|\s|និង)ឧ\.?\s*ញ៉ា\.?(?=\s|$|[^\s.])/g, '$1ឧកញ៉ា ']
+];
+
+const DONOR_START_HONORIFICS =
+  'ឧបាសិកា|ឧបាសក|ឧ\\.?\\s*សិ\\.?|ឧ\\.?\\s*ស\\.?|ទាយិកា|ទាយក|ទ\\.?\\s*កា\\.?|ទ\\.?\\s*ក\\.?|ឯកឧត្តម|ឯ\\.?\\s*ឧ\\.?|លោកជំទាវ|ល\\.?\\s*ជ\\.?|លោកស្រី|ល\\.?\\s*ស\\.?|ឧកញ៉ា|ឧ\\.?\\s*ញ៉ា\\.?|លោក(?=\\s)';
+
+function expandInlineDonorHonorifics(text = '') {
+  let out = String(text || '');
+  for (const [re, rep] of INLINE_HONORIFIC_EXPANSIONS) {
+    out = out.replace(re, rep);
+  }
+  return out.replace(/\s+/g, ' ').trim();
+}
+
+/**
+ * Split a donor name string into { honorificId, baseName } so Verification Cards can display
+ * the chosen honorific pill and expand inline secondary honorifics (e.g. "និង ឧ.សិ ..." -> "និង ឧបាសិកា ...").
+ */
+export function splitDonorHonorificAndName(rawName = '') {
+  const clean = String(rawName || '')
+    .replace(/\u200b/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (!clean) return { honorificId: '', baseName: '' };
+
+  for (const rule of LEADING_HONORIFIC_MATCHERS) {
+    const m = clean.match(rule.re);
+    if (m) {
+      const rest = expandInlineDonorHonorifics(clean.slice(m[0].length));
+      return { honorificId: rule.id, baseName: rest };
+    }
+  }
+
+  return { honorificId: '', baseName: expandInlineDonorHonorifics(clean) };
+}
+
+function splitDonorSegmentBySpaceBoundaries(segment = '') {
+  let text = String(segment || '').trim();
+  if (!text) return [];
+
+  // 1. Split after explicit currency suffix when description already appeared before it
+  text = text.replace(
+    /((?:រៀល|៛|ដុល្លារ|ដុល្លា|usd(?![a-zA-Z])|\$(?!\s*[0-9០-៩]))(?:\s*\([^()]+\))?)\s+(?=[^\s])/gi,
+    (match, p1, offset, fullStr) => {
+      const lineStart = fullStr.lastIndexOf('\n', offset) + 1;
+      if (!hasMeaningfulDescriptionText(fullStr.slice(lineStart, offset))) {
+        return match;
+      }
+      return `${p1}\n`;
+    }
+  );
+
+  // 2. Split after monetary number when followed by space + donor honorific or inline attached bullet
+  text = text.replace(
+    new RegExp(
+      `((?:[0-9០-៩]{1,3}(?:,[0-9០-៩]{3})+(?![0-9០-៩])|[0-9០-៩]{3,}|[0-9០-៩]+(?:\\.[0-9០-៩]+)?[kKmM])(?:\\s*\\([^()]+\\))?)\\s+(?=(?:${DONOR_START_HONORIFICS})|[-–—•*▪❖⁃][^\\s0-9០-៩])`,
+      'gi'
+    ),
+    (match, p1, offset, fullStr) => {
+      const lineStart = fullStr.lastIndexOf('\n', offset) + 1;
+      if (!hasMeaningfulDescriptionText(fullStr.slice(lineStart, offset))) {
+        return match;
+      }
+      return `${p1}\n`;
+    }
+  );
+
+  // 3. Smart multi-amount space split (e.g. "សុខ ដារ៉ា ២០០០០ ចាន់ សុភា ១០០០០")
+  return text
+    .split('\n')
+    .map((p) => p.trim())
+    .filter(Boolean)
+    .flatMap((chunk) => splitChunkByMultiAmounts(chunk));
+}
+
+function splitDonorLineIntoSegments(line = '') {
+  const commaParts = String(line || '')
+    .split(/[;។៕]|(?<![0-9០-៩]),|,(?![0-9០-៩])/)
+    .map((p) => p.trim())
+    .filter(Boolean);
+
+  const rawParts = commaParts.flatMap((part) => splitDonorSegmentBySpaceBoundaries(part));
+  if (rawParts.length <= 1) return rawParts;
+
+  const merged = [];
+  rawParts.forEach((part) => {
+    const asciiPart = toAsciiDigits(part);
+    const isStandaloneAmountOnly =
+      /^(?:[\$\s\d.,]+(?:usd|ដុល្លារ|ដុល្លា|រៀល|៛|k|m|qr|aba)?|(?:usd|ដុល្លារ|ដុល្លា|qr|aba)\s*[\d.,]+)$/i.test(
+        asciiPart
+      );
+    if (merged.length > 0 && isStandaloneAmountOnly) {
+      merged[merged.length - 1] = `${merged[merged.length - 1]} ${part}`;
+    } else {
+      merged.push(part);
+    }
+  });
+
+  return merged;
+}
+
+function cleanDonorNameSpacing(text = '') {
+  return String(text || '')
+    .replace(/\u200b/g, '')
+    .replace(/[=៖:]+/g, ' ')
+    .replace(/(?:^|\s)(?:រៀល|ដុល្លារ|ដុល្លា|usd|៛|\$)(?=\s|$)/gi, ' ')
+    .replace(/\(\s*\)/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function parseSingleDonorQuickLine(rawLine, index = 0) {
+  const line = String(rawLine || '').trim();
+  if (!line) return null;
+
+  let working = line.replace(/^(?:[-–—•*▪❖⁃]+\s*|[0-9០-៩]{1,3}[.)]\s*)/, '').trim();
+
+  // Detect optional QR / ABA payment marker (for Kathin)
+  let channel = 'cash';
+  if (/(?:^|\s|\()(?:qr|aba|អេប៊ីអេ|ស្កេន)(?=\s|$|\))/i.test(working)) {
+    channel = 'qr';
+    working = working.replace(/(?:^|\s|\()(?:qr|aba|អេប៊ីអេ)(?=\s|$|\))/gi, ' ');
+  }
+
+  // 1. Extract USD first (preserve donor surnames like ប្រាក់)
+  let usd = 0;
+  const usdRes = extractUsdAmount(working, { stripPricePrefixes: false });
+  if (usdRes.usd > 0) {
+    usd = usdRes.usd;
+    working = removeMatchedSpan(working, usdRes);
+  }
+
+  // 2. Extract spoken Khmer Riel OR numeric Riel
+  let riel = 0;
+  const spokenRes = extractSpokenKhmerAmount(working, { stripPricePrefixes: false });
+  if (spokenRes.amount > 0) {
+    riel = spokenRes.amount;
+    working = removeMatchedSpan(working, spokenRes);
+  } else {
+    const numRes = extractNumericRielAmount(working, { stripPricePrefixes: false });
+    if (numRes.riel > 0) {
+      riel = numRes.riel;
+      working = removeMatchedSpan(working, numRes);
+    }
+  }
+
+  const cleanedName = cleanDonorNameSpacing(working);
+  const { honorificId, baseName } = splitDonorHonorificAndName(cleanedName);
+
+  if (!honorificId && !baseName && riel === 0 && usd === 0) return null;
+
+  return {
+    id: `dn-${Date.now()}-${index}`,
+    honorificId,
+    baseName,
+    riel,
+    usd,
+    channel,
+    note: ''
+  };
+}
+
+/**
+ * Parse single-line OR multi-line shorthand ceremony donor notes into structured donor preview cards
+ */
+export function parseDonorQuickNoteText(rawText = '') {
+  const segments = String(rawText || '')
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    .filter(Boolean)
+    .flatMap((line) => splitDonorLineIntoSegments(line));
+
+  const results = [];
+  segments.forEach((seg, idx) => {
+    const parsed = parseSingleDonorQuickLine(seg, idx);
     if (parsed) results.push(parsed);
   });
   return results;

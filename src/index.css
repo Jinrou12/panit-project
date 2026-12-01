@@ -39,6 +39,10 @@
   box-sizing: border-box;
 }
 
+html {
+  scrollbar-gutter: stable;
+}
+
 html,
 body {
   margin: 0;
@@ -278,13 +282,24 @@ body {
   font-family: inherit;
   font-size: 13.5px;
   font-weight: 600;
+  white-space: nowrap;
   cursor: pointer;
-  transition: all 0.16s ease;
+  transition: background-color 0.16s ease, color 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
 }
 
-.oa-main-tab-btn:hover {
+.oa-main-tab-btn:hover:not(:disabled) {
   color: #ffffff;
   background: rgba(165, 157, 255, 0.18);
+}
+
+.oa-main-tab-btn:disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
+}
+
+#ocean-admin-app .oa-main-tab-btn.oa-main-scan-btn:not(.oa-is-active):not(:disabled) {
+  background: rgba(156, 148, 250, 0.16);
+  color: #f4f2ff;
 }
 
 .oa-main-tab-btn.oa-is-active {
@@ -314,7 +329,7 @@ body {
   font-size: 12.5px;
   font-weight: 600;
   cursor: pointer;
-  transition: all 0.15s ease;
+  transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
 }
 
 .oa-util-btn:hover:not(:disabled) {
@@ -332,6 +347,10 @@ body {
 .oa-util-btn:disabled {
   opacity: 0.38;
   cursor: not-allowed;
+}
+
+#ocean-admin-app .oa-util-btn.oa-util-icon-btn {
+  padding: 6px 9px;
 }
 
 /* Tier 2: Crisp White / Lavender Sub-Bar */
@@ -356,6 +375,16 @@ body {
   align-items: center;
   gap: 7px;
   overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+  -webkit-overflow-scrolling: touch;
+  padding: 4px 2px;
+  margin: -4px -2px;
+}
+
+.oa-sub-pills-group::-webkit-scrollbar {
+  display: none;
 }
 
 .oa-sub-pill-btn {
@@ -372,7 +401,8 @@ body {
   font-weight: 600;
   cursor: pointer;
   white-space: nowrap;
-  transition: all 0.15s ease;
+  flex-shrink: 0;
+  transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
 }
 
 .oa-sub-pill-btn:hover {
@@ -706,6 +736,7 @@ body {
   flex-direction: column;
   align-items: center;
   padding: 6px 0 14px;
+  position: relative;
 }
 
 /* Rule 15: 100% Pure White A4 Paper Guard */
@@ -759,6 +790,7 @@ body {
   padding: 0 10px;
   min-width: 72px;
   text-align: center;
+  text-indent: 0;
   line-height: 1.45;
   font-weight: 600;
 }
@@ -775,7 +807,7 @@ body {
   line-height: 1.85;
 }
 
-/* Rule 11: Single-Sided 0.55px Table Hairlines (Screen === Export Guard) */
+/* Rule 11: Single-Sided 0.55px Table Hairlines (Screen === PDF Guard) */
 .printable-document table,
 .admin-a4-page-sheet table {
   width: 100%;
@@ -2737,14 +2769,15 @@ body {
 }
 
 .admin-a4-page-sheet span.oa-inline-editable-cell {
-  display: inline-block;
-  min-width: 60px;
-  min-height: 1.2em;
+  display: inline;
+  text-indent: 0;
   border-radius: 3px;
 }
 
 .admin-a4-page-sheet .oa-dotted-val span.oa-inline-editable-cell {
+  display: inline-block;
   min-width: 24px;
+  text-indent: 0;
 }
 
 .admin-a4-page-sheet .oa-dotted-val .oa-inline-paper-input {
@@ -2871,6 +2904,9 @@ body {
 }
 
 .admin-a4-page-sheet .oa-inline-empty-placeholder {
+  display: inline-block;
+  min-width: 44px;
+  text-indent: 0;
   color: #9ca3af;
   font-style: italic;
   font-size: 11px;
@@ -2882,6 +2918,7 @@ body {
   box-sizing: border-box;
   font-family: inherit;
   font-size: inherit;
+  text-indent: 0;
   font-weight: inherit;
   line-height: 1.3;
   color: #000000 !important;
@@ -2892,6 +2929,36 @@ body {
   margin: -2px 0;
   outline: none;
   box-shadow: 0 0 0 2px rgba(156, 148, 250, 0.35);
+}
+
+/* Word-style True In-Place Inline Editing (0% layout shift for prose sentences) */
+.admin-a4-page-sheet .oa-inline-paper-editable {
+  display: inline;
+  text-indent: 0;
+  font-family: inherit;
+  font-size: inherit;
+  font-weight: inherit;
+  line-height: inherit;
+  color: #000000 !important;
+  background: #eef0ff !important;
+  border-radius: 3px;
+  padding: 0 3px;
+  outline: none;
+  box-shadow: 0 0 0 1.5px #5b52d6;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+  caret-color: #0d0a6e;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.admin-a4-page-sheet .oa-inline-paper-editable:empty::before {
+  content: '\00a0\00a0\00a0';
+}
+
+.admin-a4-page-sheet .oa-dotted-val .oa-inline-paper-editable {
+  display: inline-block;
+  min-width: 36px;
 }
 
 .admin-a4-page-sheet .oa-row-action-cell {
@@ -3670,7 +3737,6 @@ body {
 }
 
 #ocean-admin-app .oa-main-tab-btn.oa-is-active {
-  animation: oa-pill-pop 0.24s cubic-bezier(0.34, 1.56, 0.64, 1);
   box-shadow: 0 3px 12px rgba(156, 148, 250, 0.35);
 }
 
@@ -3692,7 +3758,7 @@ body {
 }
 
 #ocean-admin-app .oa-sub-pill-btn.oa-is-active {
-  animation: oa-pill-pop 0.24s cubic-bezier(0.34, 1.56, 0.64, 1);
+  box-shadow: 0 3px 10px rgba(13, 10, 110, 0.24);
 }
 
 #ocean-admin-app .oa-sub-scan-pill {
@@ -3732,7 +3798,7 @@ body {
 #ocean-admin-app .oa-util-btn:active:not(:disabled),
 #ocean-admin-app .oa-sub-pill-btn:active:not(:disabled),
 #ocean-admin-app .oa-btn-ghost:active:not(:disabled) {
-  transform: scale(0.94);
+  transform: scale(0.97);
 }
 
 /* 2. A4 Desk Toolbar Buttons (Mode Tabs, Month Pill, Quick Capture, +Income/+Expense, Print/PDF) */
@@ -3769,12 +3835,11 @@ body {
 }
 
 #ocean-admin-app .oa-desk-zoom-btn.oa-is-on {
-  animation: oa-pill-pop 0.22s cubic-bezier(0.34, 1.56, 0.64, 1);
   box-shadow: 0 2px 10px rgba(156, 148, 250, 0.45);
 }
 
 #ocean-admin-app .oa-desk-zoom-btn:active:not(:disabled) {
-  transform: scale(0.93);
+  transform: scale(0.97);
 }
 
 #ocean-admin-app .oa-quick-capture-trigger {
@@ -3953,6 +4018,1526 @@ body {
   transform: scale(0.88);
 }
 
+/* ============================================================================
+   Per-Month Budget Request Right-Edge Paper Toggle Tab (/mp — Light & Eye-Care)
+   Strictly scoped under #ocean-admin-app (Rule 8) & excluded from Print/PDF
+   ============================================================================ */
+#ocean-admin-app .oa-a4-edge-slot.oa-edge-side {
+  position: absolute;
+  top: 24px;
+  z-index: 6;
+  transition: left 0.14s ease-out;
+}
+
+#ocean-admin-app .oa-a4-edge-slot.oa-edge-top-right {
+  display: flex;
+  justify-content: flex-end;
+  align-items: flex-end;
+  max-width: 100%;
+  margin-bottom: -1px;
+  position: relative;
+  z-index: 6;
+}
+
+#ocean-admin-app .oa-a4-edge-slot.oa-edge-side .oa-paper-edge-stack {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+}
+
+#ocean-admin-app .oa-a4-edge-slot.oa-edge-top-right .oa-paper-edge-stack {
+  display: flex;
+  flex-direction: row;
+  align-items: flex-end;
+  justify-content: flex-end;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+#ocean-admin-app .oa-paper-edge-toggle-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 6px;
+  font-family: 'Khmer OS Siemreap', 'Battambang', sans-serif;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.35;
+  white-space: nowrap;
+  cursor: pointer;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  transition:
+    transform 0.16s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.16s ease,
+    background 0.16s ease,
+    border-color 0.16s ease,
+    color 0.16s ease;
+}
+
+#ocean-admin-app .oa-a4-edge-slot.oa-edge-side .oa-paper-edge-toggle-btn {
+  padding: 10px 14px 10px 12px;
+  border-radius: 0 12px 12px 0;
+  border-left: none;
+}
+
+#ocean-admin-app .oa-a4-edge-slot.oa-edge-side.oa-edge-compact .oa-paper-edge-toggle-btn {
+  flex-direction: column;
+  justify-content: center;
+  gap: 3px;
+  width: 72px;
+  padding: 9px 6px;
+  white-space: normal;
+  text-align: center;
+  font-size: 11.5px;
+  line-height: 1.3;
+}
+
+#ocean-admin-app .oa-a4-edge-slot.oa-edge-top-right .oa-paper-edge-toggle-btn {
+  justify-content: center;
+  padding: 7px 13px;
+  min-height: 36px;
+  border-radius: 10px 10px 0 0;
+  border-bottom: none;
+  font-size: 12.5px;
+}
+
+#ocean-admin-app .oa-paper-edge-toggle-btn .oa-edge-btn-icon {
+  font-size: 14px;
+  line-height: 1;
+  flex-shrink: 0;
+}
+
+/* Light Mode — End-of-Month Tab (🏦 ដំណាច់ខែ) */
+#ocean-admin-app .oa-paper-edge-toggle-btn.oa-edge-mode-eom {
+  background: linear-gradient(135deg, #25209e 0%, #433cd1 100%);
+  color: #ffffff;
+  border: 1.5px solid #6b64e8;
+  box-shadow: 4px 6px 16px rgba(37, 32, 158, 0.22);
+}
+
+#ocean-admin-app .oa-a4-edge-slot.oa-edge-side .oa-paper-edge-toggle-btn.oa-edge-mode-eom {
+  border-left: none;
+}
+
+#ocean-admin-app .oa-a4-edge-slot.oa-edge-top-right .oa-paper-edge-toggle-btn.oa-edge-mode-eom {
+  border-bottom: none;
+  box-shadow: 0 -2px 10px rgba(37, 32, 158, 0.16);
+}
+
+#ocean-admin-app .oa-paper-edge-toggle-btn.oa-edge-mode-eom:hover {
+  background: linear-gradient(135deg, #312bc2 0%, #564ee3 100%);
+  box-shadow: 5px 8px 20px rgba(37, 32, 158, 0.3);
+}
+
+/* Light Mode — Primary Request State (📝 ស្នើសុំថវិកា) */
+#ocean-admin-app .oa-paper-edge-toggle-btn.oa-edge-mode-request {
+  background: linear-gradient(135deg, #0d0a6e 0%, #241ea6 100%);
+  color: #ffffff;
+  border: 1.5px solid #4c46d6;
+  box-shadow: 4px 6px 16px rgba(13, 10, 110, 0.24);
+}
+
+#ocean-admin-app .oa-a4-edge-slot.oa-edge-side .oa-paper-edge-toggle-btn.oa-edge-mode-request {
+  border-left: none;
+}
+
+#ocean-admin-app .oa-a4-edge-slot.oa-edge-top-right .oa-paper-edge-toggle-btn.oa-edge-mode-request {
+  border-bottom: none;
+  box-shadow: 0 -2px 10px rgba(13, 10, 110, 0.16);
+}
+
+#ocean-admin-app .oa-paper-edge-toggle-btn.oa-edge-mode-request:hover {
+  background: linear-gradient(135deg, #161194 0%, #342dd1 100%);
+  box-shadow: 5px 8px 20px rgba(13, 10, 110, 0.32);
+}
+
+/* Light Mode — Back State (↩️ ត្រឡប់) */
+#ocean-admin-app .oa-paper-edge-toggle-btn.oa-edge-mode-back {
+  background: #ffffff;
+  color: #0d0a6e;
+  border: 1.5px solid #9c94fa;
+  box-shadow: 4px 6px 16px rgba(13, 10, 110, 0.14);
+}
+
+#ocean-admin-app .oa-a4-edge-slot.oa-edge-side .oa-paper-edge-toggle-btn.oa-edge-mode-back {
+  border-left: none;
+}
+
+#ocean-admin-app .oa-a4-edge-slot.oa-edge-top-right .oa-paper-edge-toggle-btn.oa-edge-mode-back {
+  border-bottom: none;
+  box-shadow: 0 -2px 10px rgba(13, 10, 110, 0.1);
+}
+
+#ocean-admin-app .oa-paper-edge-toggle-btn.oa-edge-mode-back:hover {
+  background: #f2f0ff;
+  border-color: #6d63f5;
+  box-shadow: 5px 8px 18px rgba(13, 10, 110, 0.2);
+}
+
+/* Directional Hover & Press Micro-Motion */
+#ocean-admin-app .oa-a4-edge-slot.oa-edge-side .oa-paper-edge-toggle-btn:hover {
+  transform: translateX(3px);
+}
+
+#ocean-admin-app .oa-a4-edge-slot.oa-edge-side .oa-paper-edge-toggle-btn:active {
+  transform: translateX(0) scale(0.97);
+}
+
+#ocean-admin-app .oa-a4-edge-slot.oa-edge-top-right .oa-paper-edge-toggle-btn:hover {
+  transform: translateY(-1px);
+}
+
+#ocean-admin-app .oa-a4-edge-slot.oa-edge-top-right .oa-paper-edge-toggle-btn:active {
+  transform: scale(0.97);
+}
+
+/* Eye-Care Dark Mode (Rule 15 — Soft Nordic Slate-Blue) */
+#ocean-admin-app.oa-theme-eyecare .oa-paper-edge-toggle-btn.oa-edge-mode-eom {
+  background: linear-gradient(135deg, #334b68 0%, #456387 100%);
+  color: #f1f5f9;
+  border-color: #6584ab;
+  box-shadow: 4px 6px 16px rgba(10, 16, 26, 0.36);
+}
+
+#ocean-admin-app.oa-theme-eyecare .oa-paper-edge-toggle-btn.oa-edge-mode-eom:hover {
+  background: linear-gradient(135deg, #3c587a 0%, #50729c 100%);
+  border-color: #82a2c9;
+}
+
+#ocean-admin-app.oa-theme-eyecare .oa-paper-edge-toggle-btn.oa-edge-mode-request {
+  background: linear-gradient(135deg, #2d425c 0%, #3d5878 100%);
+  color: #f1f5f9;
+  border-color: #5d7ba0;
+  box-shadow: 4px 6px 16px rgba(10, 16, 26, 0.36);
+}
+
+#ocean-admin-app.oa-theme-eyecare .oa-paper-edge-toggle-btn.oa-edge-mode-request:hover {
+  background: linear-gradient(135deg, #364f6e 0%, #48678c 100%);
+  border-color: #7c9bc0;
+}
+
+#ocean-admin-app.oa-theme-eyecare .oa-paper-edge-toggle-btn.oa-edge-mode-back {
+  background: #2f3e52;
+  color: #e2e8f0;
+  border-color: #5c7596;
+  box-shadow: 4px 6px 16px rgba(10, 16, 26, 0.3);
+}
+
+#ocean-admin-app.oa-theme-eyecare .oa-paper-edge-toggle-btn.oa-edge-mode-back:hover {
+  background: #3a4d66;
+  border-color: #7c98ba;
+}
+
+/* ============================================================================
+   Left-Edge Paper Quick-Add Tabs (+ ចំណូល / + ចំណាយ) — Symmetrical Mirror (/mp)
+   Scoped strictly to .oa-edge-left-tabs so Admin Letter bookmarks stay untouched
+   ============================================================================ */
+#ocean-admin-app .oa-a4-edge-slot.oa-edge-left-side.oa-edge-left-tabs {
+  position: absolute;
+  top: 24px;
+  z-index: 6;
+  align-items: stretch;
+  transition: right 0.14s ease-out;
+}
+
+#ocean-admin-app .oa-a4-edge-top-pair {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 6px;
+  flex-wrap: wrap;
+  max-width: 100%;
+  margin-bottom: -1px;
+  position: relative;
+  z-index: 6;
+}
+
+#ocean-admin-app .oa-a4-edge-top-pair .oa-a4-edge-slot.oa-edge-top-left.oa-edge-left-tabs,
+#ocean-admin-app .oa-a4-edge-top-pair .oa-a4-edge-slot.oa-edge-top-right {
+  width: auto;
+  margin-bottom: 0;
+}
+
+#ocean-admin-app .oa-a4-edge-slot.oa-edge-top-left.oa-edge-left-tabs {
+  display: flex;
+  justify-content: flex-start;
+  align-items: flex-end;
+  max-width: 100%;
+  margin-bottom: -1px;
+  position: relative;
+  z-index: 6;
+}
+
+#ocean-admin-app .oa-a4-edge-slot.oa-edge-left-side.oa-edge-left-tabs .oa-paper-edge-stack {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+}
+
+#ocean-admin-app .oa-a4-edge-slot.oa-edge-top-left.oa-edge-left-tabs .oa-paper-edge-stack {
+  display: flex;
+  flex-direction: row;
+  align-items: flex-end;
+  justify-content: flex-start;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+#ocean-admin-app .oa-a4-edge-slot.oa-edge-left-side.oa-edge-left-tabs .oa-paper-edge-toggle-btn {
+  padding: 10px 12px 10px 14px;
+  border-radius: 12px 0 0 12px;
+  border-right: none;
+}
+
+#ocean-admin-app .oa-a4-edge-slot.oa-edge-left-side.oa-edge-left-tabs.oa-edge-compact .oa-paper-edge-toggle-btn {
+  flex-direction: column;
+  justify-content: center;
+  gap: 3px;
+  width: 72px;
+  padding: 9px 6px;
+  white-space: normal;
+  text-align: center;
+  font-size: 11.5px;
+  line-height: 1.3;
+}
+
+#ocean-admin-app .oa-a4-edge-slot.oa-edge-top-left.oa-edge-left-tabs .oa-paper-edge-toggle-btn {
+  justify-content: center;
+  padding: 7px 13px;
+  min-height: 36px;
+  border-radius: 10px 10px 0 0;
+  border-bottom: none;
+  font-size: 12.5px;
+}
+
+#ocean-admin-app .oa-paper-edge-toggle-btn .oa-edge-btn-plus {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 999px;
+  font-size: 14px;
+  font-weight: 800;
+  line-height: 1;
+  flex-shrink: 0;
+}
+
+/* Light Mode — Single Add Row Tab (+ បន្ថែមក្រឡោង) */
+#ocean-admin-app .oa-paper-edge-toggle-btn.oa-edge-mode-add-row {
+  background: linear-gradient(135deg, #25209e 0%, #433cd1 100%);
+  color: #ffffff;
+  border: 1.5px solid #6b64e8;
+  box-shadow: -4px 6px 16px rgba(37, 32, 158, 0.22);
+}
+
+#ocean-admin-app .oa-paper-edge-toggle-btn.oa-edge-mode-add-row .oa-edge-btn-plus {
+  background: rgba(255, 255, 255, 0.22);
+  color: #ffffff;
+}
+
+#ocean-admin-app .oa-a4-edge-slot.oa-edge-left-side.oa-edge-left-tabs .oa-paper-edge-toggle-btn.oa-edge-mode-add-row {
+  border-right: none;
+}
+
+#ocean-admin-app .oa-a4-edge-slot.oa-edge-top-left.oa-edge-left-tabs .oa-paper-edge-toggle-btn.oa-edge-mode-add-row {
+  border-bottom: none;
+  box-shadow: 0 -2px 10px rgba(37, 32, 158, 0.16);
+}
+
+#ocean-admin-app .oa-paper-edge-toggle-btn.oa-edge-mode-add-row:hover {
+  background: linear-gradient(135deg, #312bc2 0%, #564ee3 100%);
+  box-shadow: -5px 8px 20px rgba(37, 32, 158, 0.3);
+}
+
+/* Left-Edge Directional Hover & Press Micro-Motion */
+#ocean-admin-app .oa-a4-edge-slot.oa-edge-left-side.oa-edge-left-tabs .oa-paper-edge-toggle-btn:hover {
+  transform: translateX(-3px);
+}
+
+#ocean-admin-app .oa-a4-edge-slot.oa-edge-left-side.oa-edge-left-tabs .oa-paper-edge-toggle-btn:active {
+  transform: translateX(0) scale(0.97);
+}
+
+#ocean-admin-app .oa-a4-edge-slot.oa-edge-top-left.oa-edge-left-tabs .oa-paper-edge-toggle-btn:hover {
+  transform: translateY(-1px);
+}
+
+#ocean-admin-app .oa-a4-edge-slot.oa-edge-top-left.oa-edge-left-tabs .oa-paper-edge-toggle-btn:active {
+  transform: scale(0.97);
+}
+
+/* Eye-Care Dark Mode (Rule 15 — Soft Nordic Slate-Blue) */
+#ocean-admin-app.oa-theme-eyecare .oa-paper-edge-toggle-btn.oa-edge-mode-add-row {
+  background: linear-gradient(135deg, #334b68 0%, #456387 100%);
+  color: #f1f5f9;
+  border-color: #6584ab;
+  box-shadow: -4px 6px 16px rgba(10, 16, 26, 0.36);
+}
+
+#ocean-admin-app.oa-theme-eyecare .oa-paper-edge-toggle-btn.oa-edge-mode-add-row:hover {
+  background: linear-gradient(135deg, #3c587a 0%, #50729c 100%);
+  border-color: #82a2c9;
+}
+
+@media (max-width: 640px) {
+  #ocean-admin-app .oa-a4-edge-top-pair {
+    gap: 4px;
+  }
+
+  #ocean-admin-app .oa-a4-edge-top-pair .oa-paper-edge-stack {
+    gap: 4px;
+  }
+
+  #ocean-admin-app .oa-a4-edge-slot.oa-edge-top-left.oa-edge-left-tabs .oa-paper-edge-toggle-btn,
+  #ocean-admin-app .oa-a4-edge-slot.oa-edge-top-right .oa-paper-edge-toggle-btn {
+    padding: 6px 9px;
+    min-height: 34px;
+    font-size: 11.5px;
+    gap: 4px;
+  }
+
+  #ocean-admin-app .oa-paper-edge-toggle-btn .oa-edge-btn-plus {
+    width: 15px;
+    height: 15px;
+    font-size: 12px;
+  }
+}
+
+/* Scoped alignment polish for Monthly Budget Request Letter (លិខិតស្នើសុំថវិកា) */
+#ocean-admin-app .oa-budget-request-sheet .oa-budget-req-meta-row,
+.admin-a4-page-sheet.oa-budget-request-sheet .oa-budget-req-meta-row {
+  display: flex;
+  align-items: baseline;
+  line-height: 1.95;
+}
+
+#ocean-admin-app .oa-budget-request-sheet .oa-budget-req-meta-label,
+.admin-a4-page-sheet.oa-budget-request-sheet .oa-budget-req-meta-label {
+  flex: 0 0 92px;
+  font-size: 13.5px;
+}
+
+#ocean-admin-app .oa-budget-request-sheet .oa-budget-req-meta-colon,
+.admin-a4-page-sheet.oa-budget-request-sheet .oa-budget-req-meta-colon {
+  flex: 0 0 auto;
+  margin-right: 10px;
+}
+
+#ocean-admin-app .oa-budget-request-sheet .oa-budget-req-meta-value,
+.admin-a4-page-sheet.oa-budget-request-sheet .oa-budget-req-meta-value {
+  flex: 1;
+  min-width: 0;
+}
+
+#ocean-admin-app .oa-budget-request-sheet .oa-budget-req-meta-value .oa-a4-paragraph,
+.admin-a4-page-sheet.oa-budget-request-sheet .oa-budget-req-meta-value .oa-a4-paragraph {
+  margin-bottom: 0;
+  line-height: 1.95;
+}
+
+#ocean-admin-app .oa-budget-request-sheet .oa-budget-req-meta-value .oa-inline-editable-block,
+.admin-a4-page-sheet.oa-budget-request-sheet .oa-budget-req-meta-value .oa-inline-editable-block {
+  padding-top: 0;
+  padding-bottom: 0;
+}
+
+/* ==========================================================================
+   WAT KHEMAVAN SIGNATURE "ROYAL POPOVER SELECT" (.oa-rpop-*) — /mp
+   Unique Luxury Floating Popover Dropdown replacing all native OS <select>
+   ========================================================================== */
+@keyframes oa-rpop-enter {
+  from {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes oa-rpop-enter-up {
+  from {
+    opacity: 0;
+    transform: translateY(calc(-100% + 6px)) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(-100%) scale(1);
+  }
+}
+
+/* Trigger Shell Base */
+#ocean-admin-app .oa-rpop-trigger-shell {
+  display: inline-flex;
+  align-items: center;
+  position: relative;
+  max-width: 100%;
+  transition: box-shadow 0.18s ease, border-color 0.18s ease, transform 0.14s ease, background-color 0.18s ease;
+}
+
+#ocean-admin-app .oa-rpop-trigger-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: none;
+  background: transparent;
+  color: inherit;
+  font-family: inherit;
+  font-weight: 700;
+  cursor: pointer;
+  outline: none;
+  white-space: nowrap;
+  max-width: 100%;
+  -webkit-tap-highlight-color: transparent;
+}
+
+#ocean-admin-app .oa-rpop-trigger-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+#ocean-admin-app .oa-rpop-trigger-icon {
+  font-size: 13px;
+  line-height: 1;
+  flex-shrink: 0;
+}
+
+#ocean-admin-app .oa-rpop-trigger-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+#ocean-admin-app .oa-rpop-chevron {
+  flex-shrink: 0;
+  opacity: 0.78;
+  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.15s ease;
+}
+
+#ocean-admin-app .oa-rpop-chevron.oa-is-open {
+  transform: rotate(180deg);
+  opacity: 1;
+}
+
+/* Variant 1: Toolbar Pill (Budget Month/Annual, Pchum Ben Shifts, Kathin Groups) */
+#ocean-admin-app .oa-rpop-trigger-shell.oa-rpop-var-toolbar {
+  background: linear-gradient(180deg, #ffffff 0%, #f5f4ff 100%);
+  color: #0d0a6e;
+  border: 1.5px solid rgba(156, 148, 250, 0.65);
+  border-radius: 999px;
+  padding: 2px 4px 2px 3px;
+  gap: 3px;
+  box-shadow: 0 2px 8px rgba(7, 4, 77, 0.2);
+}
+
+#ocean-admin-app .oa-rpop-trigger-shell.oa-rpop-var-toolbar .oa-rpop-trigger-btn {
+  padding: 4px 9px;
+  font-size: 12.5px;
+  line-height: 1.3;
+  color: #0d0a6e;
+  border-radius: 999px;
+}
+
+#ocean-admin-app .oa-rpop-trigger-shell.oa-rpop-var-toolbar:hover {
+  background: #ffffff;
+  border-color: #b7b0ff;
+  box-shadow: 0 4px 14px rgba(156, 148, 250, 0.42);
+  transform: translateY(-0.5px);
+}
+
+#ocean-admin-app .oa-rpop-trigger-shell.oa-rpop-var-toolbar.oa-is-open {
+  background: #ffffff;
+  border-color: #14b8a6;
+  box-shadow: 0 0 0 3px rgba(20, 184, 166, 0.32), 0 6px 16px rgba(7, 4, 77, 0.26);
+}
+
+#ocean-admin-app .oa-rpop-trigger-shell.oa-rpop-var-toolbar.oa-rpop-tone-emerald {
+  border-color: rgba(45, 212, 191, 0.65);
+  color: #0f5f58;
+}
+
+#ocean-admin-app .oa-rpop-trigger-shell.oa-rpop-var-toolbar.oa-rpop-tone-emerald .oa-rpop-trigger-btn {
+  color: #0f5f58;
+}
+
+/* Variant 2: Modal Pill (QuickCaptureModal Responsible Person) */
+#ocean-admin-app .oa-rpop-trigger-shell.oa-rpop-var-modal {
+  background: var(--oa-bg-card-subtle, #f6f7fe);
+  color: var(--oa-text-secondary, #475569);
+  border: 1.5px solid var(--oa-border-strong, #c7c3fc);
+  border-radius: 999px;
+  max-width: 175px;
+}
+
+#ocean-admin-app .oa-rpop-trigger-shell.oa-rpop-var-modal .oa-rpop-trigger-btn {
+  padding: 3px 9px;
+  font-size: 11.5px;
+  line-height: 1.35;
+  gap: 4px;
+}
+
+#ocean-admin-app .oa-rpop-trigger-shell.oa-rpop-var-modal.oa-qc-has-person {
+  background: linear-gradient(135deg, #eef0ff 0%, #e6f7f5 100%);
+  border-color: #7c74e6;
+  color: #0d0a6e;
+}
+
+#ocean-admin-app .oa-rpop-trigger-shell.oa-rpop-var-modal:hover,
+#ocean-admin-app .oa-rpop-trigger-shell.oa-rpop-var-modal.oa-is-open {
+  border-color: #5b52d6;
+  box-shadow: 0 0 0 3px rgba(91, 82, 214, 0.16);
+}
+
+/* Variant 3: Inline Paper Pill (A4 EOM Payment Status — always light on white paper per Rule 15) */
+#ocean-admin-app .oa-rpop-trigger-shell.oa-rpop-var-paper {
+  width: 100%;
+  border-radius: 8px;
+  border: 1.5px solid #d97706;
+  background: #fffbeb;
+  color: #92400e;
+  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.08);
+}
+
+#ocean-admin-app .oa-rpop-trigger-shell.oa-rpop-var-paper .oa-rpop-trigger-btn {
+  width: 100%;
+  justify-content: space-between;
+  padding: 3px 7px;
+  font-size: 11px;
+  line-height: 1.3;
+  gap: 4px;
+}
+
+#ocean-admin-app .oa-rpop-trigger-shell.oa-rpop-var-paper.oa-rpop-tone-emerald {
+  border-color: #0f766e;
+  background: #ecfdf5;
+  color: #065f46;
+}
+
+#ocean-admin-app .oa-rpop-trigger-shell.oa-rpop-var-paper.oa-rpop-tone-rose {
+  border-color: #e11d48;
+  background: #fff1f2;
+  color: #9f1239;
+}
+
+#ocean-admin-app .oa-rpop-trigger-shell.oa-rpop-var-paper.oa-is-open {
+  box-shadow: 0 0 0 3px rgba(91, 82, 214, 0.22);
+}
+
+/* Floating Portal Popover Panel */
+#ocean-admin-app .oa-rpop-panel {
+  z-index: 2500;
+  display: flex;
+  flex-direction: column;
+  background: rgba(255, 255, 255, 0.985);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1.5px solid #c7c3fc;
+  border-radius: 16px;
+  box-shadow:
+    0 22px 48px -12px rgba(13, 10, 110, 0.26),
+    0 6px 18px rgba(13, 10, 110, 0.1),
+    inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  overflow: hidden;
+  font-family: 'Khmer OS Siemreap', 'Battambang', sans-serif;
+  color: #0f172a;
+  animation: oa-rpop-enter 0.17s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+#ocean-admin-app .oa-rpop-panel.oa-rpop-flipped {
+  animation: oa-rpop-enter-up 0.17s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+/* Signature Wat Khemavan Royal Shimmer Accent Bar */
+#ocean-admin-app .oa-rpop-accent-bar {
+  height: 3.5px;
+  width: 100%;
+  flex-shrink: 0;
+  background: linear-gradient(90deg, #0d0a6e 0%, #4f46e5 44%, #0f766e 76%, #d97706 100%);
+}
+
+#ocean-admin-app .oa-rpop-panel.oa-rpop-tone-emerald .oa-rpop-accent-bar {
+  background: linear-gradient(90deg, #0f766e 0%, #14b8a6 55%, #d97706 100%);
+}
+
+#ocean-admin-app .oa-rpop-panel.oa-rpop-tone-amber .oa-rpop-accent-bar {
+  background: linear-gradient(90deg, #b45309 0%, #f59e0b 65%, #0d0a6e 100%);
+}
+
+#ocean-admin-app .oa-rpop-panel.oa-rpop-tone-rose .oa-rpop-accent-bar {
+  background: linear-gradient(90deg, #be123c 0%, #f43f5e 65%, #f59e0b 100%);
+}
+
+#ocean-admin-app .oa-rpop-inner {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  overflow: hidden;
+  min-height: 0;
+}
+
+/* Hero Featured Option (e.g. ✨ ប្រចាំឆ្នាំ ២០២៦) */
+#ocean-admin-app .oa-rpop-hero-opt {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  padding: 10px 13px;
+  border-radius: 12px;
+  border: 1.5px solid #d2cefe;
+  background: linear-gradient(135deg, #f3f1ff 0%, #e7f6f4 100%);
+  color: #0d0a6e;
+  font-family: inherit;
+  font-size: 13.5px;
+  font-weight: 700;
+  cursor: pointer;
+  text-align: left;
+  flex-shrink: 0;
+  transition: transform 0.14s ease, box-shadow 0.16s ease, border-color 0.16s ease, background 0.16s ease;
+}
+
+#ocean-admin-app .oa-rpop-hero-opt:hover:not(.oa-is-selected) {
+  border-color: #6d63f5;
+  box-shadow: 0 4px 12px rgba(79, 70, 229, 0.14);
+  transform: translateY(-1px);
+}
+
+#ocean-admin-app .oa-rpop-hero-opt.oa-is-selected {
+  background: linear-gradient(135deg, #0d0a6e 0%, #174c6b 55%, #0f766e 100%);
+  border-color: #0f766e;
+  color: #ffffff;
+  box-shadow: 0 6px 16px rgba(15, 118, 110, 0.28);
+}
+
+#ocean-admin-app .oa-rpop-hero-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+#ocean-admin-app .oa-rpop-hero-texts {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+#ocean-admin-app .oa-rpop-hero-title {
+  line-height: 1.3;
+}
+
+#ocean-admin-app .oa-rpop-hero-sub {
+  font-size: 11px;
+  font-weight: 500;
+  opacity: 0.8;
+}
+
+#ocean-admin-app .oa-rpop-hero-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+#ocean-admin-app .oa-rpop-hero-badge {
+  font-size: 11.5px;
+  font-weight: 700;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: rgba(13, 10, 110, 0.1);
+  color: #0d0a6e;
+}
+
+#ocean-admin-app .oa-rpop-hero-opt.oa-is-selected .oa-rpop-hero-badge {
+  background: rgba(255, 255, 255, 0.2);
+  color: #ffffff;
+}
+
+/* Section Caption */
+#ocean-admin-app .oa-rpop-section-label {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #5b6380;
+  padding: 2px 4px 0;
+  letter-spacing: 0.01em;
+  flex-shrink: 0;
+}
+
+/* Scrollable Options Container (1-Col List or 2-Col Tactile Grid) */
+#ocean-admin-app .oa-rpop-options {
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding-right: 3px;
+  min-height: 0;
+  scrollbar-width: thin;
+  scrollbar-color: #b7b1fa transparent;
+}
+
+#ocean-admin-app .oa-rpop-options::-webkit-scrollbar {
+  width: 6px;
+}
+
+#ocean-admin-app .oa-rpop-options::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+#ocean-admin-app .oa-rpop-options::-webkit-scrollbar-thumb {
+  background: #c7c3fc;
+  border-radius: 999px;
+}
+
+#ocean-admin-app .oa-rpop-options::-webkit-scrollbar-thumb:hover {
+  background: #8a81f2;
+}
+
+#ocean-admin-app .oa-rpop-grid-2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7px;
+}
+
+#ocean-admin-app .oa-rpop-list-1 {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+/* Individual Tactile Option Pill */
+#ocean-admin-app .oa-rpop-opt-btn {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  width: 100%;
+  min-height: 36px;
+  padding: 7px 10px;
+  border-radius: 11px;
+  border: 1.25px solid #e4e2fc;
+  background: #ffffff;
+  color: #1e293b;
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  text-align: left;
+  transition:
+    background-color 0.14s ease,
+    border-color 0.14s ease,
+    color 0.14s ease,
+    transform 0.13s ease,
+    box-shadow 0.15s ease;
+}
+
+#ocean-admin-app .oa-rpop-opt-btn.oa-has-data {
+  color: #0d0a6e;
+  font-weight: 700;
+  border-color: #d6d3fb;
+}
+
+#ocean-admin-app .oa-rpop-opt-btn:hover:not(.oa-is-selected) {
+  background: #f5f4ff;
+  border-color: #8b83f5;
+  color: #0d0a6e;
+  transform: translateY(-1px);
+  box-shadow: 0 3px 9px rgba(13, 10, 110, 0.08);
+}
+
+#ocean-admin-app .oa-rpop-opt-btn.oa-is-selected {
+  background: linear-gradient(135deg, #0d0a6e 0%, #25209e 100%);
+  border-color: #0d0a6e;
+  color: #ffffff;
+  font-weight: 700;
+  box-shadow: 0 4px 12px rgba(13, 10, 110, 0.26);
+}
+
+#ocean-admin-app .oa-rpop-panel.oa-rpop-tone-emerald .oa-rpop-opt-btn.oa-is-selected {
+  background: linear-gradient(135deg, #0f766e 0%, #0d9488 100%);
+  border-color: #0f766e;
+  box-shadow: 0 4px 12px rgba(15, 118, 110, 0.28);
+}
+
+/* Color-Coded Status Option Tones (EOM Payment Picker) */
+#ocean-admin-app .oa-rpop-opt-btn.oa-rpop-opt-tone-amber {
+  border-color: #fde68a;
+  background: #fffdf5;
+  color: #92400e;
+}
+
+#ocean-admin-app .oa-rpop-opt-btn.oa-rpop-opt-tone-amber:hover:not(.oa-is-selected) {
+  background: #fef3c7;
+  border-color: #f59e0b;
+  color: #78350f;
+}
+
+#ocean-admin-app .oa-rpop-opt-btn.oa-rpop-opt-tone-amber.oa-is-selected {
+  background: linear-gradient(135deg, #b45309 0%, #d97706 100%);
+  border-color: #b45309;
+  color: #ffffff;
+  box-shadow: 0 4px 12px rgba(180, 83, 9, 0.28);
+}
+
+#ocean-admin-app .oa-rpop-opt-btn.oa-rpop-opt-tone-emerald {
+  border-color: #a7f3d0;
+  background: #f4fdf9;
+  color: #065f46;
+}
+
+#ocean-admin-app .oa-rpop-opt-btn.oa-rpop-opt-tone-emerald:hover:not(.oa-is-selected) {
+  background: #d1fae5;
+  border-color: #10b981;
+  color: #064e3b;
+}
+
+#ocean-admin-app .oa-rpop-opt-btn.oa-rpop-opt-tone-emerald.oa-is-selected {
+  background: linear-gradient(135deg, #047857 0%, #0f766e 100%);
+  border-color: #047857;
+  color: #ffffff;
+  box-shadow: 0 4px 12px rgba(4, 120, 87, 0.28);
+}
+
+#ocean-admin-app .oa-rpop-opt-btn.oa-rpop-opt-tone-rose {
+  border-color: #fecdd3;
+  background: #fff5f6;
+  color: #9f1239;
+}
+
+#ocean-admin-app .oa-rpop-opt-btn.oa-rpop-opt-tone-rose:hover:not(.oa-is-selected) {
+  background: #ffe4e6;
+  border-color: #f43f5e;
+  color: #881337;
+}
+
+#ocean-admin-app .oa-rpop-opt-btn.oa-rpop-opt-tone-rose.oa-is-selected {
+  background: linear-gradient(135deg, #be123c 0%, #e11d48 100%);
+  border-color: #be123c;
+  color: #ffffff;
+  box-shadow: 0 4px 12px rgba(190, 18, 60, 0.28);
+}
+
+#ocean-admin-app .oa-rpop-opt-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  flex: 1;
+}
+
+#ocean-admin-app .oa-rpop-opt-icon {
+  font-size: 13px;
+  line-height: 1;
+  flex-shrink: 0;
+}
+
+#ocean-admin-app .oa-rpop-opt-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  line-height: 1.35;
+}
+
+#ocean-admin-app .oa-rpop-status-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #cbc7f8;
+  flex-shrink: 0;
+  transition: transform 0.15s ease, background-color 0.15s ease;
+}
+
+#ocean-admin-app .oa-rpop-status-dot.oa-dot-active {
+  background: #10b981;
+  box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.2);
+}
+
+#ocean-admin-app .oa-rpop-opt-btn.oa-is-selected .oa-rpop-status-dot {
+  background: #5eead4;
+  box-shadow: 0 0 0 3px rgba(94, 234, 212, 0.28);
+}
+
+#ocean-admin-app .oa-rpop-opt-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+#ocean-admin-app .oa-rpop-count-badge {
+  min-width: 22px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: #eef0fa;
+  color: #312e81;
+  font-size: 11px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+#ocean-admin-app .oa-rpop-check {
+  flex-shrink: 0;
+  color: #ffffff;
+}
+
+/* Footer Action Button (e.g. + Add Month / ✏️ Custom Person) */
+#ocean-admin-app .oa-rpop-footer-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+  padding: 8px 11px;
+  border-radius: 10px;
+  border: 1.5px dashed #a8a0f8;
+  background: #f6f5ff;
+  color: #25209e;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+#ocean-admin-app .oa-rpop-footer-btn:hover {
+  background: #ece9ff;
+  border-color: #5b52d6;
+  color: #0d0a6e;
+}
+
+/* Eye-Care Dark Mode (Rule 15 — Soft Nordic Slate-Blue) */
+#ocean-admin-app.oa-theme-eyecare .oa-rpop-trigger-shell.oa-rpop-var-toolbar {
+  background: linear-gradient(180deg, #2d3d52 0%, #243142 100%);
+  color: #eef2f7;
+  border-color: #587497;
+  box-shadow: 0 2px 10px rgba(8, 14, 24, 0.36);
+}
+
+#ocean-admin-app.oa-theme-eyecare .oa-rpop-trigger-shell.oa-rpop-var-toolbar .oa-rpop-trigger-btn {
+  color: #eef2f7;
+}
+
+#ocean-admin-app.oa-theme-eyecare .oa-rpop-trigger-shell.oa-rpop-var-toolbar:hover {
+  background: #354861;
+  border-color: #7c9cc2;
+}
+
+#ocean-admin-app.oa-theme-eyecare .oa-rpop-trigger-shell.oa-rpop-var-toolbar.oa-is-open {
+  border-color: #5eead4;
+  box-shadow: 0 0 0 3px rgba(94, 234, 212, 0.24), 0 6px 18px rgba(8, 14, 24, 0.45);
+}
+
+#ocean-admin-app.oa-theme-eyecare .oa-rpop-trigger-shell.oa-rpop-var-toolbar .oa-month-combo-plus {
+  background: #476891;
+  color: #f8fafc;
+}
+
+#ocean-admin-app.oa-theme-eyecare .oa-rpop-trigger-shell.oa-rpop-var-toolbar .oa-month-combo-plus:hover {
+  background: #5eead4;
+  color: #0f172a;
+}
+
+#ocean-admin-app.oa-theme-eyecare .oa-rpop-trigger-shell.oa-rpop-var-modal {
+  background: #253243;
+  color: #cbd5e1;
+  border-color: #4a6382;
+}
+
+#ocean-admin-app.oa-theme-eyecare .oa-rpop-trigger-shell.oa-rpop-var-modal.oa-qc-has-person {
+  background: linear-gradient(135deg, #314560 0%, #264852 100%);
+  border-color: #6b8eb8;
+  color: #f1f5f9;
+}
+
+#ocean-admin-app.oa-theme-eyecare .oa-rpop-panel {
+  background: rgba(42, 56, 75, 0.985);
+  border-color: #526e91;
+  color: #eef2f7;
+  box-shadow:
+    0 24px 52px -10px rgba(6, 11, 20, 0.62),
+    0 8px 20px rgba(6, 11, 20, 0.38);
+}
+
+#ocean-admin-app.oa-theme-eyecare .oa-rpop-hero-opt {
+  background: linear-gradient(135deg, #2b3c52 0%, #24404d 100%);
+  border-color: #4d6a8c;
+  color: #e2e8f0;
+}
+
+#ocean-admin-app.oa-theme-eyecare .oa-rpop-hero-opt:hover:not(.oa-is-selected) {
+  border-color: #7ca0c9;
+  background: linear-gradient(135deg, #334863 0%, #2a4c5b 100%);
+}
+
+#ocean-admin-app.oa-theme-eyecare .oa-rpop-hero-opt.oa-is-selected {
+  background: linear-gradient(135deg, #365275 0%, #0f766e 100%);
+  border-color: #2dd4bf;
+  color: #ffffff;
+}
+
+#ocean-admin-app.oa-theme-eyecare .oa-rpop-hero-badge {
+  background: rgba(148, 180, 219, 0.2);
+  color: #e2e8f0;
+}
+
+#ocean-admin-app.oa-theme-eyecare .oa-rpop-section-label {
+  color: #9fb3cc;
+}
+
+#ocean-admin-app.oa-theme-eyecare .oa-rpop-options {
+  scrollbar-color: #526e91 transparent;
+}
+
+#ocean-admin-app.oa-theme-eyecare .oa-rpop-options::-webkit-scrollbar-thumb {
+  background: #526e91;
+}
+
+#ocean-admin-app.oa-theme-eyecare .oa-rpop-opt-btn {
+  background: #243142;
+  border-color: #3d526e;
+  color: #cbd5e1;
+}
+
+#ocean-admin-app.oa-theme-eyecare .oa-rpop-opt-btn.oa-has-data {
+  color: #f1f5f9;
+  border-color: #4b6587;
+}
+
+#ocean-admin-app.oa-theme-eyecare .oa-rpop-opt-btn:hover:not(.oa-is-selected) {
+  background: #33455c;
+  border-color: #7395be;
+  color: #ffffff;
+}
+
+#ocean-admin-app.oa-theme-eyecare .oa-rpop-opt-btn.oa-is-selected {
+  background: linear-gradient(135deg, #3b587c 0%, #4b6e98 100%);
+  border-color: #7aa0cc;
+  color: #ffffff;
+}
+
+#ocean-admin-app.oa-theme-eyecare .oa-rpop-panel.oa-rpop-tone-emerald .oa-rpop-opt-btn.oa-is-selected {
+  background: linear-gradient(135deg, #0f766e 0%, #14968c 100%);
+  border-color: #5eead4;
+}
+
+#ocean-admin-app.oa-theme-eyecare .oa-rpop-opt-btn.oa-rpop-opt-tone-amber {
+  background: rgba(180, 83, 9, 0.16);
+  border-color: rgba(245, 158, 11, 0.42);
+  color: #fde68a;
+}
+
+#ocean-admin-app.oa-theme-eyecare .oa-rpop-opt-btn.oa-rpop-opt-tone-emerald {
+  background: rgba(15, 118, 110, 0.2);
+  border-color: rgba(45, 212, 191, 0.42);
+  color: #99f6e4;
+}
+
+#ocean-admin-app.oa-theme-eyecare .oa-rpop-opt-btn.oa-rpop-opt-tone-rose {
+  background: rgba(190, 18, 60, 0.2);
+  border-color: rgba(251, 113, 133, 0.44);
+  color: #fecdd3;
+}
+
+#ocean-admin-app.oa-theme-eyecare .oa-rpop-status-dot {
+  background: #556d8c;
+}
+
+#ocean-admin-app.oa-theme-eyecare .oa-rpop-count-badge {
+  background: #344760;
+  color: #dbe7f5;
+}
+
+#ocean-admin-app.oa-theme-eyecare .oa-rpop-footer-btn {
+  background: #243142;
+  border-color: #557296;
+  color: #c7dbf4;
+}
+
+#ocean-admin-app.oa-theme-eyecare .oa-rpop-footer-btn:hover {
+  background: #33455c;
+  border-color: #7ea3cf;
+  color: #ffffff;
+}
+
+/* Mobile Responsive Polish (/mp) */
+@media (max-width: 640px) {
+  #ocean-admin-app .oa-rpop-trigger-shell.oa-rpop-var-toolbar .oa-rpop-trigger-btn {
+    padding: 5px 9px;
+    font-size: 12px;
+  }
+
+  #ocean-admin-app .oa-rpop-panel {
+    border-radius: 14px;
+  }
+
+  #ocean-admin-app .oa-rpop-opt-btn {
+    min-height: 39px;
+    padding: 8px 10px;
+    font-size: 13px;
+  }
+
+  #ocean-admin-app .oa-rpop-hero-opt {
+    padding: 10px 12px;
+    font-size: 13.5px;
+  }
+
+  #ocean-admin-app .oa-rpop-footer-btn {
+    padding: 9px 11px;
+    font-size: 12.5px;
+  }
+}
+
+/* ==========================================================================
+   LEFT-EDGE HORIZONTAL BOOKMARK RIBBONS FOR ADMIN LETTERS (.oa-bm-*) — /mp
+   Exact horizontal swallowtail ribbon + eyelet cutout matching user icon.
+   Strictly scoped under #ocean-admin-app (Rule 8) & hidden in @media print.
+   ========================================================================== */
+#ocean-admin-app .oa-admin-toolbar-del-btn {
+  border-color: rgba(251, 113, 133, 0.45);
+  color: #fecdd3;
+}
+
+#ocean-admin-app .oa-admin-toolbar-del-btn:hover:not(:disabled) {
+  background: rgba(190, 18, 60, 0.88) !important;
+  border-color: #fb7185 !important;
+  color: #ffffff !important;
+}
+
+#ocean-admin-app .oa-a4-edge-slot.oa-edge-left-side {
+  position: absolute;
+  top: 26px;
+  z-index: 4;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  transition: right 0.14s ease-out;
+}
+
+#ocean-admin-app .oa-a4-edge-slot.oa-edge-top-left {
+  display: flex;
+  justify-content: flex-start;
+  align-items: center;
+  max-width: 100%;
+  margin-bottom: 10px;
+  position: relative;
+  z-index: 6;
+}
+
+#ocean-admin-app .oa-a4-edge-slot.oa-edge-left-side .oa-bm-stack {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 9px;
+  max-height: 980px;
+  overflow-y: auto;
+  overflow-x: visible;
+  scrollbar-width: none;
+  padding: 4px 0 12px 14px;
+}
+
+#ocean-admin-app .oa-a4-edge-slot.oa-edge-left-side .oa-bm-stack::-webkit-scrollbar {
+  display: none;
+}
+
+#ocean-admin-app .oa-a4-edge-slot.oa-edge-top-left .oa-bm-stack {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+  padding: 3px 2px 6px;
+}
+
+#ocean-admin-app .oa-a4-edge-slot.oa-edge-top-left .oa-bm-stack::-webkit-scrollbar {
+  display: none;
+}
+
+/* Wrapper carries soft anti-aliased drop-shadow tracing the exact vector SVG silhouette */
+#ocean-admin-app .oa-bm-ribbon-wrap {
+  display: inline-flex;
+  flex-shrink: 0;
+  filter: drop-shadow(-2px 3px 6px rgba(13, 10, 110, 0.13));
+  transition: filter 0.16s ease;
+}
+
+#ocean-admin-app .oa-bm-ribbon-wrap:hover {
+  filter: drop-shadow(-4px 5px 10px rgba(13, 10, 110, 0.2));
+}
+
+#ocean-admin-app .oa-bm-ribbon-wrap.oa-is-active {
+  filter: drop-shadow(-4px 5px 11px rgba(13, 10, 110, 0.26));
+}
+
+/* Vector SVG Horizontal Swallowtail Bookmark Button — right edge stays 0px flush under paper */
+#ocean-admin-app .oa-bm-ribbon-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  min-width: 158px;
+  max-width: 214px;
+  min-height: 42px;
+  padding: 8px 13px 8px 25px;
+  border: none;
+  background: transparent;
+  color: #16126b;
+  font-family: 'Khmer OS Siemreap', 'Battambang', sans-serif;
+  font-size: 12.5px;
+  font-weight: 700;
+  line-height: 1.35;
+  text-align: left;
+  cursor: pointer;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  transition: padding-left 0.18s cubic-bezier(0.22, 1, 0.36, 1), min-width 0.18s cubic-bezier(0.22, 1, 0.36, 1), color 0.15s ease;
+}
+
+#ocean-admin-app .oa-a4-edge-slot.oa-edge-left-side .oa-bm-ribbon-btn:hover {
+  padding-left: 31px;
+}
+
+#ocean-admin-app .oa-a4-edge-slot.oa-edge-left-side .oa-bm-ribbon-btn.oa-is-active {
+  min-width: 174px;
+  padding-left: 30px;
+}
+
+#ocean-admin-app .oa-bm-svg-bg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  overflow: visible;
+}
+
+#ocean-admin-app .oa-bm-svg-fill {
+  fill: #ffffff;
+  transition: fill 0.16s ease;
+}
+
+#ocean-admin-app .oa-bm-svg-stroke {
+  stroke: #b9b2fa;
+  stroke-width: 1.35;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+  transition: stroke 0.16s ease;
+}
+
+#ocean-admin-app .oa-bm-svg-stroke.oa-bm-stroke-dashed {
+  stroke-dasharray: 5 3.5;
+}
+
+#ocean-admin-app .oa-bm-ribbon-btn:hover:not(.oa-is-active):not(.oa-bm-btn-new) .oa-bm-svg-fill {
+  fill: #f4f2ff;
+}
+
+#ocean-admin-app .oa-bm-ribbon-btn:hover:not(.oa-is-active):not(.oa-bm-btn-new) .oa-bm-svg-stroke {
+  stroke: #7a70ee;
+}
+
+/* Active Document Bookmark (Royal Midnight Navy) */
+#ocean-admin-app .oa-bm-ribbon-btn.oa-is-active {
+  color: #ffffff;
+}
+
+#ocean-admin-app .oa-bm-ribbon-btn.oa-is-active .oa-bm-svg-fill {
+  fill: #130f82;
+}
+
+#ocean-admin-app .oa-bm-ribbon-btn.oa-is-active .oa-bm-svg-stroke {
+  stroke: #4c45d6;
+}
+
+/* "+ ក្រដាសថ្មី" Action Bookmark (Fresh Lotus Teal Accent) */
+#ocean-admin-app .oa-bm-ribbon-btn.oa-bm-btn-new {
+  color: #0f766e;
+}
+
+#ocean-admin-app .oa-bm-ribbon-btn.oa-bm-btn-new .oa-bm-svg-fill {
+  fill: #eefbf8;
+}
+
+#ocean-admin-app .oa-bm-ribbon-btn.oa-bm-btn-new .oa-bm-svg-stroke {
+  stroke: #14b8a6;
+}
+
+#ocean-admin-app .oa-bm-ribbon-btn.oa-bm-btn-new:hover {
+  color: #ffffff;
+}
+
+#ocean-admin-app .oa-bm-ribbon-btn.oa-bm-btn-new:hover .oa-bm-svg-fill {
+  fill: #0f766e;
+}
+
+#ocean-admin-app .oa-bm-ribbon-btn.oa-bm-btn-new:hover .oa-bm-svg-stroke {
+  stroke: #0d9488;
+  stroke-dasharray: none;
+}
+
+#ocean-admin-app .oa-bm-content {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 9px;
+  width: 100%;
+  min-width: 0;
+}
+
+#ocean-admin-app .oa-bm-label {
+  flex: 1;
+  min-width: 0;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  word-break: break-word;
+}
+
+/* Circular Eyelet Cutout matching uploaded bookmark icon */
+#ocean-admin-app .oa-bm-eyelet {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  background: var(--oa-bg-desk, #e2dffd);
+  border: 1px solid rgba(91, 82, 214, 0.35);
+  box-shadow: inset 0 1px 2px rgba(13, 10, 110, 0.25);
+}
+
+#ocean-admin-app .oa-bm-ribbon-btn.oa-is-active .oa-bm-eyelet {
+  background: #ffffff;
+  border-color: rgba(255, 255, 255, 0.7);
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.22);
+}
+
+#ocean-admin-app .oa-bm-eyelet.oa-bm-eyelet-new {
+  background: var(--oa-bg-desk, #e2dffd);
+  border-color: rgba(15, 118, 110, 0.55);
+}
+
+#ocean-admin-app .oa-bm-ribbon-btn.oa-bm-btn-new:hover .oa-bm-eyelet.oa-bm-eyelet-new {
+  background: #ffffff;
+  border-color: #ffffff;
+}
+
+/* Compact Left-Side Mode (Medium Laptop Widths) */
+#ocean-admin-app .oa-a4-edge-slot.oa-edge-left-compact .oa-bm-ribbon-btn {
+  min-width: 112px;
+  max-width: 144px;
+  min-height: 38px;
+  padding: 6px 10px 6px 20px;
+  font-size: 11.5px;
+}
+
+#ocean-admin-app .oa-a4-edge-slot.oa-edge-left-compact .oa-bm-ribbon-btn:hover,
+#ocean-admin-app .oa-a4-edge-slot.oa-edge-left-compact .oa-bm-ribbon-btn.oa-is-active {
+  min-width: 120px;
+  padding-left: 24px;
+}
+
+/* Top-Left Strip Mode (Mobile & Tablet) */
+#ocean-admin-app .oa-a4-edge-slot.oa-edge-top-left .oa-bm-ribbon-btn {
+  min-width: auto;
+  max-width: 210px;
+  min-height: 36px;
+  padding: 6px 12px 6px 21px;
+  font-size: 12px;
+  border-right: 1.5px solid #b9b2fa;
+  border-radius: 0 4px 4px 0;
+}
+
+#ocean-admin-app .oa-a4-edge-slot.oa-edge-top-left .oa-bm-ribbon-btn.oa-is-active {
+  border-right-color: #4c45d6;
+}
+
+#ocean-admin-app .oa-a4-edge-slot.oa-edge-top-left .oa-bm-ribbon-btn.oa-bm-btn-new {
+  border-right-color: #14b8a6;
+}
+
+#ocean-admin-app .oa-a4-edge-slot.oa-edge-top-left .oa-bm-label {
+  -webkit-line-clamp: 1;
+  white-space: nowrap;
+}
+
+/* Eye-Care Dark Mode Parity (Rule 15 — Soft Nordic Slate-Blue) */
+#ocean-admin-app.oa-theme-eyecare .oa-bm-ribbon-wrap {
+  filter: drop-shadow(-2px 3px 7px rgba(6, 11, 20, 0.42));
+}
+
+#ocean-admin-app.oa-theme-eyecare .oa-bm-ribbon-btn {
+  color: #dbe7f5;
+}
+
+#ocean-admin-app.oa-theme-eyecare .oa-bm-svg-fill {
+  fill: #2c3b50;
+}
+
+#ocean-admin-app.oa-theme-eyecare .oa-bm-svg-stroke {
+  stroke: #526e91;
+}
+
+#ocean-admin-app.oa-theme-eyecare .oa-bm-ribbon-btn:hover:not(.oa-is-active):not(.oa-bm-btn-new) .oa-bm-svg-fill {
+  fill: #354861;
+}
+
+#ocean-admin-app.oa-theme-eyecare .oa-bm-ribbon-btn:hover:not(.oa-is-active):not(.oa-bm-btn-new) .oa-bm-svg-stroke {
+  stroke: #7ca0cc;
+}
+
+#ocean-admin-app.oa-theme-eyecare .oa-bm-ribbon-btn.oa-is-active {
+  color: #ffffff;
+}
+
+#ocean-admin-app.oa-theme-eyecare .oa-bm-ribbon-btn.oa-is-active .oa-bm-svg-fill {
+  fill: #3e5c82;
+}
+
+#ocean-admin-app.oa-theme-eyecare .oa-bm-ribbon-btn.oa-is-active .oa-bm-svg-stroke {
+  stroke: #7fa6d4;
+}
+
+#ocean-admin-app.oa-theme-eyecare .oa-bm-ribbon-btn.oa-bm-btn-new {
+  color: #5eead4;
+}
+
+#ocean-admin-app.oa-theme-eyecare .oa-bm-ribbon-btn.oa-bm-btn-new .oa-bm-svg-fill {
+  fill: #223d46;
+}
+
+#ocean-admin-app.oa-theme-eyecare .oa-bm-ribbon-btn.oa-bm-btn-new .oa-bm-svg-stroke {
+  stroke: #2dd4bf;
+}
+
+#ocean-admin-app.oa-theme-eyecare .oa-bm-ribbon-btn.oa-bm-btn-new:hover {
+  color: #ffffff;
+}
+
+#ocean-admin-app.oa-theme-eyecare .oa-bm-ribbon-btn.oa-bm-btn-new:hover .oa-bm-svg-fill {
+  fill: #0f766e;
+}
+
+#ocean-admin-app.oa-theme-eyecare .oa-bm-eyelet {
+  background: var(--oa-bg-desk, #24234a);
+  border-color: rgba(148, 180, 219, 0.45);
+}
+
+#ocean-admin-app.oa-theme-eyecare .oa-bm-ribbon-btn.oa-is-active .oa-bm-eyelet {
+  background: #f1f5f9;
+  border-color: #ffffff;
+}
+
 @media (prefers-reduced-motion: reduce) {
   #ocean-admin-app * {
     animation-duration: 0.01ms !important;
@@ -3981,27 +5566,2995 @@ body {
 
 }
 
+/* ============================================================================
+   Ceremony Top Donor Phonetic Search Dock + Quick Add Donor Modal (/mp)
+   Strictly scoped under #ocean-admin-app (Rule 8) & Light/Eye-Care parity (Rule 15)
+   ============================================================================ */
+#ocean-admin-app .oa-a4-top-bar-dock {
+  display: flex;
+  justify-content: center;
+  width: 100%;
+  margin: 0 0 10px;
+  position: relative;
+  z-index: 42;
+}
+
+#ocean-admin-app .oa-donor-search-shell {
+  position: relative;
+  width: 100%;
+  max-width: 620px;
+}
+
+#ocean-admin-app .oa-donor-search-box {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: #ffffff;
+  border: 1.5px solid #c7c2fa;
+  border-radius: 14px;
+  padding: 6px 12px;
+  box-shadow: 0 4px 16px rgba(13, 10, 110, 0.08);
+  transition: border-color 0.16s ease, box-shadow 0.16s ease;
+}
+
+#ocean-admin-app .oa-donor-search-box:focus-within,
+#ocean-admin-app .oa-donor-search-box.oa-is-open {
+  border-color: #433cd1;
+  box-shadow: 0 6px 22px rgba(37, 32, 158, 0.16), 0 0 0 3px rgba(156, 148, 250, 0.25);
+}
+
+#ocean-admin-app .oa-donor-search-icon {
+  color: #433cd1;
+  flex-shrink: 0;
+}
+
+#ocean-admin-app .oa-donor-search-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  border: none;
+  outline: none;
+  background: transparent;
+  color: #0d0a6e;
+  font-family: 'Khmer OS Siemreap', 'Battambang', sans-serif;
+  font-size: 13.5px;
+  font-weight: 600;
+  line-height: 1.5;
+  padding: 2px 0;
+}
+
+#ocean-admin-app .oa-donor-search-input::placeholder {
+  color: #6b7280;
+  font-weight: 500;
+}
+
+#ocean-admin-app .oa-donor-search-count {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #25209e;
+  background: #eeecff;
+  border: 1px solid #d4d0fd;
+  border-radius: 999px;
+  padding: 2px 9px;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+#ocean-admin-app .oa-donor-search-clear {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 999px;
+  border: none;
+  background: #f1f0ff;
+  color: #3730a3;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background 0.14s ease, color 0.14s ease;
+}
+
+#ocean-admin-app .oa-donor-search-clear:hover {
+  background: #e0ddff;
+  color: #0d0a6e;
+}
+
+#ocean-admin-app .oa-donor-search-dropdown {
+  position: absolute;
+  top: calc(100% + 7px);
+  left: 0;
+  right: 0;
+  background: #ffffff;
+  border: 1.5px solid #c7c2fa;
+  border-radius: 16px;
+  box-shadow: 0 18px 44px rgba(13, 10, 110, 0.22);
+  overflow: hidden;
+  z-index: 80;
+}
+
+#ocean-admin-app .oa-donor-search-drop-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 8px 14px;
+  background: #f6f5ff;
+  border-bottom: 1px solid #e4e1fd;
+  font-size: 12px;
+  color: #1e1b6e;
+}
+
+#ocean-admin-app .oa-donor-search-phonetic-hint {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+  font-weight: 600;
+  color: #4f46e5;
+}
+
+#ocean-admin-app .oa-donor-search-list {
+  max-height: 320px;
+  overflow-y: auto;
+  padding: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+#ocean-admin-app .oa-donor-search-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  text-align: left;
+  padding: 9px 11px;
+  border-radius: 11px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: #111827;
+  font-family: 'Khmer OS Siemreap', 'Battambang', sans-serif;
+  cursor: pointer;
+  transition: background 0.13s ease, border-color 0.13s ease;
+}
+
+#ocean-admin-app .oa-donor-search-item:hover,
+#ocean-admin-app .oa-donor-search-item.oa-is-hl {
+  background: #f3f1ff;
+  border-color: #c7c2fa;
+}
+
+#ocean-admin-app .oa-donor-search-item-main {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+#ocean-admin-app .oa-donor-search-item-name {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 13.5px;
+  font-weight: 700;
+  color: #0d0a6e;
+  line-height: 1.4;
+}
+
+#ocean-admin-app .oa-donor-phonetic-tag {
+  font-size: 10.5px;
+  font-weight: 700;
+  color: #7c3aed;
+  background: #f3e8ff;
+  border: 1px solid #d8b4fe;
+  border-radius: 999px;
+  padding: 1px 7px;
+  white-space: nowrap;
+}
+
+#ocean-admin-app .oa-donor-search-item-note {
+  font-size: 11.5px;
+  color: #6b7280;
+  margin-top: 2px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+#ocean-admin-app .oa-donor-search-item-meta {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 3px;
+  flex-shrink: 0;
+}
+
+#ocean-admin-app .oa-donor-bucket-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11.5px;
+  font-weight: 700;
+  border-radius: 999px;
+  padding: 2px 9px;
+  white-space: nowrap;
+}
+
+#ocean-admin-app .oa-donor-bucket-badge.oa-is-current {
+  background: #e0e7ff;
+  color: #1e1b6e;
+  border: 1px solid #c7d2fe;
+}
+
+#ocean-admin-app .oa-donor-bucket-badge.oa-is-other {
+  background: linear-gradient(135deg, #25209e 0%, #433cd1 100%);
+  color: #ffffff;
+  border: 1px solid #6b64e8;
+}
+
+#ocean-admin-app .oa-donor-amt-badge {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #15803d;
+  white-space: nowrap;
+}
+
+#ocean-admin-app .oa-donor-search-empty {
+  padding: 18px 16px;
+  text-align: center;
+  font-size: 13px;
+  color: #4b5563;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+
+#ocean-admin-app .oa-donor-search-quick-add {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 14px;
+  border-radius: 999px;
+  border: 1.5px solid #6b64e8;
+  background: linear-gradient(135deg, #25209e 0%, #433cd1 100%);
+  color: #ffffff;
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: transform 0.14s ease, box-shadow 0.14s ease;
+}
+
+#ocean-admin-app .oa-donor-search-quick-add:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 6px 16px rgba(37, 32, 158, 0.25);
+}
+
+/* Smooth jump-to-donor row highlight inside A4 sheet */
+@keyframes oaDonorRowPulse {
+  0% {
+    background-color: #fde68a;
+  }
+  65% {
+    background-color: #fef3c7;
+  }
+  100% {
+    background-color: transparent;
+  }
+}
+
+.admin-a4-page-sheet tr.oa-donor-jump-highlight td {
+  animation: oaDonorRowPulse 2.9s ease-out;
+  background-color: #fef3c7;
+}
+
+/* ============================================================================
+   Quick Add Donor Modal (Honorific Pills + Name + Amount with ៛/$ Switch)
+   ============================================================================ */
+#ocean-admin-app .oa-donor-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(7, 4, 45, 0.62);
+  backdrop-filter: blur(4px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 14px;
+  z-index: 1200;
+}
+
+#ocean-admin-app .oa-donor-modal {
+  width: 100%;
+  max-width: 560px;
+  max-height: calc(100vh - 28px);
+  background: #ffffff;
+  border: 1.5px solid #c7c2fa;
+  border-radius: 18px;
+  box-shadow: 0 24px 60px rgba(13, 10, 110, 0.32);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  transition: max-width 0.18s ease, width 0.18s ease;
+}
+
+#ocean-admin-app .oa-donor-modal.oa-donor-modal-bulk-single {
+  max-width: 640px;
+  height: auto;
+}
+
+#ocean-admin-app .oa-donor-modal.oa-donor-modal-bulk-split {
+  max-width: 1140px;
+  width: 96vw;
+  height: min(86vh, 740px);
+  max-height: 90vh;
+}
+
+#ocean-admin-app .oa-donor-modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 13px 18px;
+  background: var(--oa-panel-header-grad, linear-gradient(135deg, #0d0a6e 0%, #241ea6 100%));
+  color: #ffffff;
+}
+
+#ocean-admin-app .oa-donor-header-left {
+  min-width: 0;
+  flex: 1 1 200px;
+}
+
+#ocean-admin-app .oa-donor-header-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+#ocean-admin-app .oa-donor-mode-tabs {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 3px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.15);
+  border: 1px solid rgba(255, 255, 255, 0.24);
+}
+
+#ocean-admin-app .oa-donor-mode-tab {
+  padding: 5px 11px;
+  border-radius: 999px;
+  border: none;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.88);
+  font-family: 'Khmer OS Siemreap', 'Battambang', sans-serif;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+}
+
+#ocean-admin-app .oa-donor-mode-tab:hover:not(:disabled) {
+  color: #ffffff;
+  background: rgba(255, 255, 255, 0.14);
+}
+
+#ocean-admin-app .oa-donor-mode-tab.oa-is-on {
+  background: #ffffff;
+  color: #0d0a6e;
+  box-shadow: 0 2px 8px rgba(7, 4, 45, 0.22);
+}
+
+#ocean-admin-app .oa-donor-bulk-hon-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-bottom: 6px;
+}
+
+#ocean-admin-app .oa-donor-bulk-suffix-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-bottom: 8px;
+}
+
+#ocean-admin-app .oa-donor-empty-preview {
+  height: 100%;
+  min-height: 240px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 24px 20px;
+  gap: 6px;
+  color: #64748b;
+}
+
+#ocean-admin-app .oa-donor-empty-icon {
+  font-size: 32px;
+  opacity: 0.72;
+  margin-bottom: 4px;
+}
+
+#ocean-admin-app .oa-donor-empty-title {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: #334155;
+}
+
+#ocean-admin-app .oa-donor-empty-sub {
+  font-size: 12px;
+  line-height: 1.55;
+  color: #64748b;
+  max-width: 320px;
+}
+
+#ocean-admin-app .oa-donor-card-family-select {
+  flex-shrink: 0;
+}
+
+#ocean-admin-app .oa-donor-bulk-hon-lbl {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #4b5563;
+  margin-right: 2px;
+}
+
+#ocean-admin-app .oa-donor-bulk-hon-chip {
+  padding: 3px 9px;
+  border-radius: 8px;
+  border: 1px solid #d4d0fd;
+  background: #f5f3ff;
+  color: #1e1b6e;
+  font-family: 'Khmer OS Siemreap', 'Battambang', sans-serif;
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.13s ease;
+}
+
+#ocean-admin-app .oa-donor-bulk-hon-chip:hover:not(:disabled) {
+  background: #25209e;
+  border-color: #433cd1;
+  color: #ffffff;
+}
+
+#ocean-admin-app .oa-donor-bulk-card-top {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+}
+
+#ocean-admin-app .oa-donor-card-hon-select {
+  flex-shrink: 0;
+}
+
+#ocean-admin-app .oa-donor-card-full-preview {
+  font-size: 11px;
+  font-weight: 700;
+  color: #3730a3;
+  margin: 2px 0 3px 2px;
+  line-height: 1.35;
+}
+
+#ocean-admin-app .oa-donor-card-note-input {
+  flex: 1 1 80px;
+  min-width: 72px;
+  height: 30px;
+  padding: 0 8px;
+  border-radius: 8px;
+  border: 1px solid #e2e8f0;
+  background: #f8fafc;
+  color: #334155;
+  font-family: 'Khmer OS Siemreap', 'Battambang', sans-serif;
+  font-size: 11.5px;
+  outline: none;
+}
+
+#ocean-admin-app .oa-donor-card-note-input:focus {
+  border-color: #6b64e8;
+  background: #ffffff;
+}
+
+#ocean-admin-app .oa-donor-card-ch-pill {
+  height: 30px;
+  padding: 0 9px;
+  border-radius: 999px;
+  border: 1px solid #cbd5e1;
+  background: #f1f5f9;
+  color: #1e293b;
+  font-family: inherit;
+  font-size: 11.5px;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+#ocean-admin-app .oa-donor-card-ch-pill.oa-is-qr {
+  background: #eef2ff;
+  border-color: #6366f1;
+  color: #312e81;
+}
+
+#ocean-admin-app .oa-donor-bulk-footer-hint {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #4b5563;
+}
+
+#ocean-admin-app .oa-donor-modal-title {
+  margin: 0;
+  font-size: 15.5px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+#ocean-admin-app .oa-donor-modal-sub {
+  margin-top: 2px;
+  font-size: 11.5px;
+  color: rgba(255, 255, 255, 0.84);
+}
+
+#ocean-admin-app .oa-donor-modal-body {
+  padding: 16px 18px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  overflow-y: auto;
+}
+
+#ocean-admin-app .oa-donor-field-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+#ocean-admin-app .oa-donor-field-label {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #1e1b6e;
+}
+
+#ocean-admin-app .oa-donor-honorific-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+#ocean-admin-app .oa-donor-hon-pill {
+  padding: 6px 11px;
+  border-radius: 10px;
+  border: 1.5px solid #d4d0fd;
+  background: #f7f6ff;
+  color: #1e1b6e;
+  font-family: 'Khmer OS Siemreap', 'Battambang', sans-serif;
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.14s ease;
+}
+
+#ocean-admin-app .oa-donor-hon-pill:hover {
+  border-color: #6b64e8;
+  background: #ece9ff;
+}
+
+#ocean-admin-app .oa-donor-hon-pill.oa-is-on {
+  background: linear-gradient(135deg, #25209e 0%, #433cd1 100%);
+  border-color: #6b64e8;
+  color: #ffffff;
+  box-shadow: 0 3px 10px rgba(37, 32, 158, 0.24);
+}
+
+#ocean-admin-app .oa-donor-text-input {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 9px 12px;
+  border-radius: 11px;
+  border: 1.5px solid #cbd5e1;
+  background: #ffffff;
+  color: #0f172a;
+  font-family: 'Khmer OS Siemreap', 'Battambang', sans-serif;
+  font-size: 14px;
+  font-weight: 600;
+  outline: none;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+#ocean-admin-app .oa-donor-text-input.oa-is-note {
+  font-size: 13px;
+  font-weight: 500;
+  padding: 8px 12px;
+}
+
+#ocean-admin-app .oa-donor-text-input:focus {
+  border-color: #433cd1;
+  box-shadow: 0 0 0 3px rgba(156, 148, 250, 0.25);
+}
+
+#ocean-admin-app .oa-donor-suffix-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+#ocean-admin-app .oa-donor-suffix-chip {
+  padding: 3px 9px;
+  border-radius: 999px;
+  border: 1px dashed #b4aef9;
+  background: #faf9ff;
+  color: #3730a3;
+  font-family: inherit;
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.13s ease, border-color 0.13s ease;
+}
+
+#ocean-admin-app .oa-donor-suffix-chip:hover {
+  background: #eeecff;
+  border-color: #433cd1;
+}
+
+#ocean-admin-app .oa-donor-name-preview {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 7px 11px;
+  border-radius: 10px;
+  background: #f3f1ff;
+  border: 1px solid #d8d4fe;
+  font-size: 12.5px;
+}
+
+#ocean-admin-app .oa-donor-preview-k {
+  color: #4b5563;
+  font-weight: 600;
+}
+
+#ocean-admin-app .oa-donor-preview-v {
+  color: #0d0a6e;
+  font-size: 13.5px;
+}
+
+#ocean-admin-app .oa-donor-amount-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+#ocean-admin-app .oa-donor-channel-switch {
+  display: inline-flex;
+  gap: 3px;
+  padding: 2px;
+  border-radius: 9px;
+  background: #eeecff;
+  border: 1px solid #d4d0fd;
+}
+
+#ocean-admin-app .oa-donor-ch-btn {
+  padding: 3px 9px;
+  border-radius: 7px;
+  border: none;
+  background: transparent;
+  color: #3730a3;
+  font-family: inherit;
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.13s ease;
+}
+
+#ocean-admin-app .oa-donor-ch-btn.oa-is-on {
+  background: #25209e;
+  color: #ffffff;
+}
+
+#ocean-admin-app .oa-donor-money-box {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 7px 5px 12px;
+  border-radius: 12px;
+  border: 1.5px solid #cbd5e1;
+  background: #ffffff;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+#ocean-admin-app .oa-donor-money-box:focus-within {
+  border-color: #433cd1;
+  box-shadow: 0 0 0 3px rgba(156, 148, 250, 0.25);
+}
+
+#ocean-admin-app .oa-donor-money-input-wrap {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+#ocean-admin-app .oa-donor-money-input-wrap input {
+  width: 100%;
+  border: none !important;
+  outline: none !important;
+  box-shadow: none !important;
+  background: transparent !important;
+  color: #0d0a6e;
+  font-family: 'Khmer OS Siemreap', 'Battambang', sans-serif;
+  font-size: 16px;
+  font-weight: 700;
+  text-align: left !important;
+  padding: 4px 0;
+}
+
+#ocean-admin-app .oa-donor-cur-switch .oa-qc-cur-btn {
+  min-width: 34px;
+  height: 32px;
+  font-size: 14px;
+}
+
+#ocean-admin-app .oa-donor-saved-toast {
+  padding: 7px 12px;
+  border-radius: 10px;
+  background: #ecfdf5;
+  border: 1px solid #86efac;
+  color: #166534;
+  font-size: 12.5px;
+  font-weight: 700;
+}
+
+#ocean-admin-app .oa-donor-modal-footer {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  padding-top: 4px;
+  flex-wrap: wrap;
+}
+
+#ocean-admin-app .oa-donor-btn-secondary {
+  padding: 9px 14px;
+  border-radius: 11px;
+  border: 1.5px solid #c7c2fa;
+  background: #f5f3ff;
+  color: #25209e;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.14s ease, border-color 0.14s ease;
+}
+
+#ocean-admin-app .oa-donor-btn-secondary:hover:not(:disabled) {
+  background: #ebe7ff;
+  border-color: #6b64e8;
+}
+
+#ocean-admin-app .oa-donor-btn-secondary:disabled,
+#ocean-admin-app .oa-donor-btn-primary:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+#ocean-admin-app .oa-donor-btn-primary {
+  padding: 9px 18px;
+  border-radius: 11px;
+  font-size: 13.5px;
+  font-weight: 700;
+}
+
+/* Eye-Care Dark Mode Parity (Rule 15 — Soft Nordic Slate-Blue) */
+#ocean-admin-app.oa-theme-eyecare .oa-donor-search-box {
+  background: #2f3e52;
+  border-color: #4c627d;
+  box-shadow: 0 4px 16px rgba(10, 16, 26, 0.3);
+}
+
+#ocean-admin-app.oa-theme-eyecare .oa-donor-search-box:focus-within,
+#ocean-admin-app.oa-theme-eyecare .oa-donor-search-box.oa-is-open {
+  border-color: #7c9bc0;
+  box-shadow: 0 6px 22px rgba(10, 16, 26, 0.42), 0 0 0 3px rgba(124, 155, 192, 0.24);
+}
+
+#ocean-admin-app.oa-theme-eyecare .oa-donor-search-icon {
+  color: #93b4d8;
+}
+
+#ocean-admin-app.oa-theme-eyecare .oa-donor-search-input {
+  color: #f1f5f9;
+}
+
+#ocean-admin-app.oa-theme-eyecare .oa-donor-search-input::placeholder {
+  color: #94a3b8;
+}
+
+#ocean-admin-app.oa-theme-eyecare .oa-donor-search-count {
+  background: #253243;
+  border-color: #4c627d;
+  color: #cbd5e1;
+}
+
+#ocean-admin-app.oa-theme-eyecare .oa-donor-search-clear {
+  background: #253243;
+  color: #cbd5e1;
+}
+
+#ocean-admin-app.oa-theme-eyecare .oa-donor-search-dropdown {
+  background: #2b3a4d;
+  border-color: #4c627d;
+  box-shadow: 0 18px 44px rgba(8, 13, 22, 0.55);
+}
+
+#ocean-admin-app.oa-theme-eyecare .oa-donor-search-drop-head {
+  background: #232f3e;
+  border-bottom-color: #3f526a;
+  color: #e2e8f0;
+}
+
+#ocean-admin-app.oa-theme-eyecare .oa-donor-search-phonetic-hint {
+  color: #93b4d8;
+}
+
+#ocean-admin-app.oa-theme-eyecare .oa-donor-search-item:hover,
+#ocean-admin-app.oa-theme-eyecare .oa-donor-search-item.oa-is-hl {
+  background: #35475e;
+  border-color: #5d7ba0;
+}
+
+#ocean-admin-app.oa-theme-eyecare .oa-donor-search-item-name {
+  color: #f1f5f9;
+}
+
+#ocean-admin-app.oa-theme-eyecare .oa-donor-phonetic-tag {
+  background: rgba(167, 139, 250, 0.2);
+  border-color: rgba(196, 181, 253, 0.35);
+  color: #ddd6fe;
+}
+
+#ocean-admin-app.oa-theme-eyecare .oa-donor-search-item-note,
+#ocean-admin-app.oa-theme-eyecare .oa-donor-search-empty {
+  color: #cbd5e1;
+}
+
+#ocean-admin-app.oa-theme-eyecare .oa-donor-bucket-badge.oa-is-current {
+  background: #232f3e;
+  border-color: #4c627d;
+  color: #cbd5e1;
+}
+
+#ocean-admin-app.oa-theme-eyecare .oa-donor-bucket-badge.oa-is-other {
+  background: linear-gradient(135deg, #334b68 0%, #456387 100%);
+  border-color: #6584ab;
+  color: #f1f5f9;
+}
+
+#ocean-admin-app.oa-theme-eyecare .oa-donor-amt-badge {
+  color: #86efac;
+}
+
+#ocean-admin-app.oa-theme-eyecare .oa-donor-modal {
+  background: #2f3e52;
+  border-color: #4c627d;
+}
+
+#ocean-admin-app.oa-theme-eyecare .oa-donor-field-label {
+  color: #e2e8f0;
+}
+
+#ocean-admin-app.oa-theme-eyecare .oa-donor-hon-pill {
+  background: #253243;
+  border-color: #4c627d;
+  color: #e2e8f0;
+}
+
+#ocean-admin-app.oa-theme-eyecare .oa-donor-hon-pill:hover {
+  border-color: #7c9bc0;
+  background: #33475f;
+}
+
+#ocean-admin-app.oa-theme-eyecare .oa-donor-hon-pill.oa-is-on {
+  background: linear-gradient(135deg, #3c587a 0%, #50729c 100%);
+  border-color: #82a2c9;
+  color: #ffffff;
+}
+
+#ocean-admin-app.oa-theme-eyecare .oa-donor-text-input,
+#ocean-admin-app.oa-theme-eyecare .oa-donor-money-box {
+  background: #253243;
+  border-color: #4c627d;
+  color: #f1f5f9;
+}
+
+#ocean-admin-app.oa-theme-eyecare .oa-donor-money-input-wrap input {
+  color: #f1f5f9;
+}
+
+#ocean-admin-app.oa-theme-eyecare .oa-donor-suffix-chip {
+  background: #253243;
+  border-color: #4c627d;
+  color: #cbd5e1;
+}
+
+#ocean-admin-app.oa-theme-eyecare .oa-donor-name-preview {
+  background: #253243;
+  border-color: #4c627d;
+}
+
+#ocean-admin-app.oa-theme-eyecare .oa-donor-preview-k {
+  color: #94a3b8;
+}
+
+#ocean-admin-app.oa-theme-eyecare .oa-donor-preview-v {
+  color: #f1f5f9;
+}
+
+#ocean-admin-app.oa-theme-eyecare .oa-donor-channel-switch {
+  background: #232f3e;
+  border-color: #4c627d;
+}
+
+#ocean-admin-app.oa-theme-eyecare .oa-donor-ch-btn {
+  color: #cbd5e1;
+}
+
+#ocean-admin-app.oa-theme-eyecare .oa-donor-ch-btn.oa-is-on {
+  background: #456387;
+  color: #ffffff;
+}
+
+#ocean-admin-app.oa-theme-eyecare .oa-donor-saved-toast {
+  background: rgba(22, 101, 52, 0.28);
+  border-color: rgba(134, 239, 172, 0.45);
+  color: #bbf7d0;
+}
+
+#ocean-admin-app.oa-theme-eyecare .oa-donor-btn-secondary {
+  background: #253243;
+  border-color: #5d7ba0;
+  color: #e2e8f0;
+}
+
+#ocean-admin-app.oa-theme-eyecare .oa-donor-mode-tab.oa-is-on {
+  background: #2f3e52;
+  color: #f8fafc;
+  box-shadow: 0 2px 8px rgba(8, 13, 22, 0.35);
+}
+
+#ocean-admin-app.oa-theme-eyecare .oa-donor-bulk-hon-lbl,
+#ocean-admin-app.oa-theme-eyecare .oa-donor-bulk-footer-hint {
+  color: #cbd5e1;
+}
+
+#ocean-admin-app.oa-theme-eyecare .oa-donor-bulk-hon-chip {
+  background: #253243;
+  border-color: #4c627d;
+  color: #e2e8f0;
+}
+
+#ocean-admin-app.oa-theme-eyecare .oa-donor-bulk-hon-chip:hover:not(:disabled) {
+  background: #3c587a;
+  border-color: #7c9bc0;
+  color: #ffffff;
+}
+
+#ocean-admin-app.oa-theme-eyecare .oa-donor-card-full-preview {
+  color: #93b4d8;
+}
+
+#ocean-admin-app.oa-theme-eyecare .oa-donor-card-note-input,
+#ocean-admin-app.oa-theme-eyecare .oa-donor-card-ch-pill {
+  background: #253243;
+  border-color: #4c627d;
+  color: #e2e8f0;
+}
+
+#ocean-admin-app.oa-theme-eyecare .oa-donor-card-ch-pill.oa-is-qr {
+  background: #334b68;
+  border-color: #7c9bc0;
+  color: #ffffff;
+}
+
+#ocean-admin-app.oa-theme-eyecare .oa-donor-empty-title {
+  color: #e2e8f0;
+}
+
+#ocean-admin-app.oa-theme-eyecare .oa-donor-empty-sub {
+  color: #94a3b8;
+}
+
+@media (max-width: 860px) {
+  #ocean-admin-app .oa-donor-modal.oa-donor-modal-bulk-single,
+  #ocean-admin-app .oa-donor-modal.oa-donor-modal-bulk-split {
+    width: 100%;
+    max-width: 100%;
+    height: 90vh;
+    max-height: 92vh;
+    border-radius: 18px 18px 0 0;
+  }
+
+  #ocean-admin-app .oa-donor-modal.oa-donor-modal-bulk-single {
+    height: auto;
+  }
+}
+
+@media (max-width: 640px) {
+  #ocean-admin-app .oa-a4-top-bar-dock {
+    margin-bottom: 8px;
+  }
+
+  #ocean-admin-app .oa-donor-search-box {
+    padding: 5px 10px;
+    border-radius: 12px;
+  }
+
+  #ocean-admin-app .oa-donor-search-input {
+    font-size: 13px;
+  }
+
+  #ocean-admin-app .oa-donor-search-item {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 5px;
+  }
+
+  #ocean-admin-app .oa-donor-search-item-meta {
+    flex-direction: row;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  #ocean-admin-app .oa-donor-modal-backdrop {
+    align-items: flex-end;
+    padding: 0;
+  }
+
+  #ocean-admin-app .oa-donor-modal {
+    max-width: 100%;
+    max-height: 92vh;
+    border-radius: 18px 18px 0 0;
+  }
+
+  #ocean-admin-app .oa-donor-modal-footer {
+    justify-content: stretch;
+  }
+
+  #ocean-admin-app .oa-donor-btn-secondary,
+  #ocean-admin-app .oa-donor-btn-primary {
+    flex: 1 1 auto;
+    text-align: center;
+  }
+}
+
+/* ============================================================================
+   CEREMONY TOP-NAV VERTICAL ZOOM-IN DROPDOWN & ADD/EDIT MODAL (/mp)
+   Strictly scoped under #ocean-admin-app (Rule 8 & Rule 15)
+   ============================================================================ */
+@keyframes oa-cer-drop-zoom {
+  0% {
+    opacity: 0;
+    transform: translateY(-8px) scale(0.92);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes oa-cermodal-pop {
+  0% {
+    opacity: 0;
+    transform: translateY(10px) scale(0.95);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+#ocean-admin-app .oa-cer-nav-trigger {
+  gap: 6px;
+  padding-right: 12px;
+}
+
+#ocean-admin-app .oa-cer-nav-trigger.oa-is-open:not(.oa-is-active) {
+  background: rgba(165, 157, 255, 0.24);
+  color: #ffffff;
+}
+
+#ocean-admin-app .oa-cer-nav-chevron {
+  opacity: 0.82;
+  transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+  flex-shrink: 0;
+}
+
+#ocean-admin-app .oa-cer-nav-chevron.oa-is-rotated {
+  transform: rotate(180deg);
+}
+
+#ocean-admin-app .oa-cer-drop-panel {
+  z-index: 2600;
+  display: flex;
+  flex-direction: column;
+  background: rgba(255, 255, 255, 0.985);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1.5px solid #c7c3fc;
+  border-radius: 16px;
+  box-shadow:
+    0 22px 48px -12px rgba(13, 10, 110, 0.28),
+    0 6px 18px rgba(13, 10, 110, 0.12),
+    inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  overflow: hidden;
+  font-family: 'Khmer OS Siemreap', 'Battambang', sans-serif;
+  color: #0f172a;
+  transform-origin: top center;
+  animation: oa-cer-drop-zoom 0.18s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+#ocean-admin-app .oa-cer-drop-accent {
+  height: 3.5px;
+  width: 100%;
+  flex-shrink: 0;
+  background: linear-gradient(90deg, #0d0a6e 0%, #4f46e5 48%, #0f766e 80%, #d97706 100%);
+}
+
+#ocean-admin-app .oa-cer-drop-inner {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  min-height: 0;
+  overflow: hidden;
+}
+
+#ocean-admin-app .oa-cer-drop-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 2px 6px 4px;
+  border-bottom: 1px dashed #e2e0fb;
+}
+
+#ocean-admin-app .oa-cer-drop-header-title {
+  font-size: 12px;
+  font-weight: 700;
+  color: #4338ca;
+}
+
+#ocean-admin-app .oa-cer-drop-header-count {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #64748b;
+  background: #f1f0ff;
+  padding: 2px 8px;
+  border-radius: 999px;
+}
+
+#ocean-admin-app .oa-cer-drop-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  overflow-y: auto;
+  padding-right: 2px;
+  max-height: 290px;
+}
+
+#ocean-admin-app .oa-cer-drop-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  border-radius: 11px;
+}
+
+#ocean-admin-app .oa-cer-drop-item-btn {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 9px 11px;
+  border-radius: 11px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: #1e293b;
+  font-family: inherit;
+  font-size: 13.5px;
+  font-weight: 600;
+  cursor: pointer;
+  text-align: left;
+  transition: background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease, transform 0.12s ease;
+}
+
+#ocean-admin-app .oa-cer-drop-item-btn:hover:not(.oa-is-selected) {
+  background: #f3f1ff;
+  border-color: #d6d2fd;
+  color: #0d0a6e;
+}
+
+#ocean-admin-app .oa-cer-drop-item-btn.oa-is-selected {
+  background: linear-gradient(135deg, #0d0a6e 0%, #2a24a8 100%);
+  color: #ffffff;
+  font-weight: 700;
+  box-shadow: 0 4px 12px rgba(13, 10, 110, 0.24);
+}
+
+#ocean-admin-app .oa-cer-drop-item-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+}
+
+#ocean-admin-app .oa-cer-drop-item-icon {
+  font-size: 15px;
+  line-height: 1;
+  flex-shrink: 0;
+}
+
+#ocean-admin-app .oa-cer-drop-item-label {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+#ocean-admin-app .oa-cer-drop-item-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+#ocean-admin-app .oa-cer-drop-badge {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: #eef2ff;
+  color: #4338ca;
+}
+
+#ocean-admin-app .oa-cer-drop-check {
+  color: #c8c3ff;
+  flex-shrink: 0;
+}
+
+#ocean-admin-app .oa-cer-drop-item-tools {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  flex-shrink: 0;
+}
+
+#ocean-admin-app .oa-cer-drop-tool-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  border: 1px solid #e2e8f0;
+  background: #f8fafc;
+  color: #475569;
+  cursor: pointer;
+  transition: background-color 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+}
+
+#ocean-admin-app .oa-cer-drop-tool-btn:hover {
+  background: #eef2ff;
+  border-color: #a5b4fc;
+  color: #3730a3;
+}
+
+#ocean-admin-app .oa-cer-drop-tool-btn.oa-tool-danger:hover {
+  background: #fef2f2;
+  border-color: #fca5a5;
+  color: #dc2626;
+}
+
+#ocean-admin-app .oa-cer-drop-del-confirm {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 10px;
+  border-radius: 10px;
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+}
+
+#ocean-admin-app .oa-cer-drop-del-msg {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #b91c1c;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+#ocean-admin-app .oa-cer-drop-del-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+}
+
+#ocean-admin-app .oa-cer-drop-del-yes {
+  padding: 4px 10px;
+  border-radius: 7px;
+  border: none;
+  background: #dc2626;
+  color: #ffffff;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+#ocean-admin-app .oa-cer-drop-del-no {
+  padding: 4px 9px;
+  border-radius: 7px;
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: #334155;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+#ocean-admin-app .oa-cer-drop-footer {
+  padding-top: 6px;
+  border-top: 1px solid #eceafe;
+}
+
+#ocean-admin-app .oa-cer-drop-add-btn {
+  width: 100%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 9px 12px;
+  border-radius: 11px;
+  border: 1.5px dashed #7c74ec;
+  background: linear-gradient(135deg, #f3f1ff 0%, #e9f7f4 100%);
+  color: #0d0a6e;
+  font-family: inherit;
+  font-size: 13.5px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.12s ease, box-shadow 0.15s ease;
+}
+
+#ocean-admin-app .oa-cer-drop-add-btn:hover:not(:disabled) {
+  border-style: solid;
+  border-color: #4f46e5;
+  background: linear-gradient(135deg, #e7e4ff 0%, #daf3ee 100%);
+  box-shadow: 0 4px 12px rgba(79, 70, 229, 0.16);
+}
+
+#ocean-admin-app .oa-cer-drop-add-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* Active Ceremony Pill Badge & Edit Button inside A4 Dark-Blue Toolbar */
+#ocean-admin-app .oa-cer-active-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.14);
+  border: 1px solid rgba(199, 195, 252, 0.34);
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+#ocean-admin-app .oa-cer-edit-meta-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px 11px;
+  border-radius: 999px;
+  border: 1px solid rgba(199, 195, 252, 0.32);
+  background: rgba(156, 148, 250, 0.18);
+  color: #ece9ff;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+#ocean-admin-app .oa-cer-edit-meta-btn:hover {
+  background: rgba(165, 157, 255, 0.32);
+  border-color: #c8c3ff;
+  color: #ffffff;
+}
+
+/* Add / Edit Ceremony Modal */
+#ocean-admin-app .oa-cermodal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 2800;
+  background: rgba(10, 12, 46, 0.56);
+  backdrop-filter: blur(5px);
+  -webkit-backdrop-filter: blur(5px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+
+#ocean-admin-app .oa-cermodal-card {
+  width: 100%;
+  max-width: 470px;
+  max-height: 92vh;
+  background: #ffffff;
+  border-radius: 18px;
+  border: 1.5px solid #c7c3fc;
+  box-shadow: 0 26px 60px -12px rgba(13, 10, 110, 0.36);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  font-family: 'Khmer OS Siemreap', 'Battambang', sans-serif;
+  color: #0f172a;
+  animation: oa-cermodal-pop 0.19s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+#ocean-admin-app .oa-cermodal-accent {
+  height: 4px;
+  width: 100%;
+  flex-shrink: 0;
+  background: linear-gradient(90deg, #0d0a6e 0%, #4f46e5 46%, #0f766e 80%, #d97706 100%);
+}
+
+#ocean-admin-app .oa-cermodal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 15px 18px 12px;
+  border-bottom: 1px solid #eceafe;
+}
+
+#ocean-admin-app .oa-cermodal-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+}
+
+#ocean-admin-app .oa-cermodal-icon-badge {
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  background: linear-gradient(135deg, #f3f1ff 0%, #e6f6f3 100%);
+  border: 1px solid #d2cefe;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 20px;
+  flex-shrink: 0;
+}
+
+#ocean-admin-app .oa-cermodal-title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+  color: #0d0a6e;
+  line-height: 1.35;
+}
+
+#ocean-admin-app .oa-cermodal-subtitle {
+  margin: 2px 0 0;
+  font-size: 12px;
+  color: #64748b;
+}
+
+#ocean-admin-app .oa-cermodal-close-btn {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  border: 1px solid #e2e8f0;
+  background: #f8fafc;
+  color: #475569;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+#ocean-admin-app .oa-cermodal-close-btn:hover {
+  background: #f1f5f9;
+  color: #0f172a;
+}
+
+#ocean-admin-app .oa-cermodal-body {
+  padding: 16px 18px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 15px;
+  overflow-y: auto;
+}
+
+#ocean-admin-app .oa-cermodal-field {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+#ocean-admin-app .oa-cermodal-label {
+  font-size: 13px;
+  font-weight: 700;
+  color: #1e293b;
+}
+
+#ocean-admin-app .oa-cermodal-input {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 10px 13px;
+  border-radius: 11px;
+  border: 1.5px solid #cbd5e1;
+  background: #ffffff;
+  color: #0f172a;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  outline: none;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+#ocean-admin-app .oa-cermodal-input:focus {
+  border-color: #4f46e5;
+  box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.16);
+}
+
+#ocean-admin-app .oa-cermodal-error {
+  font-size: 12px;
+  font-weight: 600;
+  color: #dc2626;
+}
+
+#ocean-admin-app .oa-cermodal-suggestions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 2px;
+}
+
+#ocean-admin-app .oa-cermodal-sugg-label {
+  font-size: 11.5px;
+  color: #64748b;
+  font-weight: 600;
+}
+
+#ocean-admin-app .oa-cermodal-sugg-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid #d9d6fe;
+  background: #f5f3ff;
+  color: #3730a3;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.14s ease, border-color 0.14s ease;
+}
+
+#ocean-admin-app .oa-cermodal-sugg-chip:hover,
+#ocean-admin-app .oa-cermodal-sugg-chip.oa-is-picked {
+  background: #e0e7ff;
+  border-color: #6366f1;
+}
+
+#ocean-admin-app .oa-cermodal-icon-grid {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 7px;
+}
+
+#ocean-admin-app .oa-cermodal-icon-opt {
+  height: 40px;
+  border-radius: 10px;
+  border: 1.5px solid #e2e8f0;
+  background: #f8fafc;
+  font-size: 19px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 0.12s ease, border-color 0.14s ease, background-color 0.14s ease;
+}
+
+#ocean-admin-app .oa-cermodal-icon-opt:hover {
+  border-color: #818cf8;
+  background: #eef2ff;
+}
+
+#ocean-admin-app .oa-cermodal-icon-opt.oa-is-selected {
+  border-color: #4f46e5;
+  background: #e0e7ff;
+  box-shadow: 0 0 0 2px rgba(79, 70, 229, 0.22);
+  transform: scale(1.04);
+}
+
+#ocean-admin-app .oa-cermodal-orient-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 10px;
+}
+
+#ocean-admin-app .oa-cermodal-orient-card {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 11px 12px;
+  border-radius: 12px;
+  border: 1.5px solid #e2e8f0;
+  background: #f8fafc;
+  color: #1e293b;
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+#ocean-admin-app .oa-cermodal-orient-card:hover {
+  border-color: #818cf8;
+  background: #f5f3ff;
+}
+
+#ocean-admin-app .oa-cermodal-orient-card.oa-is-selected {
+  border-color: #4f46e5;
+  background: linear-gradient(135deg, #f3f1ff 0%, #ebfaf7 100%);
+  box-shadow: 0 0 0 2px rgba(79, 70, 229, 0.18);
+}
+
+#ocean-admin-app .oa-cermodal-orient-preview {
+  display: inline-block;
+  border: 2px solid #4f46e5;
+  border-radius: 3px;
+  background: #ffffff;
+  flex-shrink: 0;
+}
+
+#ocean-admin-app .oa-cermodal-orient-preview.oa-orient-portrait {
+  width: 20px;
+  height: 28px;
+}
+
+#ocean-admin-app .oa-cermodal-orient-preview.oa-orient-landscape {
+  width: 28px;
+  height: 20px;
+}
+
+#ocean-admin-app .oa-cermodal-orient-texts {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+#ocean-admin-app .oa-cermodal-orient-texts strong {
+  font-size: 13px;
+  color: #0d0a6e;
+}
+
+#ocean-admin-app .oa-cermodal-orient-texts small {
+  font-size: 11px;
+  color: #64748b;
+}
+
+#ocean-admin-app .oa-cermodal-orient-check {
+  margin-left: auto;
+  color: #4f46e5;
+  flex-shrink: 0;
+}
+
+#ocean-admin-app .oa-cermodal-footer {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 9px;
+  padding-top: 6px;
+  border-top: 1px solid #eceafe;
+}
+
+#ocean-admin-app .oa-cermodal-btn-cancel {
+  padding: 9px 16px;
+  border-radius: 10px;
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: #334155;
+  font-family: inherit;
+  font-size: 13.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+#ocean-admin-app .oa-cermodal-btn-cancel:hover {
+  background: #f1f5f9;
+}
+
+#ocean-admin-app .oa-cermodal-btn-submit {
+  padding: 9px 18px;
+  border-radius: 10px;
+  border: none;
+  background: linear-gradient(135deg, #0d0a6e 0%, #3730a3 100%);
+  color: #ffffff;
+  font-family: inherit;
+  font-size: 13.5px;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: 0 6px 16px rgba(13, 10, 110, 0.24);
+}
+
+#ocean-admin-app .oa-cermodal-btn-submit:hover {
+  filter: brightness(1.08);
+}
+
+/* Eye-Care Soft Nordic Slate-Blue Mode Parity (Rule 15) */
+#ocean-admin-app.oa-theme-eyecare .oa-cer-drop-panel {
+  background: rgba(47, 62, 82, 0.985);
+  border-color: #465a75;
+  color: #e6edf7;
+  box-shadow:
+    0 22px 48px -12px rgba(7, 12, 22, 0.56),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+#ocean-admin-app.oa-theme-eyecare .oa-cer-drop-header {
+  border-bottom-color: #3f526b;
+}
+
+#ocean-admin-app.oa-theme-eyecare .oa-cer-drop-header-title {
+  color: #c7d2fe;
+}
+
+#ocean-admin-app.oa-theme-eyecare .oa-cer-drop-header-count {
+  background: #253243;
+  color: #cbd5e1;
+}
+
+#ocean-admin-app.oa-theme-eyecare .oa-cer-drop-item-btn {
+  color: #e2e8f0;
+}
+
+#ocean-admin-app.oa-theme-eyecare .oa-cer-drop-item-btn:hover:not(.oa-is-selected) {
+  background: #384a62;
+  border-color: #4f6482;
+  color: #ffffff;
+}
+
+#ocean-admin-app.oa-theme-eyecare .oa-cer-drop-item-btn.oa-is-selected {
+  background: linear-gradient(135deg, #43557a 0%, #566896 100%);
+  color: #ffffff;
+}
+
+#ocean-admin-app.oa-theme-eyecare .oa-cer-drop-badge {
+  background: #253243;
+  color: #c7d2fe;
+}
+
+#ocean-admin-app.oa-theme-eyecare .oa-cer-drop-tool-btn {
+  background: #253243;
+  border-color: #465a75;
+  color: #cbd5e1;
+}
+
+#ocean-admin-app.oa-theme-eyecare .oa-cer-drop-tool-btn:hover {
+  background: #3b4d66;
+  color: #ffffff;
+}
+
+#ocean-admin-app.oa-theme-eyecare .oa-cer-drop-tool-btn.oa-tool-danger:hover {
+  background: rgba(220, 38, 38, 0.25);
+  border-color: #f87171;
+  color: #fecaca;
+}
+
+#ocean-admin-app.oa-theme-eyecare .oa-cer-drop-del-confirm {
+  background: rgba(185, 28, 28, 0.22);
+  border-color: rgba(248, 113, 113, 0.45);
+}
+
+#ocean-admin-app.oa-theme-eyecare .oa-cer-drop-del-msg {
+  color: #fecaca;
+}
+
+#ocean-admin-app.oa-theme-eyecare .oa-cer-drop-del-no {
+  background: #253243;
+  border-color: #465a75;
+  color: #e2e8f0;
+}
+
+#ocean-admin-app.oa-theme-eyecare .oa-cer-drop-footer {
+  border-top-color: #3f526b;
+}
+
+#ocean-admin-app.oa-theme-eyecare .oa-cer-drop-add-btn {
+  background: #253243;
+  border-color: #6b7fa3;
+  color: #e6edf7;
+}
+
+#ocean-admin-app.oa-theme-eyecare .oa-cer-drop-add-btn:hover:not(:disabled) {
+  background: #384a62;
+  border-color: #93a7cc;
+}
+
+#ocean-admin-app.oa-theme-eyecare .oa-cermodal-card {
+  background: #2f3e52;
+  border-color: #465a75;
+  color: #e6edf7;
+}
+
+#ocean-admin-app.oa-theme-eyecare .oa-cermodal-header,
+#ocean-admin-app.oa-theme-eyecare .oa-cermodal-footer {
+  border-color: #3f526b;
+}
+
+#ocean-admin-app.oa-theme-eyecare .oa-cermodal-icon-badge {
+  background: #253243;
+  border-color: #465a75;
+}
+
+#ocean-admin-app.oa-theme-eyecare .oa-cermodal-title,
+#ocean-admin-app.oa-theme-eyecare .oa-cermodal-label,
+#ocean-admin-app.oa-theme-eyecare .oa-cermodal-orient-texts strong {
+  color: #f1f5f9;
+}
+
+#ocean-admin-app.oa-theme-eyecare .oa-cermodal-subtitle,
+#ocean-admin-app.oa-theme-eyecare .oa-cermodal-sugg-label,
+#ocean-admin-app.oa-theme-eyecare .oa-cermodal-orient-texts small {
+  color: #9fb0c7;
+}
+
+#ocean-admin-app.oa-theme-eyecare .oa-cermodal-close-btn,
+#ocean-admin-app.oa-theme-eyecare .oa-cermodal-input,
+#ocean-admin-app.oa-theme-eyecare .oa-cermodal-icon-opt,
+#ocean-admin-app.oa-theme-eyecare .oa-cermodal-orient-card,
+#ocean-admin-app.oa-theme-eyecare .oa-cermodal-btn-cancel {
+  background: #253243;
+  border-color: #465a75;
+  color: #e6edf7;
+}
+
+#ocean-admin-app.oa-theme-eyecare .oa-cermodal-sugg-chip {
+  background: #253243;
+  border-color: #4f6482;
+  color: #cbd5e1;
+}
+
+#ocean-admin-app.oa-theme-eyecare .oa-cermodal-icon-opt.oa-is-selected,
+#ocean-admin-app.oa-theme-eyecare .oa-cermodal-orient-card.oa-is-selected {
+  background: #384a62;
+  border-color: #93a7cc;
+}
+
+#ocean-admin-app.oa-theme-eyecare .oa-cermodal-btn-submit {
+  background: linear-gradient(135deg, #43557a 0%, #566896 100%);
+}
+
+/* Mobile Responsive Adjustments (/mp) */
+@media (max-width: 640px) {
+  #ocean-admin-app .oa-cer-drop-item-btn {
+    padding: 11px 12px;
+    font-size: 14px;
+  }
+
+  #ocean-admin-app .oa-cer-drop-add-btn {
+    padding: 11px 12px;
+    font-size: 14px;
+  }
+
+  #ocean-admin-app .oa-cer-drop-tool-btn {
+    width: 34px;
+    height: 34px;
+  }
+
+  #ocean-admin-app .oa-cermodal-backdrop {
+    align-items: flex-end;
+    padding: 0;
+  }
+
+  #ocean-admin-app .oa-cermodal-card {
+    max-width: 100%;
+    border-radius: 18px 18px 0 0;
+  }
+
+  #ocean-admin-app .oa-cermodal-orient-grid {
+    grid-template-columns: 1fr;
+  }
+
+  #ocean-admin-app .oa-cermodal-footer {
+    justify-content: stretch;
+  }
+
+  #ocean-admin-app .oa-cermodal-btn-cancel,
+  #ocean-admin-app .oa-cermodal-btn-submit {
+    flex: 1 1 auto;
+    text-align: center;
+  }
+
+  #ocean-admin-app .oa-cermodal-builtin-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Toolbar-Edge Ceremony Switcher Button (Image 2 position — left edge of Zoom toolbar) */
+#ocean-admin-app .oa-cer-toolbar-switcher {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 12px 6px 13px;
+  border-radius: 999px;
+  border: 1.5px solid rgba(199, 195, 252, 0.42);
+  background: rgba(255, 255, 255, 0.14);
+  color: #ffffff;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease, transform 0.12s ease;
+}
+
+#ocean-admin-app .oa-cer-toolbar-switcher:hover {
+  background: rgba(255, 255, 255, 0.24);
+  border-color: rgba(224, 221, 255, 0.72);
+}
+
+#ocean-admin-app .oa-cer-toolbar-switcher.oa-is-open {
+  background: rgba(255, 255, 255, 0.28);
+  border-color: #dcd8ff;
+  box-shadow: 0 0 0 3px rgba(199, 195, 252, 0.26);
+}
+
+#ocean-admin-app .oa-cer-ts-icon {
+  font-size: 14.5px;
+  line-height: 1;
+}
+
+#ocean-admin-app .oa-cer-ts-label {
+  max-width: 170px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+#ocean-admin-app .oa-cer-ts-chevron {
+  opacity: 0.88;
+  transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+  flex-shrink: 0;
+}
+
+#ocean-admin-app .oa-cer-ts-chevron.oa-is-rotated {
+  transform: rotate(180deg);
+}
+
+#ocean-admin-app .oa-cer-drop-footer.oa-cer-drop-footer-solo {
+  padding-top: 0;
+  border-top: none;
+}
+
+/* Official Built-in Template Quick Cards inside Add Ceremony Modal (for New Years 2027+) */
+#ocean-admin-app .oa-cermodal-builtin-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+}
+
+#ocean-admin-app .oa-cermodal-builtin-card {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 9px 11px;
+  border-radius: 12px;
+  border: 1.5px solid #d5d1fe;
+  background: linear-gradient(135deg, #f5f3ff 0%, #ecf9f6 100%);
+  color: #0d0a6e;
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: transform 0.13s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+#ocean-admin-app .oa-cermodal-builtin-card:hover {
+  border-color: #4f46e5;
+  box-shadow: 0 4px 12px rgba(79, 70, 229, 0.16);
+  transform: translateY(-1px);
+}
+
+#ocean-admin-app .oa-cermodal-builtin-icon {
+  font-size: 18px;
+  line-height: 1;
+  flex-shrink: 0;
+}
+
+#ocean-admin-app .oa-cermodal-builtin-texts {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+#ocean-admin-app .oa-cermodal-builtin-texts strong {
+  font-size: 13px;
+  font-weight: 700;
+  color: #0d0a6e;
+}
+
+#ocean-admin-app .oa-cermodal-builtin-texts small {
+  font-size: 10.5px;
+  color: #475569;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+#ocean-admin-app .oa-cermodal-builtin-plus {
+  margin-left: auto;
+  color: #4f46e5;
+  flex-shrink: 0;
+}
+
+#ocean-admin-app .oa-cermodal-divider {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #64748b;
+}
+
+#ocean-admin-app .oa-cermodal-divider::before,
+#ocean-admin-app .oa-cermodal-divider::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: #e2e8f0;
+}
+
+/* Brand-New Year Empty Ceremony Desk Card (Shows ONLY "+ បន្ថែមបុណ្យ") */
+#ocean-admin-app .oa-cer-empty-desk-wrap {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 56px 20px 68px;
+  min-height: 360px;
+}
+
+#ocean-admin-app .oa-cer-empty-desk-card {
+  width: 100%;
+  max-width: 460px;
+  background: #ffffff;
+  border: 1.5px solid #d7d4fc;
+  border-radius: 20px;
+  padding: 34px 28px 30px;
+  text-align: center;
+  box-shadow: 0 18px 40px -16px rgba(13, 10, 110, 0.16);
+}
+
+#ocean-admin-app .oa-cer-empty-desk-icon {
+  width: 60px;
+  height: 60px;
+  margin: 0 auto 14px;
+  border-radius: 18px;
+  background: linear-gradient(135deg, #f3f1ff 0%, #e6f6f3 100%);
+  border: 1px solid #d5d1fe;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 28px;
+}
+
+#ocean-admin-app .oa-cer-empty-desk-title {
+  margin: 0 0 8px;
+  font-size: 18px;
+  font-weight: 700;
+  color: #0d0a6e;
+}
+
+#ocean-admin-app .oa-cer-empty-desk-desc {
+  margin: 0 0 22px;
+  font-size: 13.5px;
+  line-height: 1.7;
+  color: #475569;
+}
+
+#ocean-admin-app .oa-cer-empty-add-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 11px 24px;
+  border-radius: 12px;
+  border: none;
+  background: linear-gradient(135deg, #0d0a6e 0%, #3730a3 100%);
+  color: #ffffff;
+  font-family: inherit;
+  font-size: 14.5px;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: 0 8px 20px rgba(13, 10, 110, 0.24);
+  transition: transform 0.14s ease, filter 0.15s ease;
+}
+
+#ocean-admin-app .oa-cer-empty-add-btn:hover:not(:disabled) {
+  filter: brightness(1.08);
+  transform: translateY(-1px);
+}
+
+#ocean-admin-app .oa-cer-empty-add-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* Eye-Care Mode Parity for Toolbar Switcher, Builtin Cards & Empty Desk Card (Rule 15) */
+#ocean-admin-app.oa-theme-eyecare .oa-cermodal-builtin-card {
+  background: #253243;
+  border-color: #465a75;
+  color: #e6edf7;
+}
+
+#ocean-admin-app.oa-theme-eyecare .oa-cermodal-builtin-card:hover {
+  background: #384a62;
+  border-color: #93a7cc;
+}
+
+#ocean-admin-app.oa-theme-eyecare .oa-cermodal-builtin-texts strong {
+  color: #f1f5f9;
+}
+
+#ocean-admin-app.oa-theme-eyecare .oa-cermodal-builtin-texts small,
+#ocean-admin-app.oa-theme-eyecare .oa-cermodal-divider {
+  color: #9fb0c7;
+}
+
+#ocean-admin-app.oa-theme-eyecare .oa-cermodal-builtin-plus {
+  color: #c7d2fe;
+}
+
+#ocean-admin-app.oa-theme-eyecare .oa-cermodal-divider::before,
+#ocean-admin-app.oa-theme-eyecare .oa-cermodal-divider::after {
+  background: #3f526b;
+}
+
+#ocean-admin-app.oa-theme-eyecare .oa-cer-empty-desk-card {
+  background: #2f3e52;
+  border-color: #465a75;
+  color: #e6edf7;
+}
+
+#ocean-admin-app.oa-theme-eyecare .oa-cer-empty-desk-icon {
+  background: #253243;
+  border-color: #465a75;
+}
+
+#ocean-admin-app.oa-theme-eyecare .oa-cer-empty-desk-title {
+  color: #f1f5f9;
+}
+
+#ocean-admin-app.oa-theme-eyecare .oa-cer-empty-desk-desc {
+  color: #b4c3d8;
+}
+
+#ocean-admin-app.oa-theme-eyecare .oa-cer-empty-add-btn {
+  background: linear-gradient(135deg, #43557a 0%, #566896 100%);
+}
+
+@media (max-width: 640px) {
+  #ocean-admin-app .oa-cermodal-builtin-grid {
+    grid-template-columns: 1fr;
+  }
+
+  #ocean-admin-app .oa-cer-toolbar-switcher {
+    padding: 5px 10px 5px 11px;
+    font-size: 12.5px;
+  }
+
+  #ocean-admin-app .oa-cer-empty-desk-wrap {
+    padding: 28px 14px 40px;
+    min-height: 280px;
+  }
+}
+
+/* ============================================================================
+   2-BASKET GEMINI KEY & MODEL HEALTH STATUS BAR (Light + Eye-Care + Mobile/PC)
+   ============================================================================ */
+#ocean-admin-app .oa-2b-wrap {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px dashed rgba(99, 102, 241, 0.25);
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+#ocean-admin-app .oa-2b-top-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+#ocean-admin-app .oa-2b-pills {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+#ocean-admin-app .oa-2b-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+#ocean-admin-app .oa-2b-pill.oa-2b-healthy {
+  background: #ecfdf5;
+  color: #065f46;
+  border: 1px solid #a7f3d0;
+}
+
+#ocean-admin-app .oa-2b-pill.oa-2b-quarantine {
+  background: #fffbeb;
+  color: #92400e;
+  border: 1px solid #fde68a;
+}
+
+#ocean-admin-app .oa-2b-pill.oa-2b-models {
+  background: #eef2ff;
+  color: #3730a3;
+  border: 1px solid #c7d2fe;
+}
+
+#ocean-admin-app .oa-2b-check-btn {
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid #818cf8;
+  background: #eef2ff;
+  color: #312e81;
+  font-family: inherit;
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 0.14s ease, border-color 0.14s ease;
+}
+
+#ocean-admin-app .oa-2b-check-btn:hover:not(:disabled) {
+  background: #e0e7ff;
+  border-color: #4f46e5;
+}
+
+#ocean-admin-app .oa-2b-check-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+#ocean-admin-app .oa-2b-key-chips {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+
+#ocean-admin-app .oa-2b-chip {
+  font-size: 10.5px;
+  font-weight: 600;
+  padding: 2px 7px;
+  border-radius: 7px;
+  white-space: nowrap;
+}
+
+#ocean-admin-app .oa-2b-chip.oa-chip-ok {
+  background: #f0fdf4;
+  color: #166534;
+  border: 1px solid #bbf7d0;
+}
+
+#ocean-admin-app .oa-2b-chip.oa-chip-lock {
+  background: #fef2f2;
+  color: #991b1b;
+  border: 1px solid #fecaca;
+}
+
+#ocean-admin-app.oa-theme-eyecare .oa-2b-wrap {
+  border-top-color: #465a75;
+}
+
+#ocean-admin-app.oa-theme-eyecare .oa-2b-pill.oa-2b-healthy,
+#ocean-admin-app.oa-theme-eyecare .oa-2b-chip.oa-chip-ok {
+  background: rgba(16, 185, 129, 0.16);
+  color: #a7f3d0;
+  border-color: rgba(16, 185, 129, 0.36);
+}
+
+#ocean-admin-app.oa-theme-eyecare .oa-2b-pill.oa-2b-quarantine,
+#ocean-admin-app.oa-theme-eyecare .oa-2b-chip.oa-chip-lock {
+  background: rgba(245, 158, 11, 0.16);
+  color: #fde68a;
+  border-color: rgba(245, 158, 11, 0.36);
+}
+
+#ocean-admin-app.oa-theme-eyecare .oa-2b-pill.oa-2b-models,
+#ocean-admin-app.oa-theme-eyecare .oa-2b-check-btn {
+  background: #253243;
+  color: #c7d2fe;
+  border-color: #4f6482;
+}
+
+/* ============================================================================
+   A4 TOOLBAR EXPORT ACTIONS (PC: Word | Excel | PDF | Print, Mobile: PDF | Print)
+   + 60fps Pinch-to-Zoom Viewport Support (Rule 8, Rule 15, Rule 16)
+   ============================================================================ */
+#ocean-admin-app .oa-a4-desk-left-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+#ocean-admin-app .oa-a4-desk-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-left: auto;
+}
+
+#ocean-admin-app .oa-btn-matte-word {
+  background: #2b579a;
+}
+
+#ocean-admin-app .oa-btn-matte-excel {
+  background: #1f6f4a;
+}
+
+#ocean-admin-app .oa-btn-matte-telegram {
+  background: #0284c7;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+#ocean-admin-app .oa-btn-matte-telegram.oa-is-open {
+  filter: brightness(1.08);
+  box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.45);
+}
+
+#ocean-admin-app .oa-btn-matte-telegram .oa-tg-caret {
+  font-size: 10px;
+  opacity: 0.9;
+  line-height: 1;
+}
+
+#ocean-admin-app.oa-theme-eyecare .oa-btn-matte-word {
+  background: #3b5578;
+}
+
+#ocean-admin-app.oa-theme-eyecare .oa-btn-matte-excel {
+  background: #2e5d52;
+}
+
+#ocean-admin-app.oa-theme-eyecare .oa-btn-matte-telegram {
+  background: #2d627d;
+}
+
+/* Telegram Format Picker Popover (Light & Eye-Care Dark Mode — PC & Mobile) */
+#ocean-admin-app .oa-tg-popover {
+  position: fixed;
+  z-index: 1400;
+  width: 248px;
+  background: #ffffff;
+  color: #0f172a;
+  border: 1px solid #cbd5e1;
+  border-radius: 14px;
+  box-shadow: 0 14px 36px rgba(15, 23, 42, 0.22);
+  padding: 6px;
+  font-family: 'Khmer OS Siemreap', 'Battambang', sans-serif;
+}
+
+#ocean-admin-app .oa-tg-popover-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 6px 8px 8px;
+  font-size: 12px;
+  font-weight: 700;
+  color: #334155;
+  border-bottom: 1px solid #e2e8f0;
+  margin-bottom: 4px;
+}
+
+#ocean-admin-app .oa-tg-status-pill {
+  font-size: 10.5px;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+#ocean-admin-app .oa-tg-status-pill.oa-tg-ok {
+  background: #dcfce7;
+  color: #166534;
+}
+
+#ocean-admin-app .oa-tg-status-pill.oa-tg-warn {
+  background: #fef3c7;
+  color: #92400e;
+}
+
+#ocean-admin-app .oa-tg-menu-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 9px;
+  border: none;
+  border-radius: 10px;
+  background: transparent;
+  color: #0f172a;
+  text-align: left;
+  cursor: pointer;
+  font-family: inherit;
+  transition: background 0.14s ease;
+}
+
+#ocean-admin-app .oa-tg-menu-item:hover {
+  background: #f1f5f9;
+}
+
+#ocean-admin-app .oa-tg-item-icon {
+  font-size: 16px;
+  line-height: 1;
+  flex-shrink: 0;
+}
+
+#ocean-admin-app .oa-tg-item-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+#ocean-admin-app .oa-tg-item-text strong {
+  font-size: 12.5px;
+  font-weight: 700;
+  line-height: 1.35;
+}
+
+#ocean-admin-app .oa-tg-item-text small {
+  font-size: 10.5px;
+  color: #64748b;
+  line-height: 1.3;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+#ocean-admin-app .oa-tg-menu-divider {
+  height: 1px;
+  background: #e2e8f0;
+  margin: 5px 6px;
+}
+
+/* Telegram Bot Setup Modal */
+#ocean-admin-app .oa-tg-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1500;
+  background: rgba(15, 23, 42, 0.56);
+  backdrop-filter: blur(3px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 14px;
+}
+
+#ocean-admin-app .oa-tg-modal-card {
+  width: 100%;
+  max-width: 470px;
+  max-height: 90vh;
+  overflow-y: auto;
+  background: #ffffff;
+  color: #0f172a;
+  border: 1px solid #cbd5e1;
+  border-radius: 18px;
+  box-shadow: 0 22px 50px rgba(15, 23, 42, 0.3);
+  padding: 18px 20px;
+  font-family: 'Khmer OS Siemreap', 'Battambang', sans-serif;
+}
+
+#ocean-admin-app .oa-tg-modal-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+#ocean-admin-app .oa-tg-modal-header h3 {
+  margin: 0;
+  font-size: 15.5px;
+  font-weight: 700;
+  color: #0f172a;
+}
+
+#ocean-admin-app .oa-tg-modal-header p {
+  margin: 3px 0 0;
+  font-size: 12px;
+  color: #64748b;
+}
+
+#ocean-admin-app .oa-tg-modal-close {
+  border: none;
+  background: #f1f5f9;
+  color: #475569;
+  width: 30px;
+  height: 30px;
+  border-radius: 999px;
+  cursor: pointer;
+  font-size: 14px;
+  flex-shrink: 0;
+}
+
+#ocean-admin-app .oa-tg-banner-ok {
+  background: #ecfdf5;
+  color: #065f46;
+  border: 1px solid #a7f3d0;
+  border-radius: 10px;
+  padding: 8px 10px;
+  font-size: 12px;
+  margin-bottom: 12px;
+}
+
+#ocean-admin-app .oa-tg-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+#ocean-admin-app .oa-tg-field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #1e293b;
+}
+
+#ocean-admin-app .oa-tg-input-row {
+  display: flex;
+  gap: 6px;
+}
+
+#ocean-admin-app .oa-tg-input-row input {
+  flex: 1;
+  min-width: 0;
+  padding: 8px 10px;
+  border: 1px solid #cbd5e1;
+  border-radius: 10px;
+  font-size: 13px;
+  font-family: inherit;
+  background: #ffffff;
+  color: #0f172a;
+  outline: none;
+}
+
+#ocean-admin-app .oa-tg-input-row input:focus {
+  border-color: #0284c7;
+  box-shadow: 0 0 0 2px rgba(2, 132, 199, 0.16);
+}
+
+#ocean-admin-app .oa-tg-mini-btn,
+#ocean-admin-app .oa-tg-detect-btn {
+  border: 1px solid #cbd5e1;
+  background: #f8fafc;
+  color: #0f172a;
+  border-radius: 10px;
+  padding: 0 10px;
+  font-size: 12px;
+  font-weight: 700;
+  font-family: inherit;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+#ocean-admin-app .oa-tg-detect-btn {
+  background: #e0f2fe;
+  border-color: #7dd3fc;
+  color: #0369a1;
+}
+
+#ocean-admin-app .oa-tg-help {
+  font-weight: 400;
+  font-size: 11px;
+  color: #64748b;
+  line-height: 1.45;
+}
+
+#ocean-admin-app .oa-tg-detected-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  padding: 8px 10px;
+}
+
+#ocean-admin-app .oa-tg-detected-title {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #334155;
+}
+
+#ocean-admin-app .oa-tg-chat-chip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 10px;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  background: #ffffff;
+  color: #0f172a;
+  font-family: inherit;
+  font-size: 12.5px;
+  cursor: pointer;
+  text-align: left;
+}
+
+#ocean-admin-app .oa-tg-chat-chip.oa-is-active {
+  border-color: #0284c7;
+  background: #e0f2fe;
+  color: #0c4a6e;
+  font-weight: 700;
+}
+
+#ocean-admin-app .oa-tg-chat-chip code {
+  font-size: 11px;
+  opacity: 0.78;
+}
+
+#ocean-admin-app .oa-tg-feedback {
+  border-radius: 10px;
+  padding: 8px 10px;
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+#ocean-admin-app .oa-tg-fb-ok {
+  background: #ecfdf5;
+  color: #065f46;
+  border: 1px solid #a7f3d0;
+}
+
+#ocean-admin-app .oa-tg-fb-err {
+  background: #fef2f2;
+  color: #991b1b;
+  border: 1px solid #fecaca;
+}
+
+#ocean-admin-app .oa-tg-fb-info {
+  background: #eff6ff;
+  color: #1e40af;
+  border: 1px solid #bfdbfe;
+}
+
+#ocean-admin-app .oa-tg-modal-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-top: 4px;
+}
+
+#ocean-admin-app .oa-tg-save-btn {
+  border: none;
+  background: #0284c7;
+  color: #ffffff;
+  padding: 8px 14px;
+  border-radius: 10px;
+  font-size: 12.5px;
+  font-weight: 700;
+  font-family: inherit;
+  cursor: pointer;
+}
+
+#ocean-admin-app .oa-tg-cancel-btn {
+  border: 1px solid #cbd5e1;
+  background: #f8fafc;
+  color: #334155;
+  padding: 8px 12px;
+  border-radius: 10px;
+  font-size: 12.5px;
+  font-weight: 700;
+  font-family: inherit;
+  cursor: pointer;
+}
+
+#ocean-admin-app .oa-tg-clear-btn {
+  border: 1px solid #fecaca;
+  background: #fef2f2;
+  color: #b91c1c;
+  padding: 7px 10px;
+  border-radius: 10px;
+  font-size: 12px;
+  font-weight: 700;
+  font-family: inherit;
+  cursor: pointer;
+}
+
+/* Floating Toast */
+#ocean-admin-app .oa-tg-toast {
+  position: fixed;
+  right: 18px;
+  bottom: 20px;
+  z-index: 1600;
+  max-width: min(420px, calc(100vw - 28px));
+  padding: 11px 15px;
+  border-radius: 12px;
+  font-size: 13px;
+  font-weight: 700;
+  box-shadow: 0 12px 30px rgba(15, 23, 42, 0.28);
+  font-family: 'Khmer OS Siemreap', 'Battambang', sans-serif;
+}
+
+#ocean-admin-app .oa-tg-toast-success {
+  background: #065f46;
+  color: #ffffff;
+}
+
+#ocean-admin-app .oa-tg-toast-error {
+  background: #991b1b;
+  color: #ffffff;
+}
+
+/* Eye-Care Dark Mode Parity for Telegram Popover & Modal (Rule 15) */
+#ocean-admin-app.oa-theme-eyecare .oa-tg-popover,
+#ocean-admin-app.oa-theme-eyecare .oa-tg-modal-card {
+  background: #2f3e52;
+  color: #e2e8f0;
+  border-color: #42556f;
+}
+
+#ocean-admin-app.oa-theme-eyecare .oa-tg-popover-head,
+#ocean-admin-app.oa-theme-eyecare .oa-tg-modal-header h3,
+#ocean-admin-app.oa-theme-eyecare .oa-tg-field,
+#ocean-admin-app.oa-theme-eyecare .oa-tg-detected-title {
+  color: #f1f5f9;
+  border-color: #42556f;
+}
+
+#ocean-admin-app.oa-theme-eyecare .oa-tg-modal-header p,
+#ocean-admin-app.oa-theme-eyecare .oa-tg-item-text small,
+#ocean-admin-app.oa-theme-eyecare .oa-tg-help {
+  color: #94a3b8;
+}
+
+#ocean-admin-app.oa-theme-eyecare .oa-tg-menu-item {
+  color: #f1f5f9;
+}
+
+#ocean-admin-app.oa-theme-eyecare .oa-tg-menu-item:hover {
+  background: #3a4c64;
+}
+
+#ocean-admin-app.oa-theme-eyecare .oa-tg-menu-divider {
+  background: #42556f;
+}
+
+#ocean-admin-app.oa-theme-eyecare .oa-tg-input-row input,
+#ocean-admin-app.oa-theme-eyecare .oa-tg-detected-list,
+#ocean-admin-app.oa-theme-eyecare .oa-tg-chat-chip {
+  background: #253243;
+  color: #f1f5f9;
+  border-color: #42556f;
+}
+
+#ocean-admin-app.oa-theme-eyecare .oa-tg-chat-chip.oa-is-active {
+  background: #2d5570;
+  border-color: #38bdf8;
+  color: #e0f2fe;
+}
+
+#ocean-admin-app.oa-theme-eyecare .oa-tg-mini-btn,
+#ocean-admin-app.oa-theme-eyecare .oa-tg-cancel-btn,
+#ocean-admin-app.oa-theme-eyecare .oa-tg-modal-close {
+  background: #253243;
+  color: #e2e8f0;
+  border-color: #42556f;
+}
+
+#ocean-admin-app.oa-theme-eyecare .oa-tg-detect-btn {
+  background: #264860;
+  border-color: #3b7699;
+  color: #bae6fd;
+}
+
+#ocean-admin-app.oa-theme-eyecare .oa-tg-save-btn {
+  background: #2d627d;
+}
+
+#ocean-admin-app .oa-a4-viewport.oa-is-pinch-zoomed {
+  align-items: flex-start;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+/* Mobile (/m): Hide Word & Excel buttons, keep ONLY PDF -> Print at far-right end */
+@media (max-width: 1080px) {
+  #ocean-admin-app .oa-pc-only-btn {
+    display: none !important;
+  }
+
+  #ocean-admin-app .oa-a4-viewport {
+    touch-action: pan-x pan-y;
+  }
+}
+
 @media print {
-  body * {
-    visibility: hidden;
-  }
-
-  .admin-a4-page-sheet,
-  .admin-a4-page-sheet * {
-    visibility: visible;
-  }
-
-  .admin-a4-page-sheet {
-    position: absolute;
-    left: 0;
-    top: 0;
-    box-shadow: none !important;
+  html,
+  body {
+    background: #ffffff !important;
+    color: #000000 !important;
     margin: 0 !important;
+    padding: 0 !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
   }
 
+  #ocean-admin-app,
+  #ocean-admin-app.oa-theme-eyecare {
+    background: #ffffff !important;
+    color: #000000 !important;
+    min-height: 0 !important;
+    padding: 0 !important;
+  }
+
+  /* Completely remove non-printable chrome so paper starts at y=0 and multi-page flows cleanly */
+  #ocean-admin-app .oa-top-banner,
+  #ocean-admin-app .oa-sub-nav-bar,
+  #ocean-admin-app .oa-a4-desk-toolbar,
+  #ocean-admin-app .oa-a4-top-bar-dock,
+  #ocean-admin-app .oa-a4-edge-slot,
+  #ocean-admin-app .oa-a4-edge-top-pair,
+  #ocean-admin-app .admin-a4-measure-probe,
   .oa-no-print,
   .admin-a4-page-sheet .oa-no-print {
     display: none !important;
     visibility: hidden !important;
+  }
+
+  #ocean-admin-app .oa-workspace-wrap,
+  #ocean-admin-app .oa-split-layout,
+  #ocean-admin-app .oa-a4-desk-panel,
+  #ocean-admin-app .oa-a4-viewport {
+    display: block !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    width: auto !important;
+    max-width: none !important;
+    background: #ffffff !important;
+    border: none !important;
+    box-shadow: none !important;
+    overflow: visible !important;
+    position: static !important;
+  }
+
+  /* CRITICAL Mobile & Narrow PC Fix: Remove scale(...) transform so printed A4 is 100% full size */
+  #ocean-admin-app .oa-a4-scaler-box {
+    transform: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    width: auto !important;
+    position: static !important;
+  }
+
+  .admin-a4-page-sheet tr.oa-donor-jump-highlight td {
+    background-color: transparent !important;
+    animation: none !important;
+  }
+
+  .admin-a4-page-sheet,
+  .admin-a4-page-sheet * {
+    visibility: visible !important;
+  }
+
+  .admin-a4-page-sheet {
+    position: static !important;
+    box-shadow: none !important;
+    margin: 0 !important;
+    padding: 0 1px !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    min-height: 0 !important;
+    box-sizing: border-box !important;
+    background: #ffffff !important;
+    color: #000000 !important;
+  }
+
+  .admin-a4-page-sheet.oa-portrait,
+  .admin-a4-page-sheet.oa-landscape,
+  .admin-a4-page-sheet.oa-landscape.oa-excel-budget-sheet,
+  .admin-a4-page-sheet.oa-portrait.oa-excel-budget-sheet {
+    padding: 0 1px !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    min-height: 0 !important;
+  }
+
+  /* NEVER repeat table header (<thead>) or footer (<tfoot>) on Page 2..N in Print Preview */
+  .admin-a4-page-sheet thead,
+  .admin-a4-page-sheet tfoot,
+  .printable-document thead,
+  .printable-document tfoot {
+    display: table-row-group !important;
+  }
+
+  /* Native vector print table borders: guarantees ALL 4 sides (left, right, top of Page 2+, bottom)
+     are crisp and closed identically to PDF with zero dropped right border on the last column */
+  .admin-a4-page-sheet table,
+  .printable-document table {
+    width: 100% !important;
+    border-collapse: collapse !important;
+    border-spacing: 0 !important;
+    border: 0.6pt solid #4b5563 !important;
+  }
+
+  .admin-a4-page-sheet th,
+  .admin-a4-page-sheet td,
+  .printable-document th,
+  .printable-document td {
+    border: 0.6pt solid #4b5563 !important;
+  }
+
+  .admin-a4-page-sheet tr {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  body.oa-print-single-mode .admin-a4-page-sheet:not(.oa-print-target),
+  body.oa-print-single-mode .admin-a4-page-sheet:not(.oa-print-target) * {
+    display: none !important;
+    visibility: hidden !important;
+  }
+
+  .admin-a4-page-sheet .oa-inline-paper-editable {
+    background: transparent !important;
+    box-shadow: none !important;
+    padding: 0 !important;
   }
 }

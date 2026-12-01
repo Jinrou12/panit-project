@@ -93,6 +93,11 @@
 - **ស្តង់ដារក្បាច់រដ្ឋបាល (`Tacteing "3"`)**: ក្បាច់បន្ទាត់បែងចែកក្រោមបាវចនា «ជាតិ សាសនា ព្រះមហាក្សត្រ» និងក្បាលស្ថាប័ន ត្រូវប្រើក្បាច់ `Tacteing "3"` ដែលស៊ីមេទ្រី ១០០% និងធានាច្បាស់ដូចគ្នាទាំងលើអេក្រង់, ពេលព្រីន និងពេលទាញយក PDF (WYSIWYG)។
 - **ភាពស៊ីគ្នាជាមួយ Word / Excel លើ PC**: រក្សាឯកសារ `Tacteing.ttf` ដើមក្នុងថត `public/fonts/` ជានិច្ច ដើម្បីងាយស្រួលដំឡើងលើ Windows PC សម្រាប់កម្មវិធី Word, Excel និង PowerPoint ផងដែរ។
 
+### ១៩. ខែលការពារប្រព័ន្ធស្កេនខ្មែរ និងប្រព័ន្ធកន្ត្រក ២ (`khmer-ocr-scan` Guard)
+- **អនុវត្តតាម Skill `khmer-ocr-scan`** (`.agents/skills/khmer-ocr-scan/SKILL.md`) ជានិច្ចពេលកែមុខងារស្កេន៖ បំបែកបន្ទប់ Prompt ដាច់ដោយឡែករវាង **បុង/ក្រដាសដៃ** (`parseReceiptImageWithGemini`, `MEDIUM`) និង **បញ្ជីសប្បុរសជនវែងៗ** (`parseDonorListImageWithGemini`, ២ កំណាត់លើ/ក្រោម + `LOW` មិនជាប់ Timeout)។
+- **ប្រព័ន្ធកន្ត្រក ២ + Auto-Heal (`geminiKeyMonitor.js` + `/api/key-health`)**៖ បែងចែក Model & API Key ជា កន្ត្រក ១ (`🟢 Healthy`, Round-Robin) និង កន្ត្រក ២ (`🔒 Quarantined`, Auto-Heal 65s/30m/90s)។
+- **សុវត្ថិភាព Vercel & Key**៖ ហាមដាក់ `if (!apiKey) return;` រារាំងការហៅ Vercel Serverless Proxy (`/api/gemini`) និងហាមដាក់ API Key ពិតចូលកូដ Git (ដាក់តែក្នុង `.env.local` ឬ Vercel Environment Variable `GEMINI_API_KEYS` ប៉ុណ្ណោះ)។
+
 ---
 
 ## កិច្ចព្រមព្រៀងពាក្យបញ្ជាកាត់ (Slash Commands Agreement)
@@ -114,8 +119,8 @@
 
 ## ស្ថានភាពបច្ចុប្បន្ន និងកិច្ចការត្រូវបន្ត (Active Session Milestone)
 * **គោលការណ៍ Rolling Snapshot**: ផ្នែកនេះត្រូវតែប្រើប្រព័ន្ធ **In-Place Overwrite** រក្សាត្រឹមតែ ៣-៤ បន្ទាត់សង្ខេបចុងក្រោយ (ហាម append logs នាំឱ្យឯកសាររីកធំ)។
-* **កាលបរិច្ឆេទ**: 2026-11-29
-* **គម្រោង**: Phanit Project — ប្រព័ន្ធរដ្ឋបាល និងគ្រប់គ្រងថវិកា វត្តខេមវ័ន (បឹងស្នាយ) ក្រុងកំពង់ចាម (Royal Midnight Navy `#0d0a6e` & Periwinkle Lavender `#9c94fa` Fintech UX/UI)
-* **ស្ថានភាព**: គ្រប់ឯកសារទាំង ៩ ជា Paper-First Inline Editing + **📇 ស្កេន** ទន្ទឹម `ស្នើសុំថវិកា` + Tab មេទី ៤ **📊 ស្ថិតិរួម** ទម្រង់ **Ann Klee** (៣ ផ្នែកធំ + PeriodDropdown + ស្វែងរក/ចម្រោះ + Export Excel) ជាមួយ **ខ្សែតារាងពេញលេញ Row & Column Gridlines** លើគ្រប់តារាងទាំង ៧ ទាំង PC និង Mobile (`/mp`, Light & Eye-Care)។
-* **ការងារបន្ទាប់**: រង់ចាំអ្នកប្រើប្រាស់ពិនិត្យផ្ទៀងផ្ទាត់ខ្សែតារាងថ្មីលើ PC និងទូរសព្ទ ឬសំណើបន្ថែម។
+* **កាលបរិច្ឆេទ**: 2026-12-01
+* **គម្រោង**: Phanit Project — ប្រព័ន្ធរដ្ឋបាល និងគ្រប់គ្រងថវិកា វត្តខេមវ័ន (បឹងស្នាយ) ក្រុងកំពង់ចាម (Royal Midnight Navy `#0d0a6e` & Periwinkle Lavender `#9c94fa`)
+* **ស្ថានភាព**: ម៉ឺនុយ **ពិធីបុណ្យ** ជា 1-Click លោតចូលបុណ្យតាមរដូវកាល + Dropdown បញ្ឈរនៅគែមឆ្វេងរបារ Zoom (ថ្មីនៅលើ, ឆ្នាំថ្មី `2027+` បង្ហាញតែ `+ បន្ថែមបុណ្យ`) + ម៉ាស៊ីនស្កេនខ្មែរ ២ បន្ទប់ដាច់ដោយឡែក (`parseReceiptImageWithGemini` & `parseDonorListImageWithGemini` ២ កំណាត់ 6.8s) + **ប្រព័ន្ធកន្ត្រក ២ + Auto-Heal (6 API Keys + `/api/key-health`)** + Skill `khmer-ocr-scan` (Global + Workspace) ផ្ទៀងផ្ទាត់ `vite build` ជោគជ័យ (`/mp`)។
+* **ការងារបន្ទាប់**: សាកល្បងផ្ទាល់លើ Browser (`https://localhost:5176/`) និងបន្ថែម `GEMINI_API_KEYS` លើ Vercel Settings ពេល Deploy។
 

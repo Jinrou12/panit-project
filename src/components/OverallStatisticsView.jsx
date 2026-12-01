@@ -1,32 +1,48 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
+  ArrowRight,
   Calendar,
   CalendarRange,
   Check,
   ChevronDown,
   ChevronUp,
   FileSpreadsheet,
+  FileText,
+  Plus,
   Printer,
+  RefreshCw,
   Scale,
   Search,
   Sparkles,
+  Trash2,
   TrendingDown,
   TrendingUp,
   Users,
-  Wallet
+  Wallet,
+  X
 } from 'lucide-react';
 import {
+  ADMIN_LETTER_TYPES,
   ALL_EXPENSE_CATEGORIES,
-  buildDetailedSummary,
-  exportTableToExcelCsv
+  buildDetailedSummary
 } from '../utils/statisticsBuilder';
+import { exportStatisticsToExcelXlsx, printStatisticsPage } from '../utils/pdfExporter';
 import {
   formatRiel,
   formatUsd,
   formatVoucherNo,
   toKhmerDigits
 } from '../utils/khmerUtils';
+import { getTodayDDMMYYYY } from '../utils/khmerCalendar';
+import {
+  CEREMONY_ALL_TRANSFER_ID,
+  findCeremonyLedgerTransfers,
+  getAdminDocFingerprint,
+  getAutoTransferTargetMonth,
+  upsertCeremonyBalanceToMonthlyLedger
+} from '../utils/yearDataManager';
+import RoyalPopoverSelect from './RoyalPopoverSelect';
 import '../styles/statisticsDetailed.css';
 
 /**
@@ -294,19 +310,116 @@ function StatsPeriodDropdown({
   );
 }
 
+/**
+ * Clean Inline Year Dropdown List (📅 ឆ្នាំ ២០២៦ ▾ -> vertical list of all years)
+ */
+function StatsYearDropdown({
+  yearsOrder = [],
+  activeYear = '2026',
+  activeYearKh = '២០២៦',
+  onSelectYear,
+  onOpenYearPortal
+}) {
+  const [open, setOpen] = useState(false);
+  const wrapRef = useRef(null);
+
+  useEffect(() => {
+    if (!open) return undefined;
+    const onDocDown = (e) => {
+      if (wrapRef.current && !wrapRef.current.contains(e.target)) {
+        setOpen(false);
+      }
+    };
+    const onKey = (e) => {
+      if (e.key === 'Escape') setOpen(false);
+    };
+    document.addEventListener('mousedown', onDocDown);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('mousedown', onDocDown);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [open]);
+
+  const sortedYearsDesc = [...yearsOrder].sort((a, b) => Number(b) - Number(a));
+  const latestYear = sortedYearsDesc[0] || activeYear;
+
+  return (
+    <div ref={wrapRef} className="oa-ak-year-wrap">
+      <button
+        type="button"
+        className={`oa-ak-year-btn ${open ? 'oa-is-open' : ''}`}
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        onClick={() => setOpen((v) => !v)}
+        title="ជ្រើសរើសឆ្នាំ"
+      >
+        <span>📅 ឆ្នាំ {activeYearKh}</span>
+        <ChevronDown size={14} className={`oa-ak-chevron ${open ? 'oa-is-open' : ''}`} />
+      </button>
+
+      {open && (
+        <div className="oa-ak-year-menu" role="listbox" aria-label="បញ្ជីឆ្នាំ">
+          <div className="oa-ak-year-menu-head">ជ្រើសរើសឆ្នាំ</div>
+          <div className="oa-ak-year-list">
+            {sortedYearsDesc.map((yr) => {
+              const isSelected = String(yr) === String(activeYear);
+              const isLatest = String(yr) === String(latestYear);
+              return (
+                <button
+                  key={yr}
+                  type="button"
+                  role="option"
+                  aria-selected={isSelected}
+                  className={`oa-ak-year-item ${isSelected ? 'oa-is-selected' : ''}`}
+                  onClick={() => {
+                    if (onSelectYear) onSelectYear(String(yr));
+                    setOpen(false);
+                  }}
+                >
+                  <span className="oa-ak-year-item-left">
+                    <span>ឆ្នាំ {toKhmerDigits(yr)}</span>
+                    {isLatest && <span className="oa-ak-year-latest-tag">បច្ចុប្បន្ន</span>}
+                  </span>
+                  {isSelected && <Check size={14} />}
+                </button>
+              );
+            })}
+          </div>
+          {onOpenYearPortal && (
+            <button
+              type="button"
+              className="oa-ak-year-manage-btn"
+              onClick={() => {
+                setOpen(false);
+                onOpenYearPortal();
+              }}
+            >
+              + បង្កើត / គ្រប់គ្រងឆ្នាំថ្មី...
+            </button>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
 export default function OverallStatisticsView({
   multiYearState,
   isHistoricalLocked,
+  mutateActiveYearState,
+  onSelectYear,
   onOpenYearPortal,
   onJumpToMonth,
   onSelectSubTab,
   onResetRealData
 }) {
-  // 0. Top-Level 3 Simple Sections
-  const [sectionMode, setSectionMode] = useState('finance'); // 'finance' | 'ceremonies' | 'persons'
+  // 0. Top-Level 3 Simple Sections ('finance' | 'ceremonies' | 'admin')
+  const [sectionMode, setSectionMode] = useState('finance');
 
-  // 1. Clean Summary vs Details Sub-View Toggles (Prevents long 2-table vertical clutter)
-  const [financeSubView, setFinanceSubView] = useState('summary'); // 'summary' | 'details'
+  // 1. Clean Sub-View Toggles inside each Section
+  // Finance: 'summary' (តាមខែ) | 'details' (បញ្ជីលម្អិត) | 'expenses' (ប្រភេទចំណាយ & អ្នកទទួលបន្ទុក)
+  const [financeSubView, setFinanceSubView] = useState('summary');
   const [ceremonySubView, setCeremonySubView] = useState('summary'); // 'summary' | 'details'
   const [personsSubView, setPersonsSubView] = useState('categories'); // 'categories' | 'persons'
 
@@ -319,10 +432,27 @@ export default function OverallStatisticsView({
   const [financeCatFilter, setFinanceCatFilter] = useState('all');
   const [financeSearch, setFinanceSearch] = useState('');
 
-  // 4. Ceremonies Filters
+  // 4. Ceremonies Filters & Auto-Transfer Feedback Toast
   const [ceremonyFilter, setCeremonyFilter] = useState('all');
+  const [ceremonyTypeFilter, setCeremonyTypeFilter] = useState('all'); // 'all' | 'income' | 'expense'
   const [ceremonySearch, setCeremonySearch] = useState('');
   const [ceremonyVisibleLimit, setCeremonyVisibleLimit] = useState(80);
+  const [ceremonyTransferToast, setCeremonyTransferToast] = useState(null);
+  const transferToastTimerRef = useRef(null);
+
+  useEffect(() => {
+    return () => {
+      if (transferToastTimerRef.current) clearTimeout(transferToastTimerRef.current);
+    };
+  }, []);
+
+  const showCeremonyTransferToast = (toastObj) => {
+    if (transferToastTimerRef.current) clearTimeout(transferToastTimerRef.current);
+    setCeremonyTransferToast(toastObj);
+    transferToastTimerRef.current = setTimeout(() => {
+      setCeremonyTransferToast(null);
+    }, 8000);
+  };
 
   // 5. Responsible Persons & Categories Filters + Mountain/Graph Stage Mode
   const [expenseStageMode, setExpenseStageMode] = useState('mountain'); // 'mountain' | 'graph'
@@ -332,7 +462,20 @@ export default function OverallStatisticsView({
   const [personSearch, setPersonSearch] = useState('');
   const [expandedPerson, setExpandedPerson] = useState(null);
 
-  // 6. Safe 2-step reset confirm
+  // 6. Administrative Letters Filters & Inline Add Form
+  const [adminTypeFilter, setAdminTypeFilter] = useState('all');
+  const [adminSearch, setAdminSearch] = useState('');
+  const [showAddAdminForm, setShowAddAdminForm] = useState(false);
+  const [adminDraft, setAdminDraft] = useState(() => ({
+    letterType: 'transfer_authority',
+    date: getTodayDDMMYYYY(),
+    docNo: '',
+    personName: '',
+    subject: '',
+    note: ''
+  }));
+
+  // 7. Safe 2-step reset confirm
   const [confirmReset, setConfirmReset] = useState(false);
 
   // Core Real-Data Aggregation
@@ -356,13 +499,118 @@ export default function OverallStatisticsView({
   // Reset ceremony pagination when search/filter changes
   useEffect(() => {
     setCeremonyVisibleLimit(80);
-  }, [ceremonyFilter, ceremonySearch, summary.activeYear]);
+  }, [ceremonyFilter, ceremonyTypeFilter, ceremonySearch, summary.activeYear]);
 
-  const { finance, ceremonies, personsAndCategories } = summary;
+  const { finance, ceremonies, adminLetters, personsAndCategories } = summary;
+  const safeAdminLetters = adminLetters || { totalCount: 0, byType: [], records: [] };
+
+  const selectedAdminTypeObj = useMemo(
+    () => (safeAdminLetters.byType || []).find((t) => t.id === adminTypeFilter) || null,
+    [safeAdminLetters.byType, adminTypeFilter]
+  );
+
+  const displayedAdminRecords = useMemo(() => {
+    let list = safeAdminLetters.records || [];
+    if (adminTypeFilter !== 'all') {
+      list = list.filter((r) => r.letterType === adminTypeFilter);
+    }
+    const q = adminSearch.trim().toLowerCase();
+    if (q) {
+      list = list.filter(
+        (r) =>
+          r.personName.toLowerCase().includes(q) ||
+          r.subject.toLowerCase().includes(q) ||
+          r.docNo.toLowerCase().includes(q) ||
+          r.date.toLowerCase().includes(q) ||
+          r.note.toLowerCase().includes(q) ||
+          r.typeLabel.toLowerCase().includes(q)
+      );
+    }
+    return list;
+  }, [safeAdminLetters.records, adminTypeFilter, adminSearch]);
+
+  const handleAddAdminRecord = (e) => {
+    e.preventDefault();
+    if (isHistoricalLocked || !mutateActiveYearState) return;
+    const personTrim = String(adminDraft.personName || '').trim();
+    const subjectTrim = String(adminDraft.subject || '').trim();
+    if (!personTrim && !subjectTrim) return;
+    const meta =
+      ADMIN_LETTER_TYPES.find((t) => t.id === adminDraft.letterType) || ADMIN_LETTER_TYPES[0];
+    const newRec = {
+      id: `adm-manual-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      letterType: meta.id,
+      docNo: String(adminDraft.docNo || '').trim(),
+      date: String(adminDraft.date || '').trim() || getTodayDDMMYYYY(),
+      personName: personTrim || '—',
+      subject: subjectTrim || meta.label,
+      note: String(adminDraft.note || '').trim(),
+      snapshot: null,
+      createdAt: new Date().toISOString()
+    };
+    mutateActiveYearState((d) => {
+      if (!d.adminLetters) d.adminLetters = {};
+      if (!Array.isArray(d.adminLetters.records)) d.adminLetters.records = [];
+      d.adminLetters.records.unshift(newRec);
+    });
+    setAdminDraft({
+      letterType: meta.id,
+      date: getTodayDDMMYYYY(),
+      docNo: '',
+      personName: '',
+      subject: '',
+      note: ''
+    });
+    setShowAddAdminForm(false);
+  };
+
+  const handleDeleteAdminRecord = (recId) => {
+    if (isHistoricalLocked || !mutateActiveYearState) return;
+    mutateActiveYearState((d) => {
+      if (!d.adminLetters || !Array.isArray(d.adminLetters.records)) return;
+      d.adminLetters.records = d.adminLetters.records.filter((r) => r.id !== recId);
+    });
+  };
+
+  const handleOpenAdminRecordA4 = (rec) => {
+    if (rec?.snapshot && !isHistoricalLocked && mutateActiveYearState) {
+      mutateActiveYearState((d) => {
+        if (!d.adminLetters) d.adminLetters = {};
+        if (!d.adminLetters.sheets) d.adminLetters.sheets = {};
+        if (!d.adminLetters.activeSheetIds) d.adminLetters.activeSheetIds = {};
+        if (!Array.isArray(d.adminLetters.sheets[rec.letterType])) {
+          const existing = JSON.parse(JSON.stringify(d.adminLetters[rec.letterType] || {}));
+          existing._sheetId = existing._sheetId || `sheet-${rec.letterType}-1`;
+          d.adminLetters.sheets[rec.letterType] = [existing];
+        }
+        const list = d.adminLetters.sheets[rec.letterType];
+        const targetFp = getAdminDocFingerprint(rec.letterType, rec.snapshot);
+        const existingIdx = list.findIndex(
+          (sh) => getAdminDocFingerprint(rec.letterType, sh) === targetFp
+        );
+        let activeSheetObj;
+        if (existingIdx >= 0) {
+          activeSheetObj = list[existingIdx];
+        } else {
+          const restored = JSON.parse(JSON.stringify(rec.snapshot));
+          restored._sheetId = `sheet-${rec.letterType}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+          list.unshift(restored);
+          activeSheetObj = restored;
+        }
+        d.adminLetters.activeSheetIds[rec.letterType] = activeSheetObj._sheetId;
+        d.adminLetters[rec.letterType] = JSON.parse(JSON.stringify(activeSheetObj));
+      });
+    }
+    onSelectSubTab('admin_letters', rec.letterType);
+  };
   const isMultiMonth = periodMode !== 'month';
 
-  // Effective Finance sub-view: single month always shows its detailed list directly
-  const activeFinanceView = isMultiMonth ? financeSubView : 'details';
+  // Effective Finance sub-view: single month supports 'details' and 'expenses' (no multi-month summary)
+  const activeFinanceView = isMultiMonth
+    ? financeSubView
+    : financeSubView === 'expenses'
+      ? 'expenses'
+      : 'details';
 
   // Period short label for natural Khmer readability
   const periodShortTag =
@@ -430,11 +678,228 @@ export default function OverallStatisticsView({
     };
   }, [displayedFinanceEntries]);
 
-  // ---- Filtered Ceremony Records ----
+  // ---- Filtered Ceremony Records & Active Ceremony KPI Summary ----
+  const selectedCeremonyObj = useMemo(
+    () => (ceremonies.summaryRows || []).find((c) => c.id === ceremonyFilter) || null,
+    [ceremonies.summaryRows, ceremonyFilter]
+  );
+
+  const activeYearIncomeExpense =
+    multiYearState?.yearsArchive?.[summary.activeYear]?.incomeExpense || null;
+
+  const ceremonyTransfers = useMemo(
+    () => findCeremonyLedgerTransfers(activeYearIncomeExpense),
+    [activeYearIncomeExpense]
+  );
+
+  const autoTargetMonth = useMemo(
+    () => getAutoTransferTargetMonth(summary.activeYear),
+    [summary.activeYear]
+  );
+
+  const buildCeremonyLedgerDescription = (cerLabel) => {
+    const clean = String(cerLabel || '').trim();
+    const withPrefix = /^(?:ពិធី)?បុណ្យ/.test(clean) ? clean : `បុណ្យ${clean}`;
+    return `សមតុល្យ${withPrefix} ឆ្នាំ${summary.activeYearKh}`;
+  };
+
+  const handleTransferSingleCeremony = (ceremonyObj) => {
+    if (isHistoricalLocked || !ceremonyObj || !mutateActiveYearState) return;
+    const balR = Math.round(Number(ceremonyObj.balanceRiel) || 0);
+    const balU = Number((Number(ceremonyObj.balanceUsd) || 0).toFixed(2));
+    if (balR === 0 && balU === 0) return;
+
+    // Prevent accidental double-counting if grand total was already transferred as a single combined row
+    if (ceremonyTransfers.allCeremonies && !ceremonyTransfers.byCeremonyId[ceremonyObj.id]) {
+      const allInfo = ceremonyTransfers.allCeremonies;
+      showCeremonyTransferToast({
+        tone: 'info',
+        message: `«${ceremonyObj.shortLabel}» ត្រូវបានបញ្ចូលរួចហើយក្នុងសមតុល្យបុណ្យសរុប នៅខែ${allInfo.shortMonth} (ការពារកុំឱ្យស្ទួន ២ ដង)។`,
+        monthKey: allInfo.monthKey,
+        shortMonth: allInfo.shortMonth
+      });
+      return;
+    }
+
+    const existingInfo = ceremonyTransfers.byCeremonyId[ceremonyObj.id];
+    const isAlreadySyncedExact =
+      existingInfo &&
+      Math.round(existingInfo.balanceRiel) === balR &&
+      Number(existingInfo.balanceUsd.toFixed(2)) === balU;
+
+    if (isAlreadySyncedExact) {
+      if (onJumpToMonth) onJumpToMonth(existingInfo.monthKey);
+      return;
+    }
+
+    let result = null;
+    mutateActiveYearState((draft) => {
+      if (!draft.incomeExpense) draft.incomeExpense = { monthsData: {} };
+      result = upsertCeremonyBalanceToMonthlyLedger(draft.incomeExpense, summary.activeYear, {
+        sourceId: ceremonyObj.id,
+        description: buildCeremonyLedgerDescription(ceremonyObj.shortLabel || ceremonyObj.label),
+        balanceRiel: balR,
+        balanceUsd: balU
+      });
+    });
+
+    if (result) {
+      showCeremonyTransferToast({
+        tone: 'success',
+        message:
+          result.action === 'updated'
+            ? `បានធ្វើបច្ចុប្បន្នភាព «${ceremonyObj.shortLabel}» ក្នុងបញ្ជី ខែ${result.shortMonthName} ឆ្នាំ${summary.activeYearKh} រួចរាល់!`
+            : `បានបញ្ចូលសមតុល្យ «${ceremonyObj.shortLabel}» ចូលក្នុងបញ្ជី ខែ${result.shortMonthName} ឆ្នាំ${summary.activeYearKh} ដោយស្វ័យប្រវត្តិ!`,
+        monthKey: result.monthKey,
+        shortMonth: result.shortMonthName
+      });
+    }
+  };
+
+  const handleTransferBalanceCard = () => {
+    if (isHistoricalLocked || !mutateActiveYearState) return;
+    if (selectedCeremonyObj) {
+      handleTransferSingleCeremony(selectedCeremonyObj);
+      return;
+    }
+
+    const nonZeroRows = (ceremonies.summaryRows || []).filter(
+      (c) => (Number(c.balanceRiel) || 0) !== 0 || (Number(c.balanceUsd) || 0) !== 0
+    );
+    const grandR = Math.round(Number(ceremonies.grandBalanceRiel) || 0);
+    const grandU = Number((Number(ceremonies.grandBalanceUsd) || 0).toFixed(2));
+    if (nonZeroRows.length === 0 && grandR === 0 && grandU === 0) return;
+
+    const transferredIndividualRows = nonZeroRows.filter((c) =>
+      Boolean(ceremonyTransfers.byCeremonyId[c.id])
+    );
+
+    // Case A: No individual ceremonies transferred yet -> insert/update 1 clean combined balance row
+    if (transferredIndividualRows.length === 0) {
+      const existingAll = ceremonyTransfers.allCeremonies;
+      const isExactAll =
+        existingAll &&
+        Math.round(existingAll.balanceRiel) === grandR &&
+        Number(existingAll.balanceUsd.toFixed(2)) === grandU;
+      if (isExactAll) {
+        if (onJumpToMonth) onJumpToMonth(existingAll.monthKey);
+        return;
+      }
+
+      let result = null;
+      mutateActiveYearState((draft) => {
+        if (!draft.incomeExpense) draft.incomeExpense = { monthsData: {} };
+        result = upsertCeremonyBalanceToMonthlyLedger(draft.incomeExpense, summary.activeYear, {
+          sourceId: CEREMONY_ALL_TRANSFER_ID,
+          description: `សមតុល្យកម្មវិធីបុណ្យសរុប ឆ្នាំ${summary.activeYearKh}`,
+          balanceRiel: grandR,
+          balanceUsd: grandU
+        });
+      });
+
+      if (result) {
+        showCeremonyTransferToast({
+          tone: 'success',
+          message:
+            result.action === 'updated'
+              ? `បានធ្វើបច្ចុប្បន្នភាព «សមតុល្យកម្មវិធីបុណ្យសរុប» ក្នុងបញ្ជី ខែ${result.shortMonthName} ឆ្នាំ${summary.activeYearKh} រួចរាល់!`
+              : `បានបញ្ចូល «សមតុល្យកម្មវិធីបុណ្យសរុប» ចូលក្នុងបញ្ជី ខែ${result.shortMonthName} ឆ្នាំ${summary.activeYearKh} ដោយស្វ័យប្រវត្តិ!`,
+          monthKey: result.monthKey,
+          shortMonth: result.shortMonthName
+        });
+      }
+      return;
+    }
+
+    // Case B: Some or all individual ceremonies were already transferred -> sync remaining/outdated ones without double-counting!
+    const allSyncedExact = nonZeroRows.every((c) => {
+      const tr = ceremonyTransfers.byCeremonyId[c.id];
+      return (
+        tr &&
+        Math.round(tr.balanceRiel) === Math.round(Number(c.balanceRiel) || 0) &&
+        Number(tr.balanceUsd.toFixed(2)) === Number((Number(c.balanceUsd) || 0).toFixed(2))
+      );
+    });
+
+    if (allSyncedExact) {
+      const firstTr = ceremonyTransfers.byCeremonyId[nonZeroRows[0].id];
+      if (firstTr && onJumpToMonth) onJumpToMonth(firstTr.monthKey);
+      return;
+    }
+
+    let insertedCount = 0;
+    let updatedCount = 0;
+    let lastResult = null;
+    mutateActiveYearState((draft) => {
+      if (!draft.incomeExpense) draft.incomeExpense = { monthsData: {} };
+      nonZeroRows.forEach((c) => {
+        const res = upsertCeremonyBalanceToMonthlyLedger(draft.incomeExpense, summary.activeYear, {
+          sourceId: c.id,
+          description: buildCeremonyLedgerDescription(c.shortLabel || c.label),
+          balanceRiel: Math.round(Number(c.balanceRiel) || 0),
+          balanceUsd: Number((Number(c.balanceUsd) || 0).toFixed(2))
+        });
+        if (res) {
+          lastResult = res;
+          if (res.action === 'inserted') insertedCount += 1;
+          else if (res.action === 'updated') updatedCount += 1;
+        }
+      });
+    });
+
+    if (lastResult) {
+      const summaryMsg =
+        insertedCount > 0
+          ? `បានបញ្ចូលបុណ្យនៅសល់ ${toKhmerDigits(insertedCount)} កម្មវិធី ចូលបញ្ជី ខែ${lastResult.shortMonthName} ឆ្នាំ${summary.activeYearKh} រួចរាល់ (មិនស្ទួនជាមួយបុណ្យដែលបានបញ្ចូលរួច)!`
+          : `បានធ្វើបច្ចុប្បន្នភាពសមតុល្យបុណ្យទាំង ${toKhmerDigits(updatedCount)} កម្មវិធី ក្នុងបញ្ជីប្រចាំខែរួចរាល់!`;
+      showCeremonyTransferToast({
+        tone: 'success',
+        message: summaryMsg,
+        monthKey: lastResult.monthKey,
+        shortMonth: lastResult.shortMonthName
+      });
+    }
+  };
+
+  const activeCeremonyKpis = selectedCeremonyObj
+    ? {
+        scopeLabel: selectedCeremonyObj.label,
+        shortLabel: selectedCeremonyObj.shortLabel,
+        incomeRiel: selectedCeremonyObj.incomeRiel,
+        incomeUsd: selectedCeremonyObj.incomeUsd,
+        incomeCount: selectedCeremonyObj.incomeCount,
+        expenseRiel: selectedCeremonyObj.expenseRiel,
+        expenseUsd: selectedCeremonyObj.expenseUsd,
+        expenseCount: selectedCeremonyObj.expenseCount,
+        balanceRiel: selectedCeremonyObj.balanceRiel,
+        balanceUsd: selectedCeremonyObj.balanceUsd,
+        isDeficit: selectedCeremonyObj.isDeficit,
+        recordCount: selectedCeremonyObj.recordCount
+      }
+    : {
+        scopeLabel: 'កម្មវិធីបុណ្យទាំងអស់',
+        shortLabel: 'បុណ្យទាំងអស់',
+        incomeRiel: ceremonies.grandIncomeRiel,
+        incomeUsd: ceremonies.grandIncomeUsd,
+        incomeCount: ceremonies.grandIncomeCount,
+        expenseRiel: ceremonies.grandExpenseRiel,
+        expenseUsd: ceremonies.grandExpenseUsd,
+        expenseCount: ceremonies.grandExpenseCount,
+        balanceRiel: ceremonies.grandBalanceRiel,
+        balanceUsd: ceremonies.grandBalanceUsd,
+        isDeficit: ceremonies.grandIsDeficit,
+        recordCount: ceremonies.totalRecordsCount
+      };
+
   const displayedCeremonyRecords = useMemo(() => {
     let list = ceremonies.allRecords || [];
     if (ceremonyFilter !== 'all') {
       list = list.filter((r) => r.ceremonyId === ceremonyFilter);
+    }
+    if (ceremonyTypeFilter === 'income') {
+      list = list.filter((r) => (r.incomeRiel || 0) > 0 || (r.incomeUsd || 0) > 0 || r.entryType !== 'expense');
+    } else if (ceremonyTypeFilter === 'expense') {
+      list = list.filter((r) => (r.expenseRiel || 0) > 0 || (r.expenseUsd || 0) > 0 || r.entryType === 'expense');
     }
     const q = ceremonySearch.trim().toLowerCase();
     if (q) {
@@ -447,18 +912,29 @@ export default function OverallStatisticsView({
       );
     }
     return list;
-  }, [ceremonies.allRecords, ceremonyFilter, ceremonySearch]);
+  }, [ceremonies.allRecords, ceremonyFilter, ceremonyTypeFilter, ceremonySearch]);
 
   const filteredCeremonyTotals = useMemo(() => {
-    let riel = 0;
-    let usd = 0;
+    let incR = 0;
+    let incU = 0;
+    let expR = 0;
+    let expU = 0;
     displayedCeremonyRecords.forEach((r) => {
-      if (r.entryType !== 'expense') {
-        riel += r.riel;
-        usd += r.usd;
-      }
+      incR += Number(r.incomeRiel) || 0;
+      incU += Number(r.incomeUsd) || 0;
+      expR += Number(r.expenseRiel) || 0;
+      expU += Number(r.expenseUsd) || 0;
     });
-    return { riel, usd: Number(usd.toFixed(2)) };
+    incU = Number(incU.toFixed(2));
+    expU = Number(expU.toFixed(2));
+    return {
+      incR,
+      incU,
+      expR,
+      expU,
+      balR: incR - expR,
+      balU: Number((incU - expU).toFixed(2))
+    };
   }, [displayedCeremonyRecords]);
 
   // ---- 5-Box Expense Mountain (Sorted by Riel Desc -> Arranged [#4, #3, #1, #2, #5]) ----
@@ -669,118 +1145,451 @@ export default function OverallStatisticsView({
     return { count, riel, usd };
   }, [displayedPersons]);
 
-  // ---- Export Excel (UTF-8 BOM CSV for Active Section & Active Filter) ----
-  const handleExportExcel = () => {
-    const slug = `${summary.activeYear}_${sectionMode}_${periodMode}`;
-    if (sectionMode === 'finance') {
-      const headers = [
-        'ល.រ',
-        'ប្រភេទ',
-        'ខែ-ឆ្នាំ',
-        'លេខបុង',
-        'កាលបរិច្ឆេទ',
-        'បរិយាយលម្អិត',
-        'អ្នកទទួលបន្ទុក',
-        'ប្រភេទចំណាយ',
-        'ចំណូល (រៀល)',
-        'ចំណូល ($)',
-        'ចំណាយ (រៀល)',
-        'ចំណាយ ($)'
-      ];
-      const rows = displayedFinanceEntries.map((e, idx) => [
-        idx + 1,
-        e.kind === 'income' ? 'ចំណូល' : e.kind === 'expense' ? 'ចំណាយ' : 'ចំណូល-ចំណាយ',
-        e.monthKey,
-        e.voucherNo ? formatVoucherNo(e.voucherNo) : '',
-        e.date,
-        e.cleanDesc,
-        e.person,
-        e.categoryLabel,
-        e.incomeRiel,
-        e.incomeUsd,
-        e.expenseRiel,
-        e.expenseUsd
-      ]);
-      exportTableToExcelCsv(`ស្ថិតិចំណូលចំណាយ_${slug}.csv`, headers, rows);
-    } else if (sectionMode === 'ceremonies') {
-      const headers = [
-        'ល.រ',
-        'ពិធីបុណ្យ',
-        'វេន / ក្រុម',
-        'ឈ្មោះសប្បុរសជន ឬ បរិយាយ',
-        'បច្ច័យ (រៀល)',
-        'បច្ច័យ ($)',
-        'កំណត់សម្គាល់'
-      ];
-      const rows = displayedCeremonyRecords.map((r, idx) => [
-        idx + 1,
-        r.ceremonyLabel,
-        r.groupLabel,
-        r.name,
-        r.riel,
-        r.usd,
-        r.note
-      ]);
-      exportTableToExcelCsv(`ស្ថិតិពិធីបុណ្យ_${slug}.csv`, headers, rows);
-    } else if (personsSubView === 'categories') {
-      const headers = [
-        'ល.រ',
-        'ប្រភេទចំណាយ',
-        'ខែ-ឆ្នាំ',
-        'លេខបុង',
-        'កាលបរិច្ឆេទ',
-        'បរិយាយលម្អិត',
-        'អ្នកទទួលបន្ទុក',
-        'ចំណាយ (រៀល)',
-        'ចំណាយ ($)'
-      ];
-      const rows = displayedCategoryExpenseItems.map((e, idx) => [
-        idx + 1,
-        e.categoryShort,
-        e.monthKey,
-        e.voucherNo ? formatVoucherNo(e.voucherNo) : '',
-        e.date,
-        e.cleanDesc,
-        e.person,
-        e.expenseRiel,
-        e.expenseUsd
-      ]);
-      exportTableToExcelCsv(`ស្ថិតិប្រភេទចំណាយ_${slug}.csv`, headers, rows);
-    } else {
-      const headers = [
+  // ---- Export Styled Excel (.xlsx) matching the EXACT Active View & Active Filters on Screen ----
+  const handleExportExcel = async () => {
+    const activeSlugMode =
+      sectionMode === 'finance' && activeFinanceView === 'expenses' ? 'expenses' : sectionMode;
+    const slug = `${summary.activeYear}_${activeSlugMode}_${periodMode}`;
+    const RIEL_FMT = '#,##0" ៛"';
+    const USD_FMT = '"$"#,##0.00';
+
+    // 1A. Finance -> Monthly Summary (matches the 6-col Monthly Summary table shown on screen)
+    if (sectionMode === 'finance' && activeFinanceView === 'summary') {
+      const mRows = finance.monthlyBreakdown || [];
+      await exportStatisticsToExcelXlsx({
+        filename: `ស្ថិតិសង្ខេបតាមខែ_${slug}.xlsx`,
+        sheetName: 'សង្ខេបតាមខែ',
+        title: `ស្ថិតិសង្ខេបចំណូល-ចំណាយតាមខែ — វត្តខេមវ័ន (បឹងស្នាយ)`,
+        subtitle: `${summary.periodLabel} • ${openingText}`,
+        accentHex: '0F766E',
+        kpis: [
+          {
+            label: 'ចំណូលសរុប',
+            value: `${formatRiel(finance.totalIncomeRiel)} / ${formatUsd(finance.totalIncomeUsd)}`
+          },
+          {
+            label: 'ចំណាយសរុប',
+            value: `${formatRiel(finance.totalExpenseRiel)} / ${formatUsd(finance.totalExpenseUsd)}`
+          },
+          {
+            label: 'ប្រាក់នៅសល់',
+            value: `${formatRiel(finance.endingBalanceRiel)} / ${formatUsd(finance.endingBalanceUsd)}`
+          }
+        ],
+        headers: [
+          'ល.រ',
+          'ខែ-ឆ្នាំ',
+          'ចំនួនលើក',
+          'ចំណូល (រៀល)',
+          'ចំណូល ($)',
+          'ចំណាយ (រៀល)',
+          'ចំណាយ ($)',
+          'ប្រាក់នៅសល់ (រៀល)',
+          'ប្រាក់នៅសល់ ($)'
+        ],
+        rows: mRows.map((m, idx) => [
+          idx + 1,
+          `ខែ${m.monthKey}`,
+          m.entryCount,
+          m.incomeRiel,
+          m.incomeUsd,
+          m.expenseRiel,
+          m.expenseUsd,
+          m.endingRiel,
+          m.endingUsd
+        ]),
+        totalsRow: [
+          '',
+          `សរុបរួម (${toKhmerDigits(mRows.length)} ខែ)`,
+          mRows.reduce((s, m) => s + (Number(m.entryCount) || 0), 0),
+          finance.totalIncomeRiel,
+          finance.totalIncomeUsd,
+          finance.totalExpenseRiel,
+          finance.totalExpenseUsd,
+          finance.endingBalanceRiel,
+          finance.endingBalanceUsd
+        ],
+        alignments: ['center', 'left', 'center', 'right', 'right', 'right', 'right', 'right', 'right'],
+        numFmts: ['', '', '#,##0', RIEL_FMT, USD_FMT, RIEL_FMT, USD_FMT, RIEL_FMT, USD_FMT]
+      });
+      return;
+    }
+
+    // 1B. Finance -> Detailed Ledger Entries
+    if (sectionMode === 'finance' && activeFinanceView === 'details') {
+      const totIncR = displayedFinanceEntries.reduce((s, e) => s + (Number(e.incomeRiel) || 0), 0);
+      const totIncU = Number(
+        displayedFinanceEntries.reduce((s, e) => s + (Number(e.incomeUsd) || 0), 0).toFixed(2)
+      );
+      const totExpR = displayedFinanceEntries.reduce((s, e) => s + (Number(e.expenseRiel) || 0), 0);
+      const totExpU = Number(
+        displayedFinanceEntries.reduce((s, e) => s + (Number(e.expenseUsd) || 0), 0).toFixed(2)
+      );
+      await exportStatisticsToExcelXlsx({
+        filename: `ស្ថិតិចំណូលចំណាយលម្អិត_${slug}.xlsx`,
+        sheetName: 'បញ្ជីលម្អិត',
+        title: `បញ្ជីចំណូល-ចំណាយលម្អិត — វត្តខេមវ័ន (បឹងស្នាយ)`,
+        subtitle: `${summary.periodLabel} • សរុប ${toKhmerDigits(displayedFinanceEntries.length)} ខ្ទង់`,
+        accentHex: '0F766E',
+        kpis: [
+          { label: 'ចំណូលតាមតារាង', value: `${formatRiel(totIncR)} / ${formatUsd(totIncU)}` },
+          { label: 'ចំណាយតាមតារាង', value: `${formatRiel(totExpR)} / ${formatUsd(totExpU)}` },
+          {
+            label: 'សមតុល្យសរុប',
+            value: `${formatRiel(finance.endingBalanceRiel)} / ${formatUsd(finance.endingBalanceUsd)}`
+          }
+        ],
+        headers: [
+          'ល.រ',
+          'ប្រភេទ',
+          'ខែ-ឆ្នាំ',
+          'លេខបុង',
+          'កាលបរិច្ឆេទ',
+          'បរិយាយលម្អិត',
+          'អ្នកទទួលបន្ទុក',
+          'ប្រភេទចំណាយ',
+          'ចំណូល (រៀល)',
+          'ចំណូល ($)',
+          'ចំណាយ (រៀល)',
+          'ចំណាយ ($)'
+        ],
+        rows: displayedFinanceEntries.map((e, idx) => [
+          idx + 1,
+          e.kind === 'income' ? 'ចំណូល' : e.kind === 'expense' ? 'ចំណាយ' : 'ចំណូល-ចំណាយ',
+          e.monthKey,
+          e.voucherNo ? formatVoucherNo(e.voucherNo) : '',
+          e.date,
+          e.cleanDesc,
+          e.person,
+          e.categoryLabel,
+          e.incomeRiel,
+          e.incomeUsd,
+          e.expenseRiel,
+          e.expenseUsd
+        ]),
+        totalsRow: [
+          '',
+          'សរុបរួម',
+          '',
+          '',
+          '',
+          `${toKhmerDigits(displayedFinanceEntries.length)} ខ្ទង់`,
+          '',
+          '',
+          totIncR,
+          totIncU,
+          totExpR,
+          totExpU
+        ],
+        alignments: [
+          'center',
+          'center',
+          'center',
+          'center',
+          'center',
+          'left',
+          'left',
+          'left',
+          'right',
+          'right',
+          'right',
+          'right'
+        ],
+        numFmts: ['', '', '', '', '', '', '', '', RIEL_FMT, USD_FMT, RIEL_FMT, USD_FMT]
+      });
+      return;
+    }
+
+    // 2A. Ceremonies -> Summary of All Ceremonies (matches screen when viewing Summary)
+    if (sectionMode === 'ceremonies' && ceremonyFilter === 'all' && ceremonySubView === 'summary') {
+      const cRows = ceremonies.summaryRows || [];
+      await exportStatisticsToExcelXlsx({
+        filename: `ស្ថិតិសង្ខេបកម្មវិធីបុណ្យ_${summary.activeYear}.xlsx`,
+        sheetName: 'សង្ខេបបុណ្យ',
+        title: `ស្ថិតិសង្ខេបកម្មវិធីបុណ្យទាំងអស់ ឆ្នាំ ${summary.activeYearKh}`,
+        subtitle: `វត្តខេមវ័ន (បឹងស្នាយ) • ${toKhmerDigits(cRows.length)} កម្មវិធីបុណ្យ`,
+        accentHex: '1D4ED8',
+        kpis: [
+          {
+            label: 'ចំណូលបុណ្យសរុប',
+            value: `${formatRiel(ceremonies.grandIncomeRiel)} / ${formatUsd(ceremonies.grandIncomeUsd)}`
+          },
+          {
+            label: 'ចំណាយបុណ្យសរុប',
+            value: `${formatRiel(ceremonies.grandExpenseRiel)} / ${formatUsd(ceremonies.grandExpenseUsd)}`
+          },
+          {
+            label: 'សមតុល្យបុណ្យសរុប',
+            value: `${formatRiel(ceremonies.grandBalanceRiel)} / ${formatUsd(ceremonies.grandBalanceUsd)}`
+          }
+        ],
+        headers: [
+          'ល.រ',
+          'ឈ្មោះកម្មវិធីបុណ្យ',
+          'ចំនួន',
+          'ចំណូល (រៀល)',
+          'ចំណូល ($)',
+          'ចំណាយ (រៀល)',
+          'ចំណាយ ($)',
+          'សមតុល្យ (រៀល)',
+          'សមតុល្យ ($)'
+        ],
+        rows: cRows.map((c, idx) => [
+          idx + 1,
+          c.label,
+          c.metaText,
+          c.incomeRiel,
+          c.incomeUsd,
+          c.expenseRiel,
+          c.expenseUsd,
+          c.balanceRiel,
+          c.balanceUsd
+        ]),
+        totalsRow: [
+          '',
+          'សរុបកម្មវិធីបុណ្យទាំងអស់',
+          `${toKhmerDigits(ceremonies.totalRecordsCount)} នាក់/ខ្ទង់`,
+          ceremonies.grandIncomeRiel,
+          ceremonies.grandIncomeUsd,
+          ceremonies.grandExpenseRiel,
+          ceremonies.grandExpenseUsd,
+          ceremonies.grandBalanceRiel,
+          ceremonies.grandBalanceUsd
+        ],
+        alignments: ['center', 'left', 'center', 'right', 'right', 'right', 'right', 'right', 'right'],
+        numFmts: ['', '', '', RIEL_FMT, USD_FMT, RIEL_FMT, USD_FMT, RIEL_FMT, USD_FMT]
+      });
+      return;
+    }
+
+    // 2B. Ceremonies -> Detailed Donor & Expense Records
+    if (sectionMode === 'ceremonies') {
+      const totIncR = displayedCeremonyRecords.reduce((s, r) => s + (Number(r.incomeRiel) || 0), 0);
+      const totIncU = Number(
+        displayedCeremonyRecords.reduce((s, r) => s + (Number(r.incomeUsd) || 0), 0).toFixed(2)
+      );
+      const totExpR = displayedCeremonyRecords.reduce((s, r) => s + (Number(r.expenseRiel) || 0), 0);
+      const totExpU = Number(
+        displayedCeremonyRecords.reduce((s, r) => s + (Number(r.expenseUsd) || 0), 0).toFixed(2)
+      );
+      await exportStatisticsToExcelXlsx({
+        filename: `ស្ថិតិកម្មវិធីបុណ្យលម្អិត_${slug}.xlsx`,
+        sheetName: 'បញ្ជីបុណ្យលម្អិត',
+        title: selectedCeremonyObj
+          ? `បញ្ជីលម្អិត ${selectedCeremonyObj.label} — ឆ្នាំ ${summary.activeYearKh}`
+          : `បញ្ជីលម្អិតកម្មវិធីបុណ្យទាំងអស់ — ឆ្នាំ ${summary.activeYearKh}`,
+        subtitle: `សរុប ${toKhmerDigits(displayedCeremonyRecords.length)} កំណត់ត្រា`,
+        accentHex: '1D4ED8',
+        kpis: [
+          { label: 'ចំណូល', value: `${formatRiel(totIncR)} / ${formatUsd(totIncU)}` },
+          { label: 'ចំណាយ', value: `${formatRiel(totExpR)} / ${formatUsd(totExpU)}` }
+        ],
+        headers: [
+          'ល.រ',
+          'កម្មវិធីបុណ្យ',
+          'ប្រភេទ',
+          'វេន / ក្រុម',
+          'ឈ្មោះសប្បុរសជន ឬ បរិយាយ',
+          'ចំណូល (រៀល)',
+          'ចំណូល ($)',
+          'ចំណាយ (រៀល)',
+          'ចំណាយ ($)',
+          'កំណត់សម្គាល់'
+        ],
+        rows: displayedCeremonyRecords.map((r, idx) => [
+          idx + 1,
+          r.ceremonyLabel,
+          r.entryType === 'expense' ? 'ចំណាយ' : 'ចំណូល',
+          r.groupLabel,
+          r.name,
+          r.incomeRiel || 0,
+          r.incomeUsd || 0,
+          r.expenseRiel || 0,
+          r.expenseUsd || 0,
+          r.note
+        ]),
+        totalsRow: [
+          '',
+          'សរុបរួម',
+          '',
+          '',
+          `${toKhmerDigits(displayedCeremonyRecords.length)} កំណត់ត្រា`,
+          totIncR,
+          totIncU,
+          totExpR,
+          totExpU,
+          ''
+        ],
+        alignments: [
+          'center',
+          'left',
+          'center',
+          'left',
+          'left',
+          'right',
+          'right',
+          'right',
+          'right',
+          'left'
+        ],
+        numFmts: ['', '', '', '', '', RIEL_FMT, USD_FMT, RIEL_FMT, USD_FMT, '']
+      });
+      return;
+    }
+
+    // 3. Admin Letters Registry
+    if (sectionMode === 'admin') {
+      await exportStatisticsToExcelXlsx({
+        filename: `ស្ថិតិរដ្ឋបាល_${summary.activeYear}.xlsx`,
+        sheetName: 'ស្ថិតិរដ្ឋបាល',
+        title: `បញ្ជីតាមដានលិខិតរដ្ឋបាល — ឆ្នាំ ${summary.activeYearKh}`,
+        subtitle: `វត្តខេមវ័ន (បឹងស្នាយ) • សរុប ${toKhmerDigits(displayedAdminRecords.length)} លិខិត`,
+        accentHex: '4338CA',
+        headers: [
+          'ល.រ',
+          'កាលបរិច្ឆេទ',
+          'លេខលិខិត',
+          'ប្រភេទលិខិត',
+          'ឈ្មោះសាមីខ្លួន / ភាគីពាក់ព័ន្ធ',
+          'កម្មវត្ថុ / ខ្លឹមសារសង្ខេប',
+          'អាសយដ្ឋាន / កំណត់សម្គាល់'
+        ],
+        rows: displayedAdminRecords.map((r, idx) => [
+          idx + 1,
+          r.date,
+          r.docNo,
+          r.typeLabel,
+          r.personName,
+          r.subject,
+          r.note
+        ]),
+        totalsRow: [
+          '',
+          'សរុបរួម',
+          '',
+          `${toKhmerDigits(displayedAdminRecords.length)} លិខិត`,
+          '',
+          '',
+          ''
+        ],
+        alignments: ['center', 'center', 'center', 'left', 'left', 'left', 'left'],
+        numFmts: ['', '', '', '', '', '', '']
+      });
+      return;
+    }
+
+    // 4A. Finance Expenses -> Categories Breakdown
+    if (personsSubView === 'categories') {
+      const totExpR = displayedCategoryExpenseItems.reduce((s, e) => s + (Number(e.expenseRiel) || 0), 0);
+      const totExpU = Number(
+        displayedCategoryExpenseItems.reduce((s, e) => s + (Number(e.expenseUsd) || 0), 0).toFixed(2)
+      );
+      await exportStatisticsToExcelXlsx({
+        filename: `ស្ថិតិប្រភេទចំណាយ_${slug}.xlsx`,
+        sheetName: 'ប្រភេទចំណាយ',
+        title: `វិភាគចំណាយតាមប្រភេទ — វត្តខេមវ័ន (បឹងស្នាយ)`,
+        subtitle: `${summary.periodLabel} • សរុប ${toKhmerDigits(displayedCategoryExpenseItems.length)} ខ្ទង់`,
+        accentHex: 'B45309',
+        kpis: [
+          { label: 'ចំណាយសរុបតាមប្រភេទ', value: `${formatRiel(totExpR)} / ${formatUsd(totExpU)}` }
+        ],
+        headers: [
+          'ល.រ',
+          'ប្រភេទចំណាយ',
+          'ខែ-ឆ្នាំ',
+          'លេខបុង',
+          'កាលបរិច្ឆេទ',
+          'បរិយាយលម្អិត',
+          'អ្នកទទួលបន្ទុក',
+          'ចំណាយ (រៀល)',
+          'ចំណាយ ($)'
+        ],
+        rows: displayedCategoryExpenseItems.map((e, idx) => [
+          idx + 1,
+          e.categoryShort,
+          e.monthKey,
+          e.voucherNo ? formatVoucherNo(e.voucherNo) : '',
+          e.date,
+          e.cleanDesc,
+          e.person,
+          e.expenseRiel,
+          e.expenseUsd
+        ]),
+        totalsRow: [
+          '',
+          'សរុបរួម',
+          '',
+          '',
+          '',
+          `${toKhmerDigits(displayedCategoryExpenseItems.length)} ខ្ទង់`,
+          '',
+          totExpR,
+          totExpU
+        ],
+        alignments: ['center', 'left', 'center', 'center', 'center', 'left', 'left', 'right', 'right'],
+        numFmts: ['', '', '', '', '', '', '', RIEL_FMT, USD_FMT]
+      });
+      return;
+    }
+
+    // 4B. Finance Expenses -> Responsible Persons Breakdown
+    await exportStatisticsToExcelXlsx({
+      filename: `ស្ថិតិអ្នកទទួលបន្ទុក_${slug}.xlsx`,
+      sheetName: 'អ្នកទទួលបន្ទុក',
+      title: `ស្ថិតិចំណាយតាមអ្នកទទួលបន្ទុក — វត្តខេមវ័ន (បឹងស្នាយ)`,
+      subtitle: `${summary.periodLabel} • សរុប ${toKhmerDigits(displayedPersons.length)} នាក់`,
+      accentHex: 'B45309',
+      kpis: [
+        {
+          label: 'សរុបរួម',
+          value: `${toKhmerDigits(filteredPersonsTotals.count)} លើក • ${formatRiel(filteredPersonsTotals.riel)} / ${formatUsd(filteredPersonsTotals.usd)}`
+        }
+      ],
+      headers: [
         'ល.រ',
         'អ្នកទទួលបន្ទុក',
         'ចំនួនលើក',
         'ចំណាយសរុប (រៀល)',
         'ចំណាយសរុប ($)',
         'មុខចំណាយសំខាន់ៗ'
-      ];
-      const rows = displayedPersons.map((p, idx) => [
+      ],
+      rows: displayedPersons.map((p, idx) => [
         idx + 1,
         p.person,
         p.filteredCount,
         p.filteredRiel,
         p.filteredUsd,
         p.topCategoriesSummary
-      ]);
-      exportTableToExcelCsv(`ស្ថិតិអ្នកទទួលបន្ទុក_${slug}.csv`, headers, rows);
-    }
+      ]),
+      totalsRow: [
+        '',
+        `សរុបរួម (${toKhmerDigits(displayedPersons.length)} នាក់)`,
+        filteredPersonsTotals.count,
+        filteredPersonsTotals.riel,
+        filteredPersonsTotals.usd,
+        ''
+      ],
+      alignments: ['center', 'left', 'center', 'right', 'right', 'left'],
+      numFmts: ['', '', '#,##0', RIEL_FMT, USD_FMT, '']
+    });
   };
 
   const accentClass =
-    sectionMode === 'finance'
-      ? 'oa-ak-accent-teal'
-      : sectionMode === 'ceremonies'
-        ? 'oa-ak-accent-blue'
-        : 'oa-ak-accent-amber';
+    sectionMode === 'ceremonies'
+      ? 'oa-ak-accent-blue'
+      : sectionMode === 'admin'
+        ? 'oa-ak-accent-indigo'
+        : activeFinanceView === 'expenses'
+          ? 'oa-ak-accent-amber'
+          : 'oa-ak-accent-teal';
 
   return (
     <section className="oa-ak-page" aria-label="ស្ថិតិរួមសង្ខេប">
       {/* ================================================================== */}
-      {/* STEP 1: CLEAN TOP CONTROL CARD (3 SIMPLE TABS + PERIOD + EXPORT)   */}
+      {/* STEP 1: CLEAN TOP CONTROL CARD (3 MAIN TABS + PERIOD + EXPORT)     */}
       {/* ================================================================== */}
       <div className="oa-ak-control-card">
-        {/* Row 1: 3 Clear Everyday-Khmer Section Tabs (No Redundant Badges) */}
+        {/* Row 1: 3 Clear Everyday-Khmer Main Section Tabs */}
         <div className="oa-ak-section-grid" role="tablist" aria-label="ជ្រើសផ្នែកមើលស្ថិតិ">
           <button
             type="button"
@@ -801,30 +1610,26 @@ export default function OverallStatisticsView({
             onClick={() => setSectionMode('ceremonies')}
           >
             <span className="oa-ak-sec-emoji" aria-hidden="true">🪷</span>
-            <span className="oa-ak-sec-label">ពិធីបុណ្យទាំង ៤</span>
+            <span className="oa-ak-sec-label">កម្មវិធីបុណ្យទាំងអស់</span>
           </button>
 
           <button
             type="button"
             role="tab"
-            aria-selected={sectionMode === 'persons'}
-            className={`oa-ak-sec-btn oa-ak-sec-persons ${sectionMode === 'persons' ? 'oa-is-active' : ''}`}
-            onClick={() => setSectionMode('persons')}
+            aria-selected={sectionMode === 'admin'}
+            className={`oa-ak-sec-btn oa-ak-sec-admin ${sectionMode === 'admin' ? 'oa-is-active' : ''}`}
+            onClick={() => setSectionMode('admin')}
           >
-            <Users size={17} />
-            <span className="oa-ak-sec-label">ប្រភេទចំណាយ & អ្នកទទួលបន្ទុក</span>
+            <FileText size={17} />
+            <span className="oa-ak-sec-label">រដ្ឋបាល</span>
           </button>
         </div>
 
-        {/* Row 2: Clean Period Picker + Year Button + Export Actions */}
+        {/* Row 2: Clean Period Picker + Year List Dropdown + Export Actions */}
         <div className="oa-ak-toolbar-row">
           <div className="oa-ak-period-group">
-            {sectionMode !== 'ceremonies' ? (
+            {sectionMode === 'finance' ? (
               <>
-                <span className="oa-ak-period-label">
-                  <Calendar size={15} />
-                  <span>កាលបរិច្ឆេទ៖</span>
-                </span>
                 <StatsPeriodDropdown
                   periodMode={periodMode}
                   setPeriodMode={setPeriodMode}
@@ -839,7 +1644,9 @@ export default function OverallStatisticsView({
                     className="oa-ak-back-pill"
                     onClick={() => {
                       setPeriodMode('year');
-                      setFinanceSubView('summary');
+                      if (financeSubView !== 'expenses') {
+                        setFinanceSubView('summary');
+                      }
                     }}
                   >
                     <ArrowLeft size={13} />
@@ -847,20 +1654,57 @@ export default function OverallStatisticsView({
                   </button>
                 )}
               </>
+            ) : sectionMode === 'ceremonies' ? (
+              <>
+                <span className="oa-ak-ceremony-period-note">
+                  🪷{' '}
+                  {selectedCeremonyObj
+                    ? `${selectedCeremonyObj.label} — ឆ្នាំ ${summary.activeYearKh}`
+                    : `កម្មវិធីបុណ្យទាំងអស់ ឆ្នាំ ${summary.activeYearKh}`}
+                </span>
+                {selectedCeremonyObj && (
+                  <button
+                    type="button"
+                    className="oa-ak-back-pill"
+                    onClick={() => {
+                      setCeremonyFilter('all');
+                      setCeremonyTypeFilter('all');
+                      setCeremonySubView('summary');
+                    }}
+                  >
+                    <ArrowLeft size={13} />
+                    <span>មើលបុណ្យទាំងអស់វិញ</span>
+                  </button>
+                )}
+              </>
             ) : (
-              <span className="oa-ak-ceremony-period-note">
-                🪷 បូកសរុបពិធីបុណ្យទាំង ៤ ក្នុងឆ្នាំ {summary.activeYearKh}
-              </span>
+              <>
+                <span className="oa-ak-ceremony-period-note">
+                  📜{' '}
+                  {selectedAdminTypeObj
+                    ? `${selectedAdminTypeObj.label} — ឆ្នាំ ${summary.activeYearKh}`
+                    : `លិខិតរដ្ឋបាលទាំង ៣ ប្រភេទ ឆ្នាំ ${summary.activeYearKh}`}
+                </span>
+                {selectedAdminTypeObj && (
+                  <button
+                    type="button"
+                    className="oa-ak-back-pill"
+                    onClick={() => setAdminTypeFilter('all')}
+                  >
+                    <ArrowLeft size={13} />
+                    <span>មើលទាំង ៣ ប្រភេទវិញ</span>
+                  </button>
+                )}
+              </>
             )}
 
-            <button
-              type="button"
-              className="oa-ak-year-btn"
-              onClick={onOpenYearPortal}
-              title="ប្ដូរទៅមើលទិន្នន័យឆ្នាំផ្សេង"
-            >
-              📅 ឆ្នាំ {summary.activeYearKh} ▾
-            </button>
+            <StatsYearDropdown
+              yearsOrder={multiYearState.yearsOrder || [summary.activeYear]}
+              activeYear={summary.activeYear}
+              activeYearKh={summary.activeYearKh}
+              onSelectYear={onSelectYear}
+              onOpenYearPortal={onOpenYearPortal}
+            />
           </div>
 
           <div className="oa-ak-export-group">
@@ -868,7 +1712,7 @@ export default function OverallStatisticsView({
               type="button"
               className="oa-ak-export-btn oa-ak-export-excel"
               onClick={handleExportExcel}
-              title="ទាញយកទិន្នន័យជាឯកសារ Excel"
+              title="ទាញយកទិន្នន័យជាឯកសារ Microsoft Excel (.xlsx)"
             >
               <FileSpreadsheet size={15} />
               <span>Export Excel</span>
@@ -877,7 +1721,7 @@ export default function OverallStatisticsView({
             <button
               type="button"
               className="oa-ak-export-btn oa-ak-export-print"
-              onClick={() => window.print()}
+              onClick={printStatisticsPage}
               title="បោះពុម្ព ឬ រក្សាទុកជា PDF"
             >
               <Printer size={15} />
@@ -912,8 +1756,23 @@ export default function OverallStatisticsView({
               </div>
             </div>
 
-            {/* CARD 2: ចំណាយសរុប */}
-            <div className="oa-ak-kpi-card oa-ak-kpi-red oa-ak-kpi-display">
+            {/* CARD 2: ចំណាយសរុប (Clickable shortcut to ប្រភេទចំណាយ & អ្នកទទួលបន្ទុក) */}
+            <button
+              type="button"
+              className={`oa-ak-kpi-card oa-ak-kpi-red oa-ak-kpi-clickable ${
+                activeFinanceView === 'expenses' ? 'oa-is-kpi-active' : ''
+              }`}
+              onClick={() =>
+                setFinanceSubView((prev) =>
+                  prev === 'expenses' ? (isMultiMonth ? 'summary' : 'details') : 'expenses'
+                )
+              }
+              title={
+                activeFinanceView === 'expenses'
+                  ? 'ចុចដើម្បីត្រឡប់ទៅតារាងចំណូល-ចំណាយវិញ'
+                  : 'ចុចដើម្បីវិភាគប្រភេទចំណាយ និងអ្នកទទួលបន្ទុក'
+              }
+            >
               <div className="oa-ak-kpi-content">
                 <div className="oa-ak-kpi-head">
                   <span>💸 ចំណាយសរុប</span>
@@ -922,13 +1781,16 @@ export default function OverallStatisticsView({
                 <div className="oa-ak-kpi-val">{formatRiel(finance.totalExpenseRiel)}</div>
                 <div className="oa-ak-kpi-usd">{formatUsd(finance.totalExpenseUsd)}</div>
                 <div className="oa-ak-kpi-sub">
-                  ប្រាក់ចេញសរុប • {toKhmerDigits(finance.expenseEntryCount)} លើក
+                  ប្រាក់ចេញសរុប • {toKhmerDigits(finance.expenseEntryCount)} លើក •{' '}
+                  <span className="oa-ak-kpi-link-hint">
+                    {activeFinanceView === 'expenses' ? 'កំពុងវិភាគចំណាយ ✓' : 'ចុចវិភាគចំណាយ →'}
+                  </span>
                 </div>
               </div>
               <div className="oa-ak-kpi-icon">
                 <TrendingDown size={22} />
               </div>
-            </div>
+            </button>
 
             {/* CARD 3: ប្រាក់នៅសល់សរុប (With clear carried-over explanation) */}
             <div
@@ -950,7 +1812,48 @@ export default function OverallStatisticsView({
             </div>
           </div>
 
-          {/* UNIFIED CLEAN TABLE CARD (Toggle between Summary vs Detailed Ledger) */}
+          {/* UNIFIED FINANCE SUB-VIEW BAR (សង្ខេបតាមខែ | បញ្ជីលម្អិត | ប្រភេទចំណាយ & អ្នកទទួលបន្ទុក) */}
+          <div
+            className={`oa-ak-finance-subbar oa-no-print ${!isMultiMonth ? 'oa-subbar-2-items' : ''}`}
+            role="tablist"
+            aria-label="ប្ដូរទម្រង់មើលចំណូល-ចំណាយ"
+          >
+            {isMultiMonth && (
+              <button
+                type="button"
+                role="tab"
+                aria-selected={activeFinanceView === 'summary'}
+                className={`oa-ak-subbar-btn ${activeFinanceView === 'summary' ? 'oa-is-active' : ''}`}
+                onClick={() => setFinanceSubView('summary')}
+              >
+                <span>📊</span>
+                <span>សង្ខេបតាមខែ</span>
+              </button>
+            )}
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeFinanceView === 'details'}
+              className={`oa-ak-subbar-btn ${activeFinanceView === 'details' ? 'oa-is-active' : ''}`}
+              onClick={() => setFinanceSubView('details')}
+            >
+              <span>📋</span>
+              <span>បញ្ជីលម្អិត ({toKhmerDigits(finance.detailedEntries.length)})</span>
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeFinanceView === 'expenses'}
+              className={`oa-ak-subbar-btn oa-ak-subbar-expenses ${activeFinanceView === 'expenses' ? 'oa-is-active' : ''}`}
+              onClick={() => setFinanceSubView('expenses')}
+            >
+              <Users size={15} />
+              <span>ប្រភេទចំណាយ & អ្នកទទួលបន្ទុក</span>
+            </button>
+          </div>
+
+          {/* UNIFIED CLEAN TABLE CARD (Monthly Summary or Detailed Ledger) */}
+          {activeFinanceView !== 'expenses' && (
           <div className="oa-ak-table-card">
             <div className="oa-ak-table-card-head">
               <div className="oa-ak-table-title-wrap">
@@ -965,29 +1868,6 @@ export default function OverallStatisticsView({
                     : 'អាចស្វែងរកតាមបរិយាយ លេខបុង ឬឈ្មោះអ្នកទទួលបន្ទុក'}
                 </span>
               </div>
-
-              {isMultiMonth && (
-                <div className="oa-ak-view-switch oa-no-print" role="tablist">
-                  <button
-                    type="button"
-                    role="tab"
-                    aria-selected={financeSubView === 'summary'}
-                    className={`oa-ak-view-btn ${financeSubView === 'summary' ? 'oa-is-active' : ''}`}
-                    onClick={() => setFinanceSubView('summary')}
-                  >
-                    📊 សង្ខេបតាមខែ
-                  </button>
-                  <button
-                    type="button"
-                    role="tab"
-                    aria-selected={financeSubView === 'details'}
-                    className={`oa-ak-view-btn ${financeSubView === 'details' ? 'oa-is-active' : ''}`}
-                    onClick={() => setFinanceSubView('details')}
-                  >
-                    📋 បញ្ជីលម្អិត ({toKhmerDigits(finance.detailedEntries.length)})
-                  </button>
-                </div>
-              )}
             </div>
 
             {/* VIEW A: CLEAN 6-COLUMN MONTHLY SUMMARY */}
@@ -1209,7 +2089,7 @@ export default function OverallStatisticsView({
                                   type="button"
                                   className="oa-ak-person-chip"
                                   onClick={() => {
-                                    setSectionMode('persons');
+                                    setFinanceSubView('expenses');
                                     setPersonsSubView('persons');
                                     setPersonSearch(item.person);
                                     setExpandedPerson(item.person);
@@ -1258,26 +2138,28 @@ export default function OverallStatisticsView({
               </>
             )}
           </div>
+          )}
         </>
       )}
 
       {/* ================================================================== */}
-      {/* BRANCH 2: ពិធីបុណ្យទាំង ៤ (Clean 2 KPI Cards + Toggle Summary/List) */}
+      {/* BRANCH 2: កម្មវិធីបុណ្យទាំងអស់ (3 KPIs + Per-Ceremony Cards + List) */}
       {/* ================================================================== */}
       {sectionMode === 'ceremonies' && (
         <>
-          <div className="oa-ak-kpi-grid oa-ak-kpi-2">
-            {/* CARD 1: Total Ceremony Revenue */}
+          {/* 3 SUMMARY KPI CARDS: ចំណូល | ចំណាយ | សមតុល្យ (All Ceremonies OR Selected Ceremony) */}
+          <div className="oa-ak-kpi-grid oa-ak-kpi-3">
+            {/* CARD 1: ចំណូលសរុប */}
             <div className="oa-ak-kpi-card oa-ak-kpi-green oa-ak-kpi-display">
               <div className="oa-ak-kpi-content">
                 <div className="oa-ak-kpi-head">
-                  <span>💰 បច្ច័យពិធីបុណ្យសរុប</span>
-                  <span className="oa-ak-kpi-period">ឆ្នាំ {summary.activeYearKh}</span>
+                  <span>💰 ចំណូលសរុប</span>
+                  <span className="oa-ak-kpi-period">{activeCeremonyKpis.shortLabel}</span>
                 </div>
-                <div className="oa-ak-kpi-val">{formatRiel(ceremonies.grandRiel)}</div>
-                <div className="oa-ak-kpi-usd">{formatUsd(ceremonies.grandUsd)}</div>
+                <div className="oa-ak-kpi-val">{formatRiel(activeCeremonyKpis.incomeRiel)}</div>
+                <div className="oa-ak-kpi-usd">{formatUsd(activeCeremonyKpis.incomeUsd)}</div>
                 <div className="oa-ak-kpi-sub">
-                  បូកសរុបពីពិធីបុណ្យធំៗទាំង ៤
+                  បច្ច័យចំណូល • {toKhmerDigits(activeCeremonyKpis.incomeCount)} នាក់/ខ្ទង់
                 </div>
               </div>
               <div className="oa-ak-kpi-icon">
@@ -1285,36 +2167,400 @@ export default function OverallStatisticsView({
               </div>
             </div>
 
-            {/* CARD 2: Total Donors / Records */}
-            <div className="oa-ak-kpi-card oa-ak-kpi-blue oa-ak-kpi-display">
+            {/* CARD 2: ចំណាយសរុប */}
+            <div className="oa-ak-kpi-card oa-ak-kpi-red oa-ak-kpi-display">
               <div className="oa-ak-kpi-content">
                 <div className="oa-ak-kpi-head">
-                  <span>🪷 អ្នកចូលរួម និងខ្ទង់កត់ត្រាសរុប</span>
+                  <span>💸 ចំណាយសរុប</span>
+                  <span className="oa-ak-kpi-period">{activeCeremonyKpis.shortLabel}</span>
                 </div>
-                <div className="oa-ak-kpi-val">
-                  {toKhmerDigits(ceremonies.totalRecordsCount)}{' '}
-                  <span className="oa-ak-kpi-unit">នាក់ / ខ្ទង់</span>
-                </div>
+                <div className="oa-ak-kpi-val">{formatRiel(activeCeremonyKpis.expenseRiel)}</div>
+                <div className="oa-ak-kpi-usd">{formatUsd(activeCeremonyKpis.expenseUsd)}</div>
                 <div className="oa-ak-kpi-sub">
-                  ភ្ជុំបិណ្ឌ • កឋិនទាន • ចូលឆ្នាំខ្មែរ • ឆេងម៉េង
+                  ចំណាយក្នុងបុណ្យ • {toKhmerDigits(activeCeremonyKpis.expenseCount)} ខ្ទង់
                 </div>
               </div>
-              <div className="oa-ak-kpi-icon">🪷</div>
+              <div className="oa-ak-kpi-icon">
+                <TrendingDown size={22} />
+              </div>
+            </div>
+
+            {/* CARD 3: សមតុល្យសរុប (ចំណូល − ចំណាយ) */}
+            {(() => {
+              const balR = Math.round(Number(activeCeremonyKpis.balanceRiel) || 0);
+              const balU = Number((Number(activeCeremonyKpis.balanceUsd) || 0).toFixed(2));
+              const hasBalance = balR !== 0 || balU !== 0;
+
+              let balState = 'ready'; // 'ready' | 'synced' | 'outdated' | 'in_all'
+              let balMonthShort = autoTargetMonth.shortMonthName;
+
+              if (selectedCeremonyObj) {
+                const tr = ceremonyTransfers.byCeremonyId[selectedCeremonyObj.id];
+                if (tr) {
+                  balMonthShort = tr.shortMonth;
+                  balState =
+                    Math.round(tr.balanceRiel) === balR && Number(tr.balanceUsd.toFixed(2)) === balU
+                      ? 'synced'
+                      : 'outdated';
+                } else if (ceremonyTransfers.allCeremonies) {
+                  balMonthShort = ceremonyTransfers.allCeremonies.shortMonth;
+                  balState = 'in_all';
+                }
+              } else {
+                const nonZeroRows = (ceremonies.summaryRows || []).filter(
+                  (c) => (Number(c.balanceRiel) || 0) !== 0 || (Number(c.balanceUsd) || 0) !== 0
+                );
+                const transferredIndiv = nonZeroRows.filter((c) =>
+                  Boolean(ceremonyTransfers.byCeremonyId[c.id])
+                );
+                if (transferredIndiv.length > 0) {
+                  const allIndivSynced =
+                    transferredIndiv.length === nonZeroRows.length &&
+                    nonZeroRows.every((c) => {
+                      const tr = ceremonyTransfers.byCeremonyId[c.id];
+                      return (
+                        tr &&
+                        Math.round(tr.balanceRiel) === Math.round(Number(c.balanceRiel) || 0) &&
+                        Number(tr.balanceUsd.toFixed(2)) ===
+                          Number((Number(c.balanceUsd) || 0).toFixed(2))
+                      );
+                    });
+                  balMonthShort =
+                    ceremonyTransfers.byCeremonyId[transferredIndiv[0].id]?.shortMonth ||
+                    autoTargetMonth.shortMonthName;
+                  balState = allIndivSynced ? 'synced' : 'outdated';
+                } else if (ceremonyTransfers.allCeremonies) {
+                  const allTr = ceremonyTransfers.allCeremonies;
+                  balMonthShort = allTr.shortMonth;
+                  balState =
+                    Math.round(allTr.balanceRiel) === balR &&
+                    Number(allTr.balanceUsd.toFixed(2)) === balU
+                      ? 'synced'
+                      : 'outdated';
+                }
+              }
+
+              return (
+                <div
+                  className={`oa-ak-kpi-card oa-ak-kpi-display ${
+                    activeCeremonyKpis.isDeficit ? 'oa-ak-kpi-red' : 'oa-ak-kpi-blue'
+                  }`}
+                >
+                  <div className="oa-ak-kpi-content">
+                    <div className="oa-ak-kpi-head">
+                      <span>⚖️ សមតុល្យសរុប</span>
+                      <span className="oa-ak-kpi-period">ឆ្នាំ {summary.activeYearKh}</span>
+                    </div>
+                    <div className="oa-ak-kpi-val">{formatRiel(activeCeremonyKpis.balanceRiel)}</div>
+                    <div className="oa-ak-kpi-usd">{formatUsd(activeCeremonyKpis.balanceUsd)}</div>
+                    <div className="oa-ak-kpi-sub">
+                      ចំណូល − ចំណាយ • {activeCeremonyKpis.scopeLabel}
+                    </div>
+                    <div className="oa-cer-kpi-transfer-wrap oa-no-print">
+                      <button
+                        type="button"
+                        className={`oa-cer-transfer-btn oa-cer-transfer-kpi ${
+                          balState === 'synced' || balState === 'in_all'
+                            ? 'oa-is-synced'
+                            : balState === 'outdated'
+                              ? 'oa-is-outdated'
+                              : ''
+                        }`}
+                        disabled={isHistoricalLocked || !hasBalance}
+                        onClick={handleTransferBalanceCard}
+                        title={
+                          isHistoricalLocked
+                            ? 'ឆ្នាំចាស់ត្រូវបានចាក់សោ — ចុច 🔓 បើកសិទ្ធិកែ ជាមុនសិន'
+                            : !hasBalance
+                              ? 'មិនមានសមតុល្យសម្រាប់បញ្ចូលទេ'
+                              : balState === 'synced'
+                                ? `បានបញ្ចូលក្នុងបញ្ជីខែ${balMonthShort} រួចរាល់ — ចុចដើម្បីទៅមើលបញ្ជីខែ${balMonthShort}`
+                                : `បញ្ចូលសមតុល្យចូលបញ្ជីចំណូល-ចំណាយ ខែ${autoTargetMonth.shortMonthName} ដោយស្វ័យប្រវត្តិ`
+                        }
+                      >
+                        {balState === 'synced' ? (
+                          <>
+                            <Check size={13} />
+                            <span>បានបញ្ចូលខែ{balMonthShort}</span>
+                          </>
+                        ) : balState === 'in_all' ? (
+                          <>
+                            <Check size={13} />
+                            <span>ក្នុងសរុប (ខែ{balMonthShort})</span>
+                          </>
+                        ) : balState === 'outdated' ? (
+                          <>
+                            <RefreshCw size={12} />
+                            <span>បញ្ចូល/កែ (ខែ{autoTargetMonth.shortMonthName})</span>
+                          </>
+                        ) : (
+                          <span>📥 បញ្ចូលចូលខែ{autoTargetMonth.shortMonthName}</span>
+                        )}
+                      </button>
+                    </div>
+                  </div>
+                  <div className="oa-ak-kpi-icon">
+                    <Scale size={22} />
+                  </div>
+                </div>
+              );
+            })()}
+          </div>
+
+          {ceremonyTransferToast && (
+            <div
+              className={`oa-cer-transfer-toast ${
+                ceremonyTransferToast.tone === 'info' ? 'oa-is-info' : 'oa-is-success'
+              } oa-no-print`}
+              role="status"
+            >
+              <span className="oa-cer-transfer-toast-msg">
+                {ceremonyTransferToast.tone === 'info' ? 'ℹ️' : '✅'} {ceremonyTransferToast.message}
+              </span>
+              <div className="oa-cer-transfer-toast-actions">
+                {ceremonyTransferToast.monthKey && onJumpToMonth && (
+                  <button
+                    type="button"
+                    className="oa-cer-transfer-jump-btn"
+                    onClick={() => {
+                      const targetMk = ceremonyTransferToast.monthKey;
+                      setCeremonyTransferToast(null);
+                      onJumpToMonth(targetMk);
+                    }}
+                  >
+                    <span>មើលបញ្ជីខែ{ceremonyTransferToast.shortMonth}</span>
+                    <ArrowRight size={13} />
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className="oa-cer-transfer-toast-close"
+                  onClick={() => setCeremonyTransferToast(null)}
+                  aria-label="បិទសារ"
+                >
+                  <X size={14} />
+                </button>
+              </div>
+            </div>
+          )}
+
+          {/* PER-CEREMONY INTERACTIVE BOXES (Click any box -> shows its Income / Expense / Balance & Details) */}
+          <div className="oa-cer-stage">
+            <div className="oa-cer-stage-head">
+              <div>
+                <strong>
+                  🪷 កម្មវិធីបុណ្យនីមួយៗ (ឆ្នាំ {summary.activeYearKh})
+                </strong>
+                <span className="oa-ak-table-hint">
+                  ចុចលើប្រអប់បុណ្យណាមួយ ដើម្បីមើល ចំណូល ចំណាយ សមតុល្យ និងបញ្ជីលម្អិតនៃបុណ្យនោះ
+                </span>
+              </div>
+              {selectedCeremonyObj && (
+                <button
+                  type="button"
+                  className="oa-ak-back-pill oa-no-print"
+                  onClick={() => {
+                    setCeremonyFilter('all');
+                    setCeremonyTypeFilter('all');
+                    setCeremonySubView('summary');
+                  }}
+                >
+                  <ArrowLeft size={13} />
+                  <span>បង្ហាញបុណ្យទាំងអស់</span>
+                </button>
+              )}
+            </div>
+
+            <div className="oa-cer-cards-grid" role="group" aria-label="ជ្រើសកម្មវិធីបុណ្យ">
+              {ceremonies.summaryRows.map((c) => {
+                const isSelected = ceremonyFilter === c.id;
+                return (
+                  <div
+                    key={c.id}
+                    role="button"
+                    tabIndex={0}
+                    aria-pressed={isSelected}
+                    className={`oa-cer-box ${isSelected ? 'oa-is-selected' : ''} ${
+                      ceremonyFilter !== 'all' && !isSelected ? 'oa-is-dimmed' : ''
+                    }`}
+                    style={{ '--cer-accent': c.color }}
+                    onClick={() => {
+                      if (isSelected) {
+                        setCeremonyFilter('all');
+                        setCeremonyTypeFilter('all');
+                        setCeremonySubView('summary');
+                      } else {
+                        setCeremonyFilter(c.id);
+                        setCeremonyTypeFilter('all');
+                        setCeremonySubView('details');
+                      }
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        if (isSelected) {
+                          setCeremonyFilter('all');
+                          setCeremonyTypeFilter('all');
+                          setCeremonySubView('summary');
+                        } else {
+                          setCeremonyFilter(c.id);
+                          setCeremonyTypeFilter('all');
+                          setCeremonySubView('details');
+                        }
+                      }
+                    }}
+                  >
+                    <div className="oa-cer-box-top">
+                      <div className="oa-cer-box-title-wrap">
+                        <span className="oa-cer-box-icon" aria-hidden="true">
+                          {c.icon}
+                        </span>
+                        <div>
+                          <div className="oa-cer-box-name">{c.shortLabel}</div>
+                          <div className="oa-cer-box-meta">{c.metaText}</div>
+                        </div>
+                      </div>
+                      {isSelected && <span className="oa-cer-active-badge">កំពុងមើល ✓</span>}
+                    </div>
+
+                    <div className="oa-cer-metrics">
+                      <div className="oa-cer-metric-row oa-cer-row-inc">
+                        <span className="oa-cer-metric-label">ចំណូល</span>
+                        <span className="oa-cer-metric-val">
+                          <span>{formatRiel(c.incomeRiel)}</span>
+                          {c.incomeUsd > 0 && (
+                            <span className="oa-cer-metric-usd">{formatUsd(c.incomeUsd)}</span>
+                          )}
+                        </span>
+                      </div>
+
+                      <div className="oa-cer-metric-row oa-cer-row-exp">
+                        <span className="oa-cer-metric-label">ចំណាយ</span>
+                        <span className="oa-cer-metric-val">
+                          <span>{formatRiel(c.expenseRiel)}</span>
+                          {c.expenseUsd > 0 && (
+                            <span className="oa-cer-metric-usd">{formatUsd(c.expenseUsd)}</span>
+                          )}
+                        </span>
+                      </div>
+
+                      <div
+                        className={`oa-cer-metric-row oa-cer-row-bal ${
+                          c.isDeficit ? 'oa-is-deficit' : ''
+                        }`}
+                      >
+                        <span className="oa-cer-metric-label">សមតុល្យ</span>
+                        <span className="oa-cer-metric-val">
+                          <span>{formatRiel(c.balanceRiel)}</span>
+                          {c.balanceUsd !== 0 && (
+                            <span className="oa-cer-metric-usd">{formatUsd(c.balanceUsd)}</span>
+                          )}
+                        </span>
+                      </div>
+                    </div>
+
+                    <div className="oa-cer-box-foot oa-no-print">
+                      {(() => {
+                        const cBalR = Math.round(Number(c.balanceRiel) || 0);
+                        const cBalU = Number((Number(c.balanceUsd) || 0).toFixed(2));
+                        const cHasBal = cBalR !== 0 || cBalU !== 0;
+                        const tr = ceremonyTransfers.byCeremonyId[c.id];
+                        const allTr = ceremonyTransfers.allCeremonies;
+                        let cardState = 'ready';
+                        let trMonth = autoTargetMonth.shortMonthName;
+                        if (tr) {
+                          trMonth = tr.shortMonth;
+                          cardState =
+                            Math.round(tr.balanceRiel) === cBalR &&
+                            Number(tr.balanceUsd.toFixed(2)) === cBalU
+                              ? 'synced'
+                              : 'outdated';
+                        } else if (allTr) {
+                          trMonth = allTr.shortMonth;
+                          cardState = 'in_all';
+                        }
+                        return (
+                          <button
+                            type="button"
+                            className={`oa-cer-transfer-btn ${
+                              cardState === 'synced' || cardState === 'in_all'
+                                ? 'oa-is-synced'
+                                : cardState === 'outdated'
+                                  ? 'oa-is-outdated'
+                                  : ''
+                            }`}
+                            disabled={isHistoricalLocked || !cHasBal}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleTransferSingleCeremony(c);
+                            }}
+                            title={
+                              isHistoricalLocked
+                                ? 'ឆ្នាំចាស់ត្រូវបានចាក់សោ'
+                                : !cHasBal
+                                  ? 'មិនមានសមតុល្យសម្រាប់បញ្ចូលទេ'
+                                  : cardState === 'synced'
+                                    ? `បានបញ្ចូលក្នុងបញ្ជីខែ${trMonth} រួចរាល់ — ចុចដើម្បីមើលបញ្ជីខែ${trMonth}`
+                                    : cardState === 'in_all'
+                                      ? `បានបញ្ចូលរួចក្នុងសមតុល្យសរុប (ខែ${trMonth})`
+                                      : cardState === 'outdated'
+                                        ? `ទិន្នន័យបុណ្យមានការផ្លាស់ប្ដូរ — ចុចដើម្បី Update ក្នុងខែ${trMonth}`
+                                        : `បញ្ចូលសមតុល្យបុណ្យនេះចូលបញ្ជីខែ${autoTargetMonth.shortMonthName} ដោយស្វ័យប្រវត្តិ`
+                            }
+                          >
+                            {cardState === 'synced' ? (
+                              <>
+                                <Check size={12} />
+                                <span>ចូលខែ{trMonth}</span>
+                              </>
+                            ) : cardState === 'in_all' ? (
+                              <>
+                                <Check size={12} />
+                                <span>ក្នុងសរុប ({trMonth})</span>
+                              </>
+                            ) : cardState === 'outdated' ? (
+                              <>
+                                <RefreshCw size={11} />
+                                <span>Update ({trMonth})</span>
+                              </>
+                            ) : (
+                              <span>📥 បញ្ចូលខែ{autoTargetMonth.shortMonthName}</span>
+                            )}
+                          </button>
+                        );
+                      })()}
+                      <button
+                        type="button"
+                        className="oa-cer-doc-btn"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onSelectSubTab('ceremonies', c.id);
+                        }}
+                      >
+                        បើកឯកសារ →
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
             </div>
           </div>
 
+          {/* CEREMONY SUMMARY / DETAILED TABLE CARD */}
           <div className="oa-ak-table-card">
             <div className="oa-ak-table-card-head">
               <div className="oa-ak-table-title-wrap">
                 <strong>
-                  {ceremonySubView === 'summary'
-                    ? `📊 សង្ខេបបច្ច័យពិធីបុណ្យទាំង ៤ (ឆ្នាំ ${summary.activeYearKh})`
-                    : `📋 បញ្ជីឈ្មោះសប្បុរសជន និងខ្ទង់បុណ្យ (ឆ្នាំ ${summary.activeYearKh})`}
+                  {ceremonyFilter === 'all' && ceremonySubView === 'summary'
+                    ? `📊 តារាងសង្ខេប ចំណូល-ចំណាយ និងសមតុល្យ កម្មវិធីបុណ្យទាំងអស់ (ឆ្នាំ ${summary.activeYearKh})`
+                    : selectedCeremonyObj
+                      ? `📋 លម្អិត ចំណូល-ចំណាយ និងរាយនាម៖ ${selectedCeremonyObj.icon} ${selectedCeremonyObj.label}`
+                      : `📋 បញ្ជីចំណូល-ចំណាយ និងសប្បុរសជនកម្មវិធីបុណ្យទាំងអស់ (ឆ្នាំ ${summary.activeYearKh})`}
                 </strong>
                 <span className="oa-ak-table-hint">
-                  {ceremonySubView === 'summary'
-                    ? 'ចុចលើជួរពិធីបុណ្យណាមួយ ដើម្បីមើលឈ្មោះសប្បុរសជន ឬចុច «បើកឯកសារ»'
-                    : 'អាចស្វែងរកឈ្មោះសប្បុរសជន វេន ឬក្រុមបានភ្លាមៗ'}
+                  {ceremonyFilter === 'all' && ceremonySubView === 'summary'
+                    ? 'ទិន្នន័យកម្មវិធីបុណ្យផ្ដាច់ដាច់ដោយឡែកពីបញ្ជីចំណូល-ចំណាយប្រចាំខែវត្ត ១០០%'
+                    : 'អាចច្រោះមើល ចំណូល ឬ ចំណាយ និងស្វែងរកឈ្មោះសប្បុរសជន ឬបរិយាយបានភ្លាមៗ'}
                 </span>
               </div>
 
@@ -1322,35 +2568,45 @@ export default function OverallStatisticsView({
                 <button
                   type="button"
                   role="tab"
-                  aria-selected={ceremonySubView === 'summary'}
-                  className={`oa-ak-view-btn ${ceremonySubView === 'summary' ? 'oa-is-active' : ''}`}
-                  onClick={() => setCeremonySubView('summary')}
+                  aria-selected={ceremonyFilter === 'all' && ceremonySubView === 'summary'}
+                  className={`oa-ak-view-btn ${
+                    ceremonyFilter === 'all' && ceremonySubView === 'summary' ? 'oa-is-active' : ''
+                  }`}
+                  onClick={() => {
+                    setCeremonyFilter('all');
+                    setCeremonyTypeFilter('all');
+                    setCeremonySubView('summary');
+                  }}
                 >
-                  📊 សង្ខេប ៤ ពិធី
+                  📊 សង្ខេបបុណ្យទាំងអស់
                 </button>
                 <button
                   type="button"
                   role="tab"
-                  aria-selected={ceremonySubView === 'details'}
-                  className={`oa-ak-view-btn ${ceremonySubView === 'details' ? 'oa-is-active' : ''}`}
+                  aria-selected={ceremonyFilter !== 'all' || ceremonySubView === 'details'}
+                  className={`oa-ak-view-btn ${
+                    ceremonyFilter !== 'all' || ceremonySubView === 'details' ? 'oa-is-active' : ''
+                  }`}
                   onClick={() => setCeremonySubView('details')}
                 >
-                  📋 រាយនាម ({toKhmerDigits(ceremonies.totalRecordsCount)})
+                  📋 លម្អិត ({toKhmerDigits(displayedCeremonyRecords.length)})
                 </button>
               </div>
             </div>
 
-            {/* VIEW A: CLEAN 5-COLUMN SUMMARY OF 4 CEREMONIES */}
-            {ceremonySubView === 'summary' && (
+            {/* VIEW A: COMPLETE SUMMARY TABLE (ចំណូល | ចំណាយ | សមតុល្យ) */}
+            {ceremonyFilter === 'all' && ceremonySubView === 'summary' && (
               <div className="oa-ak-table-scroll">
                 <table className="oa-ak-table">
                   <thead>
                     <tr>
                       <th style={{ width: 52, textAlign: 'center' }}>ល.រ</th>
-                      <th>ឈ្មោះពិធីបុណ្យ</th>
-                      <th style={{ textAlign: 'center' }}>អ្នកចូលរួម / ខ្ទង់</th>
-                      <th style={{ textAlign: 'right' }}>បច្ច័យសរុប</th>
-                      <th style={{ width: 120, textAlign: 'center' }} className="oa-no-print">
+                      <th>ឈ្មោះកម្មវិធីបុណ្យ</th>
+                      <th style={{ textAlign: 'center' }}>ចំនួន</th>
+                      <th style={{ textAlign: 'right' }}>ចំណូល</th>
+                      <th style={{ textAlign: 'right' }}>ចំណាយ</th>
+                      <th style={{ textAlign: 'right' }}>សមតុល្យ</th>
+                      <th style={{ width: 118, textAlign: 'center' }} className="oa-no-print">
                         ឯកសារ
                       </th>
                     </tr>
@@ -1362,6 +2618,7 @@ export default function OverallStatisticsView({
                         className="oa-ak-clickable-row"
                         onClick={() => {
                           setCeremonyFilter(c.id);
+                          setCeremonyTypeFilter('all');
                           setCeremonySubView('details');
                         }}
                       >
@@ -1374,7 +2631,21 @@ export default function OverallStatisticsView({
                           <span className="oa-ak-count-chip">{c.metaText}</span>
                         </td>
                         <td className="oa-td-right oa-td-inc">
-                          <MoneyStack riel={c.totalRiel} usd={c.totalUsd} />
+                          <MoneyStack riel={c.incomeRiel} usd={c.incomeUsd} />
+                        </td>
+                        <td className="oa-td-right oa-td-exp">
+                          {c.expenseRiel > 0 || c.expenseUsd > 0 ? (
+                            <MoneyStack riel={c.expenseRiel} usd={c.expenseUsd} />
+                          ) : (
+                            <span className="oa-td-dash">០ ៛</span>
+                          )}
+                        </td>
+                        <td
+                          className={`oa-td-right oa-td-bold ${
+                            c.isDeficit ? 'oa-td-exp' : 'oa-td-bal'
+                          }`}
+                        >
+                          <MoneyStack riel={c.balanceRiel} usd={c.balanceUsd} />
                         </td>
                         <td
                           className="oa-td-center oa-no-print"
@@ -1393,12 +2664,33 @@ export default function OverallStatisticsView({
                   </tbody>
                   <tfoot>
                     <tr className="oa-ak-tfoot-row">
-                      <td colSpan={2} className="oa-td-bold">សរុបរួមទាំង ៤ ពិធីបុណ្យ</td>
+                      <td colSpan={2} className="oa-td-bold">
+                        សរុបកម្មវិធីបុណ្យទាំងអស់
+                      </td>
                       <td className="oa-td-center oa-td-bold">
                         {toKhmerDigits(ceremonies.totalRecordsCount)} នាក់/ខ្ទង់
                       </td>
                       <td className="oa-td-right oa-td-inc">
-                        <MoneyStack riel={ceremonies.grandRiel} usd={ceremonies.grandUsd} />
+                        <MoneyStack
+                          riel={ceremonies.grandIncomeRiel}
+                          usd={ceremonies.grandIncomeUsd}
+                        />
+                      </td>
+                      <td className="oa-td-right oa-td-exp">
+                        <MoneyStack
+                          riel={ceremonies.grandExpenseRiel}
+                          usd={ceremonies.grandExpenseUsd}
+                        />
+                      </td>
+                      <td
+                        className={`oa-td-right oa-td-bold ${
+                          ceremonies.grandIsDeficit ? 'oa-td-exp' : 'oa-td-bal'
+                        }`}
+                      >
+                        <MoneyStack
+                          riel={ceremonies.grandBalanceRiel}
+                          usd={ceremonies.grandBalanceUsd}
+                        />
                       </td>
                       <td className="oa-no-print" />
                     </tr>
@@ -1407,8 +2699,8 @@ export default function OverallStatisticsView({
               </div>
             )}
 
-            {/* VIEW B: SEARCHABLE DONOR LIST (Single Filter Strip, Zero Duplicates) */}
-            {ceremonySubView === 'details' && (
+            {/* VIEW B: SEARCHABLE DETAILED INCOME/EXPENSE & DONOR LIST */}
+            {(ceremonyFilter !== 'all' || ceremonySubView === 'details') && (
               <>
                 <div className="oa-ak-filter-toolbar">
                   <div className="oa-ak-search-box">
@@ -1433,21 +2725,31 @@ export default function OverallStatisticsView({
                   <div className="oa-ak-pills-group">
                     <button
                       type="button"
-                      className={`oa-ak-filter-pill oa-ak-pill-blue ${ceremonyFilter === 'all' ? 'oa-is-active' : ''}`}
-                      onClick={() => setCeremonyFilter('all')}
+                      className={`oa-ak-filter-pill oa-ak-pill-blue ${
+                        ceremonyTypeFilter === 'all' ? 'oa-is-active' : ''
+                      }`}
+                      onClick={() => setCeremonyTypeFilter('all')}
                     >
-                      ទាំងអស់ ({toKhmerDigits(ceremonies.totalRecordsCount)})
+                      ទាំងអស់
                     </button>
-                    {ceremonies.summaryRows.map((c) => (
-                      <button
-                        key={c.id}
-                        type="button"
-                        className={`oa-ak-filter-pill oa-ak-pill-blue ${ceremonyFilter === c.id ? 'oa-is-active' : ''}`}
-                        onClick={() => setCeremonyFilter(c.id)}
-                      >
-                        {c.icon} {c.shortLabel} ({toKhmerDigits(c.recordCount)})
-                      </button>
-                    ))}
+                    <button
+                      type="button"
+                      className={`oa-ak-filter-pill oa-ak-pill-green ${
+                        ceremonyTypeFilter === 'income' ? 'oa-is-active' : ''
+                      }`}
+                      onClick={() => setCeremonyTypeFilter('income')}
+                    >
+                      ចំណូល
+                    </button>
+                    <button
+                      type="button"
+                      className={`oa-ak-filter-pill oa-ak-pill-red ${
+                        ceremonyTypeFilter === 'expense' ? 'oa-is-active' : ''
+                      }`}
+                      onClick={() => setCeremonyTypeFilter('expense')}
+                    >
+                      ចំណាយ
+                    </button>
                   </div>
                 </div>
 
@@ -1456,17 +2758,18 @@ export default function OverallStatisticsView({
                     <thead>
                       <tr>
                         <th style={{ width: 52, textAlign: 'center' }}>ល.រ</th>
-                        <th style={{ width: 145 }}>ពិធីបុណ្យ</th>
-                        <th style={{ width: 175 }}>វេន / ក្រុម</th>
+                        <th style={{ width: 145 }}>កម្មវិធីបុណ្យ</th>
+                        <th style={{ width: 170 }}>វេន / ក្រុម</th>
                         <th>ឈ្មោះសប្បុរសជន ឬ បរិយាយ</th>
-                        <th style={{ width: 150, textAlign: 'right' }}>បច្ច័យ</th>
+                        <th style={{ width: 135, textAlign: 'right' }}>ចំណូល</th>
+                        <th style={{ width: 135, textAlign: 'right' }}>ចំណាយ</th>
                       </tr>
                     </thead>
                     <tbody>
                       {displayedCeremonyRecords.length === 0 ? (
                         <tr>
-                          <td colSpan={5} className="oa-ak-empty-td">
-                            មិនមានឈ្មោះសប្បុរសជន ឬទិន្នន័យត្រូវនឹងការស្វែងរកនេះទេ។
+                          <td colSpan={6} className="oa-ak-empty-td">
+                            មិនមានទិន្នន័យត្រូវនឹងជម្រើសនេះទេ។
                           </td>
                         </tr>
                       ) : (
@@ -1487,12 +2790,19 @@ export default function OverallStatisticsView({
                                   <div className="oa-td-sub-note">{r.note}</div>
                                 )}
                               </td>
-                              <td
-                                className={`oa-td-right ${
-                                  r.entryType === 'expense' ? 'oa-td-exp' : 'oa-td-inc'
-                                }`}
-                              >
-                                <MoneyStack riel={r.riel} usd={r.usd} />
+                              <td className="oa-td-right oa-td-inc">
+                                {(r.incomeRiel || 0) > 0 || (r.incomeUsd || 0) > 0 ? (
+                                  <MoneyStack riel={r.incomeRiel} usd={r.incomeUsd} />
+                                ) : (
+                                  <span className="oa-td-dash">—</span>
+                                )}
+                              </td>
+                              <td className="oa-td-right oa-td-exp">
+                                {(r.expenseRiel || 0) > 0 || (r.expenseUsd || 0) > 0 ? (
+                                  <MoneyStack riel={r.expenseRiel} usd={r.expenseUsd} />
+                                ) : (
+                                  <span className="oa-td-dash">—</span>
+                                )}
                               </td>
                             </tr>
                           ))
@@ -1502,12 +2812,22 @@ export default function OverallStatisticsView({
                       <tfoot>
                         <tr className="oa-ak-tfoot-row">
                           <td colSpan={4} className="oa-td-bold">
-                            សរុបបច្ច័យ ({toKhmerDigits(displayedCeremonyRecords.length)} នាក់/ខ្ទង់)
+                            សរុប ({toKhmerDigits(displayedCeremonyRecords.length)} នាក់/ខ្ទង់) •
+                            សមតុល្យ៖ {formatRiel(filteredCeremonyTotals.balR)}
+                            {filteredCeremonyTotals.balU !== 0
+                              ? ` / ${formatUsd(filteredCeremonyTotals.balU)}`
+                              : ''}
                           </td>
                           <td className="oa-td-right oa-td-inc">
                             <MoneyStack
-                              riel={filteredCeremonyTotals.riel}
-                              usd={filteredCeremonyTotals.usd}
+                              riel={filteredCeremonyTotals.incR}
+                              usd={filteredCeremonyTotals.incU}
+                            />
+                          </td>
+                          <td className="oa-td-right oa-td-exp">
+                            <MoneyStack
+                              riel={filteredCeremonyTotals.expR}
+                              usd={filteredCeremonyTotals.expU}
                             />
                           </td>
                         </tr>
@@ -1547,9 +2867,9 @@ export default function OverallStatisticsView({
       )}
 
       {/* ================================================================== */}
-      {/* BRANCH 3: 5-BOX MOUNTAIN EXPENSE CATEGORIES & RESPONSIBLE PERSONS  */}
+      {/* FINANCE SUB-VIEW 3: 5-BOX MOUNTAIN EXPENSE CATEGORIES & PERSONS    */}
       {/* ================================================================== */}
-      {sectionMode === 'persons' && (
+      {sectionMode === 'finance' && activeFinanceView === 'expenses' && (
         <>
           {/* 5-BOX MOUNTAIN / GRAPH DUAL-MODE STAGE */}
           <div className="oa-mtn-stage">
@@ -2435,6 +3755,329 @@ export default function OverallStatisticsView({
                 </table>
               </div>
             )}
+          </div>
+        </>
+      )}
+
+      {/* ================================================================== */}
+      {/* BRANCH 3: រដ្ឋបាល (Admin Letters Summary + Annual Issued Registry) */}
+      {/* ================================================================== */}
+      {sectionMode === 'admin' && (
+        <>
+          {/* 4 CLICKABLE KPI CARDS (Total + 3 Administrative Letter Types) */}
+          <div className="oa-ak-admin-kpi-grid">
+            <button
+              type="button"
+              className={`oa-ak-admin-kpi-card oa-ak-admin-kpi-all ${adminTypeFilter === 'all' ? 'oa-is-active' : ''}`}
+              onClick={() => setAdminTypeFilter('all')}
+            >
+              <div className="oa-ak-admin-kpi-top">
+                <span className="oa-ak-admin-kpi-title">📑 លិខិតរដ្ឋបាលសរុប</span>
+                <span className="oa-ak-kpi-period">ឆ្នាំ {summary.activeYearKh}</span>
+              </div>
+              <div className="oa-ak-admin-kpi-num">
+                {toKhmerDigits(safeAdminLetters.totalCount)} <small>ច្បាប់</small>
+              </div>
+              <div className="oa-ak-admin-kpi-sub">ទាំង ៣ ប្រភេទ • ចុចមើលទាំងអស់</div>
+            </button>
+
+            {(safeAdminLetters.byType || []).map((t) => {
+              const isSelected = adminTypeFilter === t.id;
+              return (
+                <button
+                  key={t.id}
+                  type="button"
+                  className={`oa-ak-admin-kpi-card ${isSelected ? 'oa-is-active' : ''}`}
+                  style={{ '--oa-admin-accent': t.color }}
+                  onClick={() => setAdminTypeFilter((prev) => (prev === t.id ? 'all' : t.id))}
+                >
+                  <div className="oa-ak-admin-kpi-top">
+                    <span className="oa-ak-admin-kpi-title">
+                      {t.icon} {t.label}
+                    </span>
+                    <span className="oa-ak-admin-kpi-dot" aria-hidden="true" />
+                  </div>
+                  <div className="oa-ak-admin-kpi-num">
+                    {toKhmerDigits(t.count)} <small>ច្បាប់</small>
+                  </div>
+                  <div className="oa-ak-admin-kpi-sub">
+                    {t.latestPerson
+                      ? `ចុងក្រោយ៖ ${t.latestPerson}`
+                      : 'មិនទាន់មានកំណត់ត្រា'}
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+
+          {/* QUICK OPEN A4 TEMPLATES STRIP */}
+          <div className="oa-ak-admin-quick-strip oa-no-print">
+            <span className="oa-ak-admin-quick-label">📄 បើកទម្រង់លិខិត A4 ភ្លាមៗ៖</span>
+            <div className="oa-ak-admin-quick-btns">
+              {ADMIN_LETTER_TYPES.map((t) => (
+                <button
+                  key={t.id}
+                  type="button"
+                  className="oa-ak-admin-quick-btn"
+                  onClick={() => onSelectSubTab('admin_letters', t.id)}
+                >
+                  <span>{t.icon}</span>
+                  <span>{t.shortLabel}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* ANNUAL ADMINISTRATIVE REGISTRY TABLE CARD */}
+          <div className="oa-ak-table-card">
+            <div className="oa-ak-table-card-head">
+              <div className="oa-ak-table-title-wrap">
+                <strong>
+                  📋{' '}
+                  {selectedAdminTypeObj
+                    ? `បញ្ជី${selectedAdminTypeObj.label} — ឆ្នាំ ${summary.activeYearKh}`
+                    : `បញ្ជីកត់ត្រាលិខិតរដ្ឋបាលប្រចាំឆ្នាំ ${summary.activeYearKh}`}
+                </strong>
+                <span className="oa-ak-table-hint">
+                  ចុច «💾 កត់ចូលស្ថិតិ» លើលិខិត A4 ឬចុច «+ កត់ត្រាលិខិតថ្មី» ដើម្បីរក្សាប្រវត្តិលិខិតចេញ
+                </span>
+              </div>
+
+              <div className="oa-ak-admin-head-actions oa-no-print">
+                <div className="oa-ak-search-wrap">
+                  <Search size={14} className="oa-ak-search-icon" />
+                  <input
+                    type="text"
+                    className="oa-ak-search-input"
+                    value={adminSearch}
+                    onChange={(e) => setAdminSearch(e.target.value)}
+                    placeholder="ស្វែងរកឈ្មោះ លេខលិខិត កម្មវត្ថុ..."
+                  />
+                  {adminSearch && (
+                    <button
+                      type="button"
+                      className="oa-ak-search-clear"
+                      onClick={() => setAdminSearch('')}
+                      title="សម្អាត"
+                    >
+                      <X size={13} />
+                    </button>
+                  )}
+                </div>
+
+                {!isHistoricalLocked && (
+                  <button
+                    type="button"
+                    className="oa-ak-admin-add-btn"
+                    onClick={() => setShowAddAdminForm((v) => !v)}
+                  >
+                    {showAddAdminForm ? <X size={15} /> : <Plus size={15} />}
+                    <span>{showAddAdminForm ? 'បិទទម្រង់' : 'កត់ត្រាលិខិតថ្មី'}</span>
+                  </button>
+                )}
+              </div>
+            </div>
+
+            {/* INLINE ADD ADMIN RECORD FORM */}
+            {showAddAdminForm && !isHistoricalLocked && (
+              <form className="oa-ak-admin-add-form oa-no-print" onSubmit={handleAddAdminRecord}>
+                <div className="oa-ak-admin-form-grid">
+                  <label className="oa-ak-admin-field">
+                    <span>ប្រភេទលិខិត</span>
+                    <RoyalPopoverSelect
+                      variant="modal"
+                      tone="royal"
+                      columns={1}
+                      menuWidth={260}
+                      className="oa-ak-admin-type-select"
+                      value={adminDraft.letterType}
+                      triggerIcon={
+                        (
+                          ADMIN_LETTER_TYPES.find((t) => t.id === adminDraft.letterType) ||
+                          ADMIN_LETTER_TYPES[0]
+                        ).icon
+                      }
+                      triggerLabel={
+                        (
+                          ADMIN_LETTER_TYPES.find((t) => t.id === adminDraft.letterType) ||
+                          ADMIN_LETTER_TYPES[0]
+                        ).label
+                      }
+                      sectionLabel="ជ្រើសប្រភេទលិខិតរដ្ឋបាល"
+                      options={ADMIN_LETTER_TYPES.map((t) => ({
+                        value: t.id,
+                        icon: t.icon,
+                        label: t.label,
+                        hasData: true
+                      }))}
+                      onChange={(nextType) =>
+                        setAdminDraft((prev) => ({ ...prev, letterType: nextType }))
+                      }
+                    />
+                  </label>
+
+                  <label className="oa-ak-admin-field">
+                    <span>ថ្ងៃខែឆ្នាំ</span>
+                    <input
+                      type="text"
+                      value={adminDraft.date}
+                      onChange={(e) =>
+                        setAdminDraft((prev) => ({ ...prev, date: e.target.value }))
+                      }
+                      placeholder="30/11/2026"
+                    />
+                  </label>
+
+                  <label className="oa-ak-admin-field">
+                    <span>លេខលិខិត (បើមាន)</span>
+                    <input
+                      type="text"
+                      value={adminDraft.docNo}
+                      onChange={(e) =>
+                        setAdminDraft((prev) => ({ ...prev, docNo: e.target.value }))
+                      }
+                      placeholder="ឧ. ០១/២០២៦ វ.ខ.វ"
+                    />
+                  </label>
+
+                  <label className="oa-ak-admin-field">
+                    <span>ឈ្មោះសាមីខ្លួន / ភាគីពាក់ព័ន្ធ *</span>
+                    <input
+                      type="text"
+                      value={adminDraft.personName}
+                      onChange={(e) =>
+                        setAdminDraft((prev) => ({ ...prev, personName: e.target.value }))
+                      }
+                      placeholder="ឧ. ឈិត ដានី ឬ ភិក្ខុ ..."
+                      required
+                    />
+                  </label>
+
+                  <label className="oa-ak-admin-field oa-ak-admin-field-wide">
+                    <span>កម្មវត្ថុ / ខ្លឹមសារសង្ខេប</span>
+                    <input
+                      type="text"
+                      value={adminDraft.subject}
+                      onChange={(e) =>
+                        setAdminDraft((prev) => ({ ...prev, subject: e.target.value }))
+                      }
+                      placeholder="ឧ. ស្នើសុំសាងសង់ចេតិយ (៣.៥ម × ៤.៥ម)"
+                    />
+                  </label>
+
+                  <label className="oa-ak-admin-field oa-ak-admin-field-wide">
+                    <span>អាសយដ្ឋាន / កំណត់សម្គាល់</span>
+                    <input
+                      type="text"
+                      value={adminDraft.note}
+                      onChange={(e) =>
+                        setAdminDraft((prev) => ({ ...prev, note: e.target.value }))
+                      }
+                      placeholder="ភូមិ/សង្កាត់ ឬ សម្គាល់ផ្សេងៗ..."
+                    />
+                  </label>
+                </div>
+
+                <div className="oa-ak-admin-form-actions">
+                  <button
+                    type="button"
+                    className="oa-ak-admin-cancel-btn"
+                    onClick={() => setShowAddAdminForm(false)}
+                  >
+                    បោះបង់
+                  </button>
+                  <button type="submit" className="oa-ak-admin-save-btn">
+                    <Check size={15} />
+                    <span>រក្សាទុកកំណត់ត្រា</span>
+                  </button>
+                </div>
+              </form>
+            )}
+
+            {/* REGISTRY TABLE */}
+            <div className="oa-ak-table-scroll">
+              {displayedAdminRecords.length === 0 ? (
+                <div className="oa-ak-empty-td">
+                  មិនទាន់មានកំណត់ត្រាលិខិតរដ្ឋបាលសម្រាប់លក្ខខណ្ឌនេះក្នុងឆ្នាំ {summary.activeYearKh} ទេ។
+                </div>
+              ) : (
+                <table className="oa-ak-table">
+                  <thead>
+                    <tr>
+                      <th style={{ width: 48, textAlign: 'center' }}>ល.រ</th>
+                      <th style={{ width: 102 }}>កាលបរិច្ឆេទ</th>
+                      <th style={{ width: 168 }}>ប្រភេទលិខិត</th>
+                      <th style={{ width: 118 }}>លេខលិខិត</th>
+                      <th>ឈ្មោះសាមីខ្លួន / ភាគី</th>
+                      <th>កម្មវត្ថុ / កំណត់សម្គាល់</th>
+                      <th style={{ width: 126, textAlign: 'center' }} className="oa-no-print">
+                        សកម្មភាព
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {displayedAdminRecords.map((rec, idx) => (
+                      <tr key={rec.id}>
+                        <td className="oa-td-center oa-td-muted">{toKhmerDigits(idx + 1)}</td>
+                        <td className="oa-td-muted" style={{ whiteSpace: 'nowrap' }}>
+                          {rec.date || '—'}
+                        </td>
+                        <td>
+                          <span
+                            className="oa-ak-admin-type-pill"
+                            style={{ '--oa-admin-accent': rec.typeColor }}
+                          >
+                            <span>{rec.typeIcon}</span>
+                            <span>{rec.typeShortLabel}</span>
+                          </span>
+                        </td>
+                        <td className="oa-td-muted">{rec.docNo || '—'}</td>
+                        <td className="oa-td-bold">{rec.personName}</td>
+                        <td>
+                          <div>{rec.subject}</div>
+                          {rec.note && <div className="oa-td-mini-sub">{rec.note}</div>}
+                        </td>
+                        <td className="oa-td-center oa-no-print">
+                          <div className="oa-ak-admin-row-actions">
+                            <button
+                              type="button"
+                              className="oa-ak-row-link-btn"
+                              onClick={() => handleOpenAdminRecordA4(rec)}
+                              title={
+                                rec.snapshot
+                                  ? 'បើកឯកសារលិខិតនេះលើក្រដាស A4'
+                                  : 'បើកទម្រង់លិខិត A4 ប្រភេទនេះ'
+                              }
+                            >
+                              📄 បើក
+                            </button>
+                            {!isHistoricalLocked && (
+                              <button
+                                type="button"
+                                className="oa-ak-admin-del-btn"
+                                onClick={() => handleDeleteAdminRecord(rec.id)}
+                                title="លុបកំណត់ត្រានេះ"
+                              >
+                                <Trash2 size={14} />
+                              </button>
+                            )}
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                  <tfoot>
+                    <tr className="oa-ak-tfoot-row">
+                      <td colSpan={6} className="oa-td-bold">
+                        សរុបបង្ហាញ៖ {toKhmerDigits(displayedAdminRecords.length)} ច្បាប់
+                        {selectedAdminTypeObj ? ` (${selectedAdminTypeObj.label})` : ''}
+                      </td>
+                      <td className="oa-no-print" />
+                    </tr>
+                  </tfoot>
+                </table>
+              )}
+            </div>
           </div>
         </>
       )}

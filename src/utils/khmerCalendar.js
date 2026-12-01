@@ -109,9 +109,14 @@ export function getTodayDDMMYYYY() {
 }
 
 export function getMonthIndexFromKey(monthKey = '') {
-  const raw = String(monthKey).trim().replace(/^ខែ/, '');
+  const raw = String(monthKey).trim().replace(/^(?:ដើម|ចុង)?ខែ/, '');
   const firstWord = raw.split(/\s+/)[0];
-  return MONTH_INDEX_MAP[firstWord] || 0;
+  if (MONTH_INDEX_MAP[firstWord]) return MONTH_INDEX_MAP[firstWord];
+  if (firstWord === 'មិនា') return 3;
+  for (const [mName, idx] of Object.entries(MONTH_INDEX_MAP)) {
+    if (raw.includes(mName)) return idx;
+  }
+  return 0;
 }
 
 export function makeMonthKey(month1Based, year) {
@@ -358,6 +363,7 @@ export function getEndOfMonthKhmerDates(year, month1Based, locationPrefix = 'វ
     openingDate: `01/${mm}/${y}`,
     closingDate: `${dd}/${mm}/${y}`,
     lunarDate: lunar.formatted,
-    solarDate: `${locationPrefix}, ថ្ងៃទី${toKhmerDigits(lastDay)} ខែ${monthName} ឆ្នាំ${toKhmerDigits(y)}`
+    solarDate: `${locationPrefix}, ថ្ងៃទី${toKhmerDigits(lastDay)} ខែ${monthName} ឆ្នាំ${toKhmerDigits(y)}`,
+    letterSolarDate: `ត្រូវនឹងថ្ងៃទី ${toKhmerDigits(lastDay)} ខែ${monthName} ឆ្នាំ${toKhmerDigits(y)}`
   };
 }

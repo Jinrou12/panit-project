@@ -1,4 +1,4 @@
-import { buildAnnualRowsFromMonths } from './yearDataManager.js';
+import { buildAnnualRowsFromMonths, getEnabledBuiltinCeremonyIds } from './yearDataManager.js';
 import { splitDescriptionAndPerson } from './smartEntryParser.js';
 import { toKhmerDigits } from './khmerUtils.js';
 
@@ -48,6 +48,30 @@ export const OTHER_EXPENSE_CATEGORY = {
 };
 
 export const ALL_EXPENSE_CATEGORIES = [...EXPENSE_CATEGORY_RULES, OTHER_EXPENSE_CATEGORY];
+
+export const ADMIN_LETTER_TYPES = [
+  {
+    id: 'transfer_authority',
+    label: 'លិខិតផ្ទេរសិទ្ធិ',
+    shortLabel: 'ផ្ទេរសិទ្ធិ',
+    icon: '🤝',
+    color: '#4338ca'
+  },
+  {
+    id: 'general_request',
+    label: 'លិខិតស្នើសុំធ្វើចេតិយ',
+    shortLabel: 'ស្នើសុំធ្វើចេតិយ',
+    icon: '📩',
+    color: '#0f766e'
+  },
+  {
+    id: 'monk_disrobe',
+    label: 'លិខិតលាចាកសិក្ខាបទ',
+    shortLabel: 'លាចាកសិក្ខាបទ',
+    icon: '🙏',
+    color: '#b45309'
+  }
+];
 
 const OFFICE_TO_OTHER_PATTERN =
   /(?:ក្រដាស|ទឹកថ្នាំ|ព្រីន|កូពី|កូល័រ|រូបថត|អ៊ុត|ផ្តិតរូប|សំបុត្រ|កាមេរ៉ា|ការិយាល័យ)/;
@@ -203,17 +227,24 @@ export function buildDetailedSummary(
   }
 
   // 2. Finance Aggregation + Detailed Itemized Entries
+  // Note: Strictly isolated from ceremonies (ceremonies NEVER auto-inject into finance stats).
+  // Accounting Rule: Year >= 2027 starts fresh at 0 (no carry-over from prior year).
   let openingRiel = 0;
   let openingUsd = 0;
   if (periodMode === 'year') {
-    openingRiel =
-      ie.annualOpeningRiel !== undefined
-        ? Number(ie.annualOpeningRiel) || 0
-        : targetMonths[0]?.openingRiel || 0;
-    openingUsd =
-      ie.annualOpeningUsd !== undefined
-        ? Number(ie.annualOpeningUsd) || 0
-        : targetMonths[0]?.openingUsd || 0;
+    if (Number(activeYear) >= 2027) {
+      openingRiel = 0;
+      openingUsd = 0;
+    } else {
+      openingRiel =
+        ie.annualOpeningRiel !== undefined
+          ? Number(ie.annualOpeningRiel) || 0
+          : targetMonths[0]?.openingRiel || 0;
+      openingUsd =
+        ie.annualOpeningUsd !== undefined
+          ? Number(ie.annualOpeningUsd) || 0
+          : targetMonths[0]?.openingUsd || 0;
+    }
   } else if (targetMonths.length > 0) {
     openingRiel = targetMonths[0].openingRiel;
     openingUsd = targetMonths[0].openingUsd;
@@ -357,13 +388,14 @@ export function buildDetailedSummary(
   const totalPersonRiel = persons.reduce((s, p) => s + p.riel, 0);
   const totalPersonUsd = Number(persons.reduce((s, p) => s + p.usd, 0).toFixed(2));
 
-  // 3. All 4 Ceremonies Summary + Complete Flattened Donor/Item List
+  // 3. All Ceremonies Summary (Income, Expense, Balance) + Flattened Records
+  // Strictly isolated from monthly ledger & finance statistics unless user manually enters rows in ledger.
   const cer = activeBundle.ceremonies || {};
   const allCeremonyRecords = [];
 
   // 3a. Pchum Ben
   const pbBela = cer.pchum_ben?.belaRows || [];
-  const pbTotalRiel = pbBela.reduce(
+  const pbBelaIncomeRiel = pbBela.reduce(
     (s, r) =>
       s +
       (Number(r.kasangRiel) || 0) +
@@ -373,7 +405,7 @@ export function buildDetailedSummary(
       (Number(r.bayBattaboRiel) || 0),
     0
   );
-  const pbTotalUsd = Number(
+  const pbBelaIncomeUsd = Number(
     pbBela
       .reduce(
         (s, r) =>
@@ -389,10 +421,27 @@ export function buildDetailedSummary(
   );
   const pbShifts = cer.pchum_ben?.shiftsData || {};
   let pbDonorCount = 0;
+  let pbShiftIncomeRiel = 0;
+  let pbShiftIncomeUsd = 0;
+  let pbExpenseRiel = 0;
+  let pbExpenseUsd = 0;
+  let pbExpenseCount = 0;
   Object.entries(pbShifts).forEach(([shiftKey, sh]) => {
     const label = sh?.label || shiftKey;
     (sh?.donors || []).forEach((d, idx) => {
+      const incR = Number(d.amountRiel) || 0;
+      const incU = Number(d.amountUsd) || 0;
+      const expR = Number(d.expenseRiel) || 0;
+      const expU = Number(d.expenseUsd) || 0;
       pbDonorCount += 1;
+      pbShiftIncomeRiel += incR;
+      pbShiftIncomeUsd = Number((pbShiftIncomeUsd + incU).toFixed(2));
+      if (expR > 0 || expU > 0) {
+        pbExpenseRiel += expR;
+        pbExpenseUsd = Number((pbExpenseUsd + expU).toFixed(2));
+        pbExpenseCount += 1;
+      }
+      const isExpOnly = (expR > 0 || expU > 0) && incR === 0 && incU === 0;
       allCeremonyRecords.push({
         id: `${activeYear}::pb::${shiftKey}::${idx}::${d.id || ''}`,
         ceremonyId: 'pchum_ben',
@@ -403,27 +452,75 @@ export function buildDetailedSummary(
         name: String(d.name || '').trim() || '—',
         note: String(d.note || '').trim(),
         date: '',
-        riel: Number(d.amountRiel) || 0,
-        usd: Number(d.amountUsd) || 0,
-        entryType: 'income'
+        riel: isExpOnly ? expR : incR,
+        usd: isExpOnly ? expU : incU,
+        incomeRiel: incR,
+        incomeUsd: incU,
+        expenseRiel: expR,
+        expenseUsd: expU,
+        entryType: isExpOnly ? 'expense' : 'income'
       });
     });
   });
+  (cer.pchum_ben?.expenses || []).forEach((ex, idx) => {
+    const expR = Number(ex.amountRiel ?? ex.expenseRiel) || 0;
+    const expU = Number(ex.amountUsd ?? ex.expenseUsd) || 0;
+    pbExpenseRiel += expR;
+    pbExpenseUsd = Number((pbExpenseUsd + expU).toFixed(2));
+    pbExpenseCount += 1;
+    allCeremonyRecords.push({
+      id: `${activeYear}::pb-exp::${idx}::${ex.id || ''}`,
+      ceremonyId: 'pchum_ben',
+      ceremonyLabel: 'បុណ្យភ្ជុំបិណ្ឌ',
+      ceremonyIcon: '🌾',
+      ceremonyColor: '#5b52d6',
+      groupLabel: String(ex.category || 'ចំណាយភ្ជុំបិណ្ឌ'),
+      name: String(ex.description || ex.name || '').trim() || '—',
+      note: String(ex.note || 'ចំណាយ').trim(),
+      date: String(ex.date || '').trim(),
+      riel: expR,
+      usd: expU,
+      incomeRiel: 0,
+      incomeUsd: 0,
+      expenseRiel: expR,
+      expenseUsd: expU,
+      entryType: 'expense'
+    });
+  });
+  const pbIncomeRiel = pbBelaIncomeRiel > 0 || pbBelaIncomeUsd > 0 ? pbBelaIncomeRiel : pbShiftIncomeRiel;
+  const pbIncomeUsd = pbBelaIncomeRiel > 0 || pbBelaIncomeUsd > 0 ? pbBelaIncomeUsd : pbShiftIncomeUsd;
+  const pbBalanceRiel = pbIncomeRiel - pbExpenseRiel;
+  const pbBalanceUsd = Number((pbIncomeUsd - pbExpenseUsd).toFixed(2));
 
   // 3b. Kathin
   const ktSummary = cer.kathin?.summary2026 || [];
-  const ktTotalRiel = ktSummary.reduce((s, r) => s + (Number(r.totalRiel) || 0), 0);
-  const ktTotalUsd = Number(
+  const ktSummaryIncomeRiel = ktSummary.reduce((s, r) => s + (Number(r.totalRiel) || 0), 0);
+  const ktSummaryIncomeUsd = Number(
     ktSummary.reduce((s, r) => s + (Number(r.totalUsd) || 0), 0).toFixed(2)
   );
   const ktGroups = cer.kathin?.groupsData || {};
   let ktDonorCount = 0;
+  let ktGroupIncomeRiel = 0;
+  let ktGroupIncomeUsd = 0;
+  let ktExpenseRiel = 0;
+  let ktExpenseUsd = 0;
+  let ktExpenseCount = 0;
   Object.entries(ktGroups).forEach(([gKey, gr]) => {
     const label = gr?.label || gKey;
     (gr?.donors || []).forEach((d, idx) => {
       ktDonorCount += 1;
-      const riel = (Number(d.cashRiel) || 0) + (Number(d.qrRiel) || 0);
-      const usd = Number(((Number(d.cashUsd) || 0) + (Number(d.qrUsd) || 0)).toFixed(2));
+      const incR = (Number(d.cashRiel) || 0) + (Number(d.qrRiel) || 0);
+      const incU = Number(((Number(d.cashUsd) || 0) + (Number(d.qrUsd) || 0)).toFixed(2));
+      const expR = Number(d.expenseRiel) || 0;
+      const expU = Number(d.expenseUsd) || 0;
+      ktGroupIncomeRiel += incR;
+      ktGroupIncomeUsd = Number((ktGroupIncomeUsd + incU).toFixed(2));
+      if (expR > 0 || expU > 0) {
+        ktExpenseRiel += expR;
+        ktExpenseUsd = Number((ktExpenseUsd + expU).toFixed(2));
+        ktExpenseCount += 1;
+      }
+      const isExpOnly = (expR > 0 || expU > 0) && incR === 0 && incU === 0;
       allCeremonyRecords.push({
         id: `${activeYear}::kt::${gKey}::${idx}::${d.id || ''}`,
         ceremonyId: 'kathin',
@@ -434,25 +531,69 @@ export function buildDetailedSummary(
         name: String(d.name || '').trim() || '—',
         note: String(d.note || '').trim(),
         date: '',
-        riel,
-        usd,
-        entryType: 'income'
+        riel: isExpOnly ? expR : incR,
+        usd: isExpOnly ? expU : incU,
+        incomeRiel: incR,
+        incomeUsd: incU,
+        expenseRiel: expR,
+        expenseUsd: expU,
+        entryType: isExpOnly ? 'expense' : 'income'
       });
     });
   });
+  (cer.kathin?.expenses || []).forEach((ex, idx) => {
+    const expR = Number(ex.amountRiel ?? ex.expenseRiel) || 0;
+    const expU = Number(ex.amountUsd ?? ex.expenseUsd) || 0;
+    ktExpenseRiel += expR;
+    ktExpenseUsd = Number((ktExpenseUsd + expU).toFixed(2));
+    ktExpenseCount += 1;
+    allCeremonyRecords.push({
+      id: `${activeYear}::kt-exp::${idx}::${ex.id || ''}`,
+      ceremonyId: 'kathin',
+      ceremonyLabel: 'បុណ្យកឋិនទាន',
+      ceremonyIcon: '☸️',
+      ceremonyColor: '#0f766e',
+      groupLabel: String(ex.category || 'ចំណាយកឋិនទាន'),
+      name: String(ex.description || ex.name || '').trim() || '—',
+      note: String(ex.note || 'ចំណាយ').trim(),
+      date: String(ex.date || '').trim(),
+      riel: expR,
+      usd: expU,
+      incomeRiel: 0,
+      incomeUsd: 0,
+      expenseRiel: expR,
+      expenseUsd: expU,
+      entryType: 'expense'
+    });
+  });
+  const ktIncomeRiel =
+    ktSummaryIncomeRiel > 0 || ktSummaryIncomeUsd > 0 ? ktSummaryIncomeRiel : ktGroupIncomeRiel;
+  const ktIncomeUsd =
+    ktSummaryIncomeRiel > 0 || ktSummaryIncomeUsd > 0 ? ktSummaryIncomeUsd : ktGroupIncomeUsd;
+  const ktBalanceRiel = ktIncomeRiel - ktExpenseRiel;
+  const ktBalanceUsd = Number((ktIncomeUsd - ktExpenseUsd).toFixed(2));
 
   // 3c. Khmer New Year
   const knyItems = cer.khmer_new_year?.items || [];
-  const knyTotalRiel = knyItems
-    .filter((i) => i.type === 'income')
-    .reduce((s, i) => s + (Number(i.amountRiel) || 0), 0);
-  const knyTotalUsd = Number(
-    knyItems
-      .filter((i) => i.type === 'income')
-      .reduce((s, i) => s + (Number(i.amountUsd) || 0), 0)
-      .toFixed(2)
-  );
+  let knyIncomeRiel = 0;
+  let knyIncomeUsd = 0;
+  let knyIncomeCount = 0;
+  let knyExpenseRiel = 0;
+  let knyExpenseUsd = 0;
+  let knyExpenseCount = 0;
   knyItems.forEach((it, idx) => {
+    const isExp = it.type === 'expense';
+    const amtR = Number(it.amountRiel) || 0;
+    const amtU = Number(it.amountUsd) || 0;
+    if (isExp) {
+      knyExpenseRiel += amtR;
+      knyExpenseUsd = Number((knyExpenseUsd + amtU).toFixed(2));
+      knyExpenseCount += 1;
+    } else {
+      knyIncomeRiel += amtR;
+      knyIncomeUsd = Number((knyIncomeUsd + amtU).toFixed(2));
+      knyIncomeCount += 1;
+    }
     allCeremonyRecords.push({
       id: `${activeYear}::kny::${idx}::${it.id || ''}`,
       ceremonyId: 'khmer_new_year',
@@ -461,26 +602,41 @@ export function buildDetailedSummary(
       ceremonyColor: '#d97706',
       groupLabel: String(it.category || 'បុណ្យចូលឆ្នាំ'),
       name: String(it.description || '').trim() || '—',
-      note: it.type === 'expense' ? 'ចំណាយ' : 'ចំណូល',
+      note: isExp ? 'ចំណាយ' : 'ចំណូល',
       date: String(it.date || '').trim(),
-      riel: Number(it.amountRiel) || 0,
-      usd: Number(it.amountUsd) || 0,
-      entryType: it.type || 'income'
+      riel: amtR,
+      usd: amtU,
+      incomeRiel: isExp ? 0 : amtR,
+      incomeUsd: isExp ? 0 : amtU,
+      expenseRiel: isExp ? amtR : 0,
+      expenseUsd: isExp ? amtU : 0,
+      entryType: isExp ? 'expense' : 'income'
     });
   });
+  const knyBalanceRiel = knyIncomeRiel - knyExpenseRiel;
+  const knyBalanceUsd = Number((knyIncomeUsd - knyExpenseUsd).toFixed(2));
 
   // 3d. Cheng Meng
   const cmItems = cer.cheng_meng?.items || [];
-  const cmTotalRiel = cmItems
-    .filter((i) => i.type === 'income')
-    .reduce((s, i) => s + (Number(i.amountRiel) || 0), 0);
-  const cmTotalUsd = Number(
-    cmItems
-      .filter((i) => i.type === 'income')
-      .reduce((s, i) => s + (Number(i.amountUsd) || 0), 0)
-      .toFixed(2)
-  );
+  let cmIncomeRiel = 0;
+  let cmIncomeUsd = 0;
+  let cmIncomeCount = 0;
+  let cmExpenseRiel = 0;
+  let cmExpenseUsd = 0;
+  let cmExpenseCount = 0;
   cmItems.forEach((it, idx) => {
+    const isExp = it.type === 'expense';
+    const amtR = Number(it.amountRiel) || 0;
+    const amtU = Number(it.amountUsd) || 0;
+    if (isExp) {
+      cmExpenseRiel += amtR;
+      cmExpenseUsd = Number((cmExpenseUsd + amtU).toFixed(2));
+      cmExpenseCount += 1;
+    } else {
+      cmIncomeRiel += amtR;
+      cmIncomeUsd = Number((cmIncomeUsd + amtU).toFixed(2));
+      cmIncomeCount += 1;
+    }
     allCeremonyRecords.push({
       id: `${activeYear}::cm::${idx}::${it.id || ''}`,
       ceremonyId: 'cheng_meng',
@@ -491,22 +647,38 @@ export function buildDetailedSummary(
       name: String(it.description || it.donorOrPayee || '').trim() || '—',
       note: String(it.donorOrPayee || '').trim(),
       date: String(it.date || '').trim(),
-      riel: Number(it.amountRiel) || 0,
-      usd: Number(it.amountUsd) || 0,
-      entryType: it.type || 'income'
+      riel: amtR,
+      usd: amtU,
+      incomeRiel: isExp ? 0 : amtR,
+      incomeUsd: isExp ? 0 : amtU,
+      expenseRiel: isExp ? amtR : 0,
+      expenseUsd: isExp ? amtU : 0,
+      entryType: isExp ? 'expense' : 'income'
     });
   });
+  const cmBalanceRiel = cmIncomeRiel - cmExpenseRiel;
+  const cmBalanceUsd = Number((cmIncomeUsd - cmExpenseUsd).toFixed(2));
 
-  const summaryRows = [
+  const enabledBuiltinIds = new Set(getEnabledBuiltinCeremonyIds(cer));
+  const builtinSummaryRows = [
     {
       id: 'pchum_ben',
       label: 'បុណ្យភ្ជុំបិណ្ឌ (១៥ វេន)',
       shortLabel: 'ភ្ជុំបិណ្ឌ',
       icon: '🌾',
       color: '#5b52d6',
-      totalRiel: pbTotalRiel,
-      totalUsd: pbTotalUsd,
-      recordCount: pbDonorCount,
+      incomeRiel: pbIncomeRiel,
+      incomeUsd: pbIncomeUsd,
+      incomeCount: pbDonorCount,
+      expenseRiel: pbExpenseRiel,
+      expenseUsd: pbExpenseUsd,
+      expenseCount: pbExpenseCount,
+      balanceRiel: pbBalanceRiel,
+      balanceUsd: pbBalanceUsd,
+      isDeficit: pbBalanceRiel < 0 || (pbBalanceRiel === 0 && pbBalanceUsd < 0),
+      totalRiel: pbIncomeRiel,
+      totalUsd: pbIncomeUsd,
+      recordCount: pbDonorCount + (cer.pchum_ben?.expenses?.length || 0),
       groupCount: Object.keys(pbShifts).length,
       metaText: `${toKhmerDigits(pbDonorCount)} សប្បុរសជន`
     },
@@ -516,9 +688,18 @@ export function buildDetailedSummary(
       shortLabel: 'កឋិនទាន',
       icon: '☸️',
       color: '#0f766e',
-      totalRiel: ktTotalRiel,
-      totalUsd: ktTotalUsd,
-      recordCount: ktDonorCount,
+      incomeRiel: ktIncomeRiel,
+      incomeUsd: ktIncomeUsd,
+      incomeCount: ktDonorCount,
+      expenseRiel: ktExpenseRiel,
+      expenseUsd: ktExpenseUsd,
+      expenseCount: ktExpenseCount,
+      balanceRiel: ktBalanceRiel,
+      balanceUsd: ktBalanceUsd,
+      isDeficit: ktBalanceRiel < 0 || (ktBalanceRiel === 0 && ktBalanceUsd < 0),
+      totalRiel: ktIncomeRiel,
+      totalUsd: ktIncomeUsd,
+      recordCount: ktDonorCount + (cer.kathin?.expenses?.length || 0),
       groupCount: Object.keys(ktGroups).length,
       metaText: `${toKhmerDigits(ktDonorCount)} សប្បុរសជន`
     },
@@ -528,8 +709,17 @@ export function buildDetailedSummary(
       shortLabel: 'ចូលឆ្នាំខ្មែរ',
       icon: '🌴',
       color: '#d97706',
-      totalRiel: knyTotalRiel,
-      totalUsd: knyTotalUsd,
+      incomeRiel: knyIncomeRiel,
+      incomeUsd: knyIncomeUsd,
+      incomeCount: knyIncomeCount,
+      expenseRiel: knyExpenseRiel,
+      expenseUsd: knyExpenseUsd,
+      expenseCount: knyExpenseCount,
+      balanceRiel: knyBalanceRiel,
+      balanceUsd: knyBalanceUsd,
+      isDeficit: knyBalanceRiel < 0 || (knyBalanceRiel === 0 && knyBalanceUsd < 0),
+      totalRiel: knyIncomeRiel,
+      totalUsd: knyIncomeUsd,
       recordCount: knyItems.length,
       groupCount: 1,
       metaText: `${toKhmerDigits(knyItems.length)} ខ្ទង់`
@@ -540,18 +730,160 @@ export function buildDetailedSummary(
       shortLabel: 'ឆេងម៉េង',
       icon: '🕯️',
       color: '#be123c',
-      totalRiel: cmTotalRiel,
-      totalUsd: cmTotalUsd,
+      incomeRiel: cmIncomeRiel,
+      incomeUsd: cmIncomeUsd,
+      incomeCount: cmIncomeCount,
+      expenseRiel: cmExpenseRiel,
+      expenseUsd: cmExpenseUsd,
+      expenseCount: cmExpenseCount,
+      balanceRiel: cmBalanceRiel,
+      balanceUsd: cmBalanceUsd,
+      isDeficit: cmBalanceRiel < 0 || (cmBalanceRiel === 0 && cmBalanceUsd < 0),
+      totalRiel: cmIncomeRiel,
+      totalUsd: cmIncomeUsd,
       recordCount: cmItems.length,
       groupCount: 1,
       metaText: `${toKhmerDigits(cmItems.length)} ខ្ទង់`
     }
   ];
 
-  const ceremoniesGrandRiel = summaryRows.reduce((s, c) => s + c.totalRiel, 0);
-  const ceremoniesGrandUsd = Number(
-    summaryRows.reduce((s, c) => s + c.totalUsd, 0).toFixed(2)
+  const summaryRows = builtinSummaryRows.filter(
+    (row) =>
+      enabledBuiltinIds.has(row.id) ||
+      row.recordCount > 0 ||
+      row.incomeRiel > 0 ||
+      row.incomeUsd > 0 ||
+      row.expenseRiel > 0 ||
+      row.expenseUsd > 0
   );
+
+  // 3e. Custom user-added ceremonies (បុណ្យបន្ថែមថ្មីៗ)
+  const customCeremonies = Array.isArray(cer.customList) ? cer.customList : [];
+  customCeremonies.forEach((cc, cIdx) => {
+    if (!cc || !cc.id) return;
+    const ccItems = Array.isArray(cc.items) ? cc.items : [];
+    let ccIncomeRiel = 0;
+    let ccIncomeUsd = 0;
+    let ccIncomeCount = 0;
+    let ccExpenseRiel = 0;
+    let ccExpenseUsd = 0;
+    let ccExpenseCount = 0;
+    const ccLabel = cc.name || cc.shortTitle || `ពិធីបុណ្យ ${toKhmerDigits(cIdx + 1)}`;
+    const ccShort = cc.shortTitle || ccLabel;
+    const ccIcon = cc.icon || '🪷';
+    const ccColor = cc.color || '#0d9488';
+
+    ccItems.forEach((it, idx) => {
+      const isExp = it.type === 'expense';
+      const amtR = Number(it.amountRiel) || 0;
+      const amtU = Number(it.amountUsd) || 0;
+      if (isExp) {
+        ccExpenseRiel += amtR;
+        ccExpenseUsd = Number((ccExpenseUsd + amtU).toFixed(2));
+        ccExpenseCount += 1;
+      } else {
+        ccIncomeRiel += amtR;
+        ccIncomeUsd = Number((ccIncomeUsd + amtU).toFixed(2));
+        ccIncomeCount += 1;
+      }
+      allCeremonyRecords.push({
+        id: `${activeYear}::${cc.id}::${idx}::${it.id || ''}`,
+        ceremonyId: cc.id,
+        ceremonyLabel: ccLabel,
+        ceremonyIcon: ccIcon,
+        ceremonyColor: ccColor,
+        groupLabel: String(it.date || ccShort),
+        name: String(it.description || it.donorOrPayee || '').trim() || '—',
+        note: String(it.donorOrPayee || '').trim(),
+        date: String(it.date || '').trim(),
+        riel: amtR,
+        usd: amtU,
+        incomeRiel: isExp ? 0 : amtR,
+        incomeUsd: isExp ? 0 : amtU,
+        expenseRiel: isExp ? amtR : 0,
+        expenseUsd: isExp ? amtU : 0,
+        entryType: isExp ? 'expense' : 'income'
+      });
+    });
+
+    const ccBalanceRiel = ccIncomeRiel - ccExpenseRiel;
+    const ccBalanceUsd = Number((ccIncomeUsd - ccExpenseUsd).toFixed(2));
+
+    summaryRows.push({
+      id: cc.id,
+      label: ccLabel,
+      shortLabel: ccShort,
+      icon: ccIcon,
+      color: ccColor,
+      incomeRiel: ccIncomeRiel,
+      incomeUsd: ccIncomeUsd,
+      incomeCount: ccIncomeCount,
+      expenseRiel: ccExpenseRiel,
+      expenseUsd: ccExpenseUsd,
+      expenseCount: ccExpenseCount,
+      balanceRiel: ccBalanceRiel,
+      balanceUsd: ccBalanceUsd,
+      isDeficit: ccBalanceRiel < 0 || (ccBalanceRiel === 0 && ccBalanceUsd < 0),
+      totalRiel: ccIncomeRiel,
+      totalUsd: ccIncomeUsd,
+      recordCount: ccItems.length,
+      groupCount: 1,
+      metaText: `${toKhmerDigits(ccItems.length)} ខ្ទង់`
+    });
+  });
+
+  const ceremoniesGrandIncomeRiel = summaryRows.reduce((s, c) => s + c.incomeRiel, 0);
+  const ceremoniesGrandIncomeUsd = Number(
+    summaryRows.reduce((s, c) => s + c.incomeUsd, 0).toFixed(2)
+  );
+  const ceremoniesGrandIncomeCount = summaryRows.reduce((s, c) => s + c.incomeCount, 0);
+  const ceremoniesGrandExpenseRiel = summaryRows.reduce((s, c) => s + c.expenseRiel, 0);
+  const ceremoniesGrandExpenseUsd = Number(
+    summaryRows.reduce((s, c) => s + c.expenseUsd, 0).toFixed(2)
+  );
+  const ceremoniesGrandExpenseCount = summaryRows.reduce((s, c) => s + c.expenseCount, 0);
+  const ceremoniesGrandBalanceRiel = ceremoniesGrandIncomeRiel - ceremoniesGrandExpenseRiel;
+  const ceremoniesGrandBalanceUsd = Number(
+    (ceremoniesGrandIncomeUsd - ceremoniesGrandExpenseUsd).toFixed(2)
+  );
+  const ceremoniesGrandIsDeficit =
+    ceremoniesGrandBalanceRiel < 0 ||
+    (ceremoniesGrandBalanceRiel === 0 && ceremoniesGrandBalanceUsd < 0);
+
+  // =========================================================================
+  // 4. ADMINISTRATIVE LETTERS REGISTRY (លិខិតរដ្ឋបាល — strictly isolated)
+  // =========================================================================
+  const rawAdmin = activeBundle.adminLetters || {};
+  const rawAdminRecords = Array.isArray(rawAdmin.records) ? rawAdmin.records : [];
+  const adminRecords = rawAdminRecords.map((rec, idx) => {
+    const meta =
+      ADMIN_LETTER_TYPES.find((t) => t.id === rec.letterType) || ADMIN_LETTER_TYPES[0];
+    return {
+      id: rec.id || `adm-${activeYear}-${idx}`,
+      letterType: meta.id,
+      typeLabel: meta.label,
+      typeShortLabel: meta.shortLabel,
+      typeIcon: meta.icon,
+      typeColor: meta.color,
+      docNo: String(rec.docNo || '').trim(),
+      date: String(rec.date || '').trim(),
+      personName: String(rec.personName || '').trim() || '—',
+      subject: String(rec.subject || '').trim() || meta.label,
+      note: String(rec.note || '').trim(),
+      snapshot: rec.snapshot || null,
+      createdAt: rec.createdAt || ''
+    };
+  });
+
+  const adminByType = ADMIN_LETTER_TYPES.map((meta) => {
+    const matches = adminRecords.filter((r) => r.letterType === meta.id);
+    return {
+      ...meta,
+      count: matches.length,
+      latestDate: matches[0]?.date || '',
+      latestPerson: matches[0]?.personName || ''
+    };
+  });
 
   return {
     activeYear,
@@ -585,10 +917,24 @@ export function buildDetailedSummary(
     },
     ceremonies: {
       summaryRows,
-      grandRiel: ceremoniesGrandRiel,
-      grandUsd: ceremoniesGrandUsd,
+      grandIncomeRiel: ceremoniesGrandIncomeRiel,
+      grandIncomeUsd: ceremoniesGrandIncomeUsd,
+      grandIncomeCount: ceremoniesGrandIncomeCount,
+      grandExpenseRiel: ceremoniesGrandExpenseRiel,
+      grandExpenseUsd: ceremoniesGrandExpenseUsd,
+      grandExpenseCount: ceremoniesGrandExpenseCount,
+      grandBalanceRiel: ceremoniesGrandBalanceRiel,
+      grandBalanceUsd: ceremoniesGrandBalanceUsd,
+      grandIsDeficit: ceremoniesGrandIsDeficit,
+      grandRiel: ceremoniesGrandIncomeRiel,
+      grandUsd: ceremoniesGrandIncomeUsd,
       totalRecordsCount: allCeremonyRecords.length,
       allRecords: allCeremonyRecords
+    },
+    adminLetters: {
+      totalCount: adminRecords.length,
+      byType: adminByType,
+      records: adminRecords
     },
     personsAndCategories: {
       expenseCategories,

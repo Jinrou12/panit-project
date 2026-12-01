@@ -1,5 +1,12 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { exportA4SheetToPdf, printA4Sheet } from '../utils/pdfExporter';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import {
+  exportA4SheetToExcel,
+  exportA4SheetToPdf,
+  exportA4SheetToWord,
+  printA4Sheet
+} from '../utils/pdfExporter';
+import { flushInlineEditsAndWaitFrame } from '../utils/inlineEditGuard';
+import TelegramSendButton from './TelegramSendButton';
 
 // Authentic vector glyph outline of character "3" from the official "Tacteing" (By Om Mony) font,
 // mirror-balanced across center X=1196.5 (viewBox 0..2393) with uniform left/right tail thickness
@@ -94,6 +101,10 @@ export default function A4SheetScaler({
   pdfFileName = 'ឯកសាររដ្ឋបាល-A4.pdf',
   orientation = 'portrait',
   headerControls = null,
+  paperTopBar = null,
+  paperLeftControl = null,
+  paperLeftVariant = 'bookmarks',
+  paperSideControl = null,
   sheetClassName = '',
   children
 }) {
@@ -105,27 +116,34 @@ export default function A4SheetScaler({
   const scalerBoxRef = useRef(null);
   const sheetRef = useRef(null);
   const [scale, setScale] = useState(1);
+  const [viewportWidth, setViewportWidth] = useState(0);
   const [autoFit, setAutoFit] = useState(true);
   const [isExporting, setIsExporting] = useState(false);
+  const [isExportingWord, setIsExportingWord] = useState(false);
+  const [isExportingExcel, setIsExportingExcel] = useState(false);
+  const [isPrinting, setIsPrinting] = useState(false);
 
   const pinchStateRef = useRef({
     initialDistance: null,
     initialScale: 1,
-    currentScale: 1
+    currentScale: 1,
+    fitScale: 1
   });
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const computeFitScale = () => {
-      if (!autoFit || !viewportRef.current) return;
-      const availWidth = viewportRef.current.clientWidth - 20;
-      if (availWidth > 100 && availWidth < paperWidth) {
-        const next = Math.max(0.32, Math.min(1, Number((availWidth / paperWidth).toFixed(3))));
-        setScale(next);
-        pinchStateRef.current.currentScale = next;
-      } else {
-        setScale(1);
-        pinchStateRef.current.currentScale = 1;
-      }
+      if (!viewportRef.current) return;
+      const vpWidth = viewportRef.current.clientWidth;
+      setViewportWidth(vpWidth);
+      const availWidth = vpWidth - 20;
+      const nextFit =
+        availWidth > 100 && availWidth < paperWidth
+          ? Math.max(0.32, Math.min(1, Number((availWidth / paperWidth).toFixed(3))))
+          : 1;
+      pinchStateRef.current.fitScale = nextFit;
+      if (!autoFit) return;
+      setScale(nextFit);
+      pinchStateRef.current.currentScale = nextFit;
     };
 
     computeFitScale();
@@ -138,107 +156,176 @@ export default function A4SheetScaler({
     };
   }, [autoFit, paperWidth]);
 
-  const handleTouchStart = (e) => {
-    if (e.touches.length === 2) {
-      const dx = e.touches[0].clientX - e.touches[1].clientX;
-      const dy = e.touches[0].clientY - e.touches[1].clientY;
-      pinchStateRef.current.initialDistance = Math.hypot(dx, dy);
-      pinchStateRef.current.initialScale = pinchStateRef.current.currentScale || scale;
-      setAutoFit(false);
-    }
-  };
+  // Rule 16: Dedicated 60fps 2-finger Pinch-to-Zoom for Mobile (/m)
+  // Uses non-passive touchmove listener so mobile browsers don't hijack the pinch gesture.
+  useEffect(() => {
+    const vp = viewportRef.current;
+    if (!vp) return undefined;
 
-  const handleTouchMove = (e) => {
-    if (e.touches.length === 2 && pinchStateRef.current.initialDistance) {
-      const dx = e.touches[0].clientX - e.touches[1].clientX;
-      const dy = e.touches[0].clientY - e.touches[1].clientY;
-      const dist = Math.hypot(dx, dy);
-      const ratio = dist / pinchStateRef.current.initialDistance;
-      const nextScale = Math.max(0.32, Math.min(1.5, pinchStateRef.current.initialScale * ratio));
-      pinchStateRef.current.currentScale = nextScale;
-
-      if (scalerBoxRef.current) {
-        scalerBoxRef.current.style.transform = `scale(${nextScale})`;
+    const onTouchStart = (e) => {
+      if (e.touches.length === 2) {
+        const dx = e.touches[0].clientX - e.touches[1].clientX;
+        const dy = e.touches[0].clientY - e.touches[1].clientY;
+        pinchStateRef.current.initialDistance = Math.hypot(dx, dy);
+        pinchStateRef.current.initialScale = pinchStateRef.current.currentScale || scale;
+        setAutoFit(false);
       }
+    };
+
+    const onTouchMove = (e) => {
+      if (e.touches.length === 2 && pinchStateRef.current.initialDistance) {
+        e.preventDefault();
+        const dx = e.touches[0].clientX - e.touches[1].clientX;
+        const dy = e.touches[0].clientY - e.touches[1].clientY;
+        const dist = Math.hypot(dx, dy);
+        const ratio = dist / pinchStateRef.current.initialDistance;
+        const minScale = Math.min(0.32, pinchStateRef.current.fitScale || 0.32);
+        const nextScale = Math.max(minScale, Math.min(2.2, pinchStateRef.current.initialScale * ratio));
+        pinchStateRef.current.currentScale = nextScale;
+
+        if (scalerBoxRef.current) {
+          scalerBoxRef.current.style.transform = `scale(${nextScale})`;
+        }
+      }
+    };
+
+    const onTouchEnd = (e) => {
+      if (pinchStateRef.current.initialDistance && e.touches.length < 2) {
+        pinchStateRef.current.initialDistance = null;
+        const finalScale = Number(pinchStateRef.current.currentScale.toFixed(2));
+        const fit = pinchStateRef.current.fitScale || 1;
+        // Snap cleanly back to Auto-Fit if user pinches back down near fit scale
+        if (Math.abs(finalScale - fit) <= 0.03) {
+          pinchStateRef.current.currentScale = fit;
+          setScale(fit);
+          setAutoFit(true);
+        } else {
+          setScale(finalScale);
+        }
+      }
+    };
+
+    vp.addEventListener('touchstart', onTouchStart, { passive: true });
+    vp.addEventListener('touchmove', onTouchMove, { passive: false });
+    vp.addEventListener('touchend', onTouchEnd, { passive: true });
+    vp.addEventListener('touchcancel', onTouchEnd, { passive: true });
+    return () => {
+      vp.removeEventListener('touchstart', onTouchStart);
+      vp.removeEventListener('touchmove', onTouchMove);
+      vp.removeEventListener('touchend', onTouchEnd);
+      vp.removeEventListener('touchcancel', onTouchEnd);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [paperWidth]);
+
+  const handleDownloadWord = async () => {
+    if (isExportingWord) return;
+    setIsExportingWord(true);
+    try {
+      await flushInlineEditsAndWaitFrame();
+      if (!sheetRef.current) return;
+      await exportA4SheetToWord(sheetRef.current, pdfFileName, orientation);
+    } finally {
+      setIsExportingWord(false);
     }
   };
 
-  const handleTouchEnd = () => {
-    if (pinchStateRef.current.initialDistance) {
-      pinchStateRef.current.initialDistance = null;
-      setScale(Number(pinchStateRef.current.currentScale.toFixed(2)));
+  const handleDownloadExcel = async () => {
+    if (isExportingExcel) return;
+    setIsExportingExcel(true);
+    try {
+      await flushInlineEditsAndWaitFrame();
+      if (!sheetRef.current) return;
+      await exportA4SheetToExcel(sheetRef.current, pdfFileName, orientation);
+    } finally {
+      setIsExportingExcel(false);
     }
-  };
-
-  const adjustZoom = (delta) => {
-    setAutoFit(false);
-    setScale((prev) => {
-      const next = Math.max(0.35, Math.min(1.4, Number((prev + delta).toFixed(2))));
-      pinchStateRef.current.currentScale = next;
-      return next;
-    });
   };
 
   const handleDownloadPdf = async () => {
-    if (!sheetRef.current || isExporting) return;
+    if (isExporting) return;
     setIsExporting(true);
     try {
+      await flushInlineEditsAndWaitFrame();
+      if (!sheetRef.current) return;
       await exportA4SheetToPdf(sheetRef.current, pdfFileName, orientation);
     } finally {
       setIsExporting(false);
     }
   };
 
+  const handlePrintSheet = async () => {
+    if (isPrinting) return;
+    setIsPrinting(true);
+    try {
+      await flushInlineEditsAndWaitFrame();
+      if (!sheetRef.current) return;
+      await printA4Sheet(sheetRef.current, orientation);
+    } finally {
+      setIsPrinting(false);
+    }
+  };
+
   return (
     <div className="oa-a4-desk-panel">
       <div className="oa-a4-desk-toolbar">
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+        <div className="oa-a4-desk-left-controls">
           {headerControls}
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
+        {/* Far-right end action order: PC (/p) => Word | Excel | PDF | Telegram | Print ; Mobile (/m) => PDF | Telegram | Print */}
+        <div className="oa-a4-desk-actions">
           <button
             type="button"
-            className="oa-desk-zoom-btn"
-            onClick={() => adjustZoom(-0.1)}
-            title="បង្រួម"
+            className="oa-btn-matte oa-btn-matte-word oa-pc-only-btn"
+            onClick={handleDownloadWord}
+            disabled={isExportingWord}
+            title="ទាញយកជាឯកសារ Microsoft Word (.docx)"
           >
-            −
+            {isExportingWord ? '⏳ Word...' : '📝 Word'}
           </button>
           <button
             type="button"
-            className={`oa-desk-zoom-btn ${autoFit ? 'oa-is-on' : ''}`}
-            onClick={() => setAutoFit(true)}
-            title="តម្រូវស្វ័យប្រវត្តិ"
+            className="oa-btn-matte oa-btn-matte-excel oa-pc-only-btn"
+            onClick={handleDownloadExcel}
+            disabled={isExportingExcel}
+            title="ទាញយកជាតារាង Microsoft Excel (.xlsx)"
           >
-            {Math.round(scale * 100)}%
-          </button>
-          <button
-            type="button"
-            className="oa-desk-zoom-btn"
-            onClick={() => adjustZoom(0.1)}
-            title="ពង្រីក"
-          >
-            +
-          </button>
-
-          <button
-            type="button"
-            className="oa-btn-matte oa-btn-matte-print"
-            onClick={() => printA4Sheet(sheetRef.current, orientation)}
-          >
-            🖨️ បោះពុម្ព
+            {isExportingExcel ? '⏳ Excel...' : '📊 Excel'}
           </button>
           <button
             type="button"
             className="oa-btn-matte oa-btn-matte-pdf"
             onClick={handleDownloadPdf}
             disabled={isExporting}
+            title="ទាញយកជាឯកសារ PDF"
           >
-            {isExporting ? '⏳ PDF...' : '📥 ទាញយក PDF'}
+            {isExporting ? '⏳ PDF...' : '📥 PDF'}
+          </button>
+          <TelegramSendButton
+            sheetRef={sheetRef}
+            pdfFileName={pdfFileName}
+            docTitle={title}
+            orientation={orientation}
+          />
+          <button
+            type="button"
+            className="oa-btn-matte oa-btn-matte-print"
+            onClick={handlePrintSheet}
+            disabled={isPrinting}
+            title="បោះពុម្ពឯកសារ A4"
+          >
+            {isPrinting ? '⏳ Print...' : '🖨️ Print'}
           </button>
         </div>
       </div>
+
+      {/* Optional Top Search Dock directly above the A4 paper (excluded from Print/PDF) */}
+      {paperTopBar && (
+        <div className="oa-a4-top-bar-dock oa-no-print">
+          {paperTopBar}
+        </div>
+      )}
 
       {/* Rule 14: Hidden DOM Measurement Probe */}
       <div
@@ -247,33 +334,144 @@ export default function A4SheetScaler({
         aria-hidden="true"
       />
 
-      <div
-        ref={viewportRef}
-        className="oa-a4-viewport"
-        onTouchStart={handleTouchStart}
-        onTouchMove={handleTouchMove}
-        onTouchEnd={handleTouchEnd}
-      >
-        <div
-          ref={scalerBoxRef}
-          style={{
-            width: `${paperWidth}px`,
-            transform: `scale(${scale})`,
-            transformOrigin: 'top center',
-            marginBottom: scale < 1 ? `${Math.round((scale - 1) * paperMinHeight)}px` : '0px',
-            transition: 'transform 0.12s ease-out'
-          }}
-        >
+      {(() => {
+        const scaledPaperWidth = Math.round(paperWidth * scale);
+        const sideMargin = viewportWidth > 0 ? (viewportWidth - scaledPaperWidth) / 2 : 0;
+        const isLeftTabs = paperLeftVariant === 'tabs';
+        const edgeMode =
+          !paperSideControl || viewportWidth === 0
+            ? null
+            : sideMargin >= 150
+              ? 'side'
+              : sideMargin >= 76
+                ? 'side-compact'
+                : 'top-right';
+        const leftEdgeMode =
+          !paperLeftControl || viewportWidth === 0
+            ? null
+            : isLeftTabs
+              ? sideMargin >= 150
+                ? 'left-side'
+                : sideMargin >= 76
+                  ? 'left-side-compact'
+                  : 'top-left'
+              : sideMargin >= 176
+                ? 'left-side'
+                : sideMargin >= 120
+                  ? 'left-side-compact'
+                  : 'top-left';
+        const topRightBarWidth =
+          viewportWidth > 0
+            ? Math.min(scaledPaperWidth, Math.max(240, viewportWidth - 12))
+            : scaledPaperWidth;
+        const showPairedTopTabs =
+          isLeftTabs &&
+          Boolean(paperLeftControl) &&
+          leftEdgeMode === 'top-left' &&
+          Boolean(paperSideControl) &&
+          edgeMode === 'top-right';
+
+        const isPinchZoomed = !autoFit && scale > (pinchStateRef.current.fitScale || 1) + 0.02;
+
+        return (
           <div
-            ref={sheetRef}
-            className={`admin-a4-page-sheet printable-document ${
-              isLandscape ? 'oa-landscape' : 'oa-portrait'
-            } ${sheetClassName}`.trim()}
+            ref={viewportRef}
+            className={`oa-a4-viewport ${isPinchZoomed ? 'oa-is-pinch-zoomed' : ''}`}
           >
-            {children}
+            {showPairedTopTabs && (
+              <div
+                className="oa-a4-edge-top-pair oa-no-print"
+                style={{ width: `${topRightBarWidth}px` }}
+              >
+                <div className="oa-a4-edge-slot oa-edge-top-left oa-edge-left-tabs">
+                  {paperLeftControl}
+                </div>
+                <div className="oa-a4-edge-slot oa-edge-top-right">
+                  {paperSideControl}
+                </div>
+              </div>
+            )}
+
+            {!showPairedTopTabs && paperLeftControl && leftEdgeMode === 'top-left' && (
+              <div
+                className={`oa-a4-edge-slot oa-edge-top-left ${
+                  isLeftTabs ? 'oa-edge-left-tabs' : ''
+                } oa-no-print`}
+                style={{ width: `${topRightBarWidth}px` }}
+              >
+                {paperLeftControl}
+              </div>
+            )}
+
+            {paperLeftControl &&
+              (leftEdgeMode === 'left-side' || leftEdgeMode === 'left-side-compact') && (
+                <div
+                  className={`oa-a4-edge-slot oa-edge-left-side ${
+                    isLeftTabs ? 'oa-edge-left-tabs' : ''
+                  } ${
+                    leftEdgeMode === 'left-side-compact'
+                      ? isLeftTabs
+                        ? 'oa-edge-compact'
+                        : 'oa-edge-left-compact'
+                      : ''
+                  } oa-no-print`}
+                  style={{
+                    right: isLeftTabs
+                      ? `calc(50% + ${Math.floor(scaledPaperWidth / 2)}px)`
+                      : `calc(50% + ${Math.max(0, Math.floor(scaledPaperWidth / 2) - 2)}px)`
+                  }}
+                >
+                  {paperLeftControl}
+                </div>
+              )}
+
+            {!showPairedTopTabs && paperSideControl && edgeMode === 'top-right' && (
+              <div
+                className="oa-a4-edge-slot oa-edge-top-right oa-no-print"
+                style={{ width: `${topRightBarWidth}px` }}
+              >
+                {paperSideControl}
+              </div>
+            )}
+
+            {paperSideControl && (edgeMode === 'side' || edgeMode === 'side-compact') && (
+              <div
+                className={`oa-a4-edge-slot oa-edge-side ${
+                  edgeMode === 'side-compact' ? 'oa-edge-compact' : ''
+                } oa-no-print`}
+                style={{
+                  left: `calc(50% + ${Math.floor(scaledPaperWidth / 2)}px)`
+                }}
+              >
+                {paperSideControl}
+              </div>
+            )}
+
+            <div
+              ref={scalerBoxRef}
+              className="oa-a4-scaler-box"
+              style={{
+                position: 'relative',
+                zIndex: 5,
+                width: `${paperWidth}px`,
+                transform: `scale(${scale})`,
+                transformOrigin: isPinchZoomed ? 'top left' : 'top center',
+                marginBottom: scale < 1 ? `${Math.round((scale - 1) * paperMinHeight)}px` : '0px',
+                transition: autoFit ? 'none' : 'transform 0.12s ease-out'
+              }}
+            >
+              <div
+                ref={sheetRef}
+                className={`admin-a4-page-sheet printable-document ${
+                  isLandscape ? 'oa-landscape' : 'oa-portrait'
+                } ${sheetClassName}`.trim()}
+              >
+                {children}
+              </div>
+            </div>
           </div>
-        </div>
-      </div>
+        );
+      })()}
     </div>
   );
 }

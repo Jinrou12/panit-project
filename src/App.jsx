@@ -3,31 +3,46 @@ import { INITIAL_APP_STATE } from './data/initialData';
 import BudgetViews from './components/BudgetViews';
 import AdminLetterViews from './components/AdminLetterViews';
 import CeremonyViews from './components/CeremonyViews';
+import { CeremonyEditorModal } from './components/CeremonyMenuDropdown';
 import OverallStatisticsView from './components/OverallStatisticsView';
 import YearPortalView from './components/YearPortalView';
 import LotusIcon from './components/LotusIcon';
 import { toKhmerDigits } from './utils/khmerUtils';
 import {
+  createCustomCeremonyRecord,
   createYearBundle,
   ensureMultiYearState,
-  getActiveYearAppState
+  getActiveYearAppState,
+  getSeasonalCeremonyId,
+  getVisibleCeremonyIds
 } from './utils/yearDataManager';
+import { flushAllInlineEdits } from './utils/inlineEditGuard';
 
 const OLD_DEMO_STORAGE_KEY = 'phanit_ocean_admin_budget_v1';
 const OLD_CLEAN_STORAGE_KEY = 'phanit_ocean_admin_budget_clean_v2';
 const STORAGE_KEY = 'phanit_wat_khemavan_real_v3';
 const THEME_STORAGE_KEY = 'phanit_ocean_theme_mode_v1';
 
-// Clean, concise navigation labels for uncluttered UI
+// Clean, concise 5-tab top navigation bar (ចំណូល-ចំណាយ | ពិធីបុណ្យ | ស្កេន | លិខិតរដ្ឋបាល | ស្ថិតិរួម)
 const CLEAN_NAV_SECTIONS = [
   {
     id: 'budget_home',
-    label: 'ថវិកា',
+    label: 'ចំណូល-ចំណាយ',
     icon: '💰',
-    subTabs: [
-      { id: 'income_expense', label: 'ចំណូល-ចំណាយ', icon: '📒' },
-      { id: 'budget_request', label: 'ស្នើសុំថវិកា', icon: '📝' }
-    ]
+    subTabs: []
+  },
+  {
+    id: 'ceremonies',
+    label: 'ពិធីបុណ្យ',
+    icon: <LotusIcon size={16} />,
+    subTabs: []
+  },
+  {
+    id: 'quick_scan',
+    label: 'ស្កេន',
+    icon: '📇',
+    isAction: true,
+    subTabs: []
   },
   {
     id: 'admin_letters',
@@ -37,17 +52,6 @@ const CLEAN_NAV_SECTIONS = [
       { id: 'transfer_authority', label: 'ផ្ទេរសិទ្ធិ', icon: '🤝' },
       { id: 'general_request', label: 'ស្នើសុំធ្វើចេតិយ', icon: '📩' },
       { id: 'monk_disrobe', label: 'លាចាកសិក្ខាបទ', icon: '🙏' }
-    ]
-  },
-  {
-    id: 'ceremonies',
-    label: 'ពិធីបុណ្យ',
-    icon: <LotusIcon size={16} />,
-    subTabs: [
-      { id: 'pchum_ben', label: 'ភ្ជុំបិណ្ឌ', icon: '🌾' },
-      { id: 'cheng_meng', label: 'ឆេងម៉េង', icon: '🕯️' },
-      { id: 'khmer_new_year', label: 'ចូលឆ្នាំខ្មែរ', icon: '🌴' },
-      { id: 'kathin', label: 'កឋិនទាន', icon: '☸️' }
     ]
   },
   {
@@ -66,6 +70,7 @@ export default function App() {
   // - showYearPortal opens chronological Year Archive cards when clicking the top-left Logo
   const [showYearPortal, setShowYearPortal] = useState(false);
   const [showQuickCapture, setShowQuickCapture] = useState(false);
+  const [ceremonyModalState, setCeremonyModalState] = useState(null); // null | { mode: 'create' } | { mode: 'edit', ceremony }
 
   // Reactive viewport breakpoint (PC: Double-Click inline edit | Mobile: Tap inline edit)
   const [isMobile, setIsMobile] = useState(() =>
@@ -108,6 +113,8 @@ export default function App() {
 
   const [undoStack, setUndoStack] = useState([]);
   const [redoStack, setRedoStack] = useState([]);
+  const appStateRef = useRef(appState);
+  appStateRef.current = appState;
 
   useEffect(() => {
     isHydratedRef.current = true;
@@ -132,16 +139,25 @@ export default function App() {
 
   /**
    * Rule 7: Single Central State Mutator Function (Global & Year-Scoped)
+   * Updates appStateRef & localStorage synchronously so auto-save flushes before
+   * tab/year switch or beforeunload/pagehide never lose in-progress partial edits.
    */
   const mutateAppState = (recipeFn) => {
-    setAppState((prevState) => {
-      const nextState = JSON.parse(JSON.stringify(prevState));
-      recipeFn(nextState);
-      nextState.updatedAt = new Date().toISOString();
-      setUndoStack((prevUndo) => [...prevUndo.slice(-20), prevState]);
-      setRedoStack([]);
-      return nextState;
-    });
+    const prevState = appStateRef.current;
+    const nextState = JSON.parse(JSON.stringify(prevState));
+    recipeFn(nextState);
+    nextState.updatedAt = new Date().toISOString();
+    appStateRef.current = nextState;
+    if (isHydratedRef.current && !isRemoteUpdateRef.current) {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(nextState));
+      } catch {
+        // ignore
+      }
+    }
+    setUndoStack((prevUndo) => [...prevUndo.slice(-20), prevState]);
+    setRedoStack([]);
+    setAppState(nextState);
   };
 
   /**
@@ -175,6 +191,8 @@ export default function App() {
   const activeYear = activeYearState.activeYear || '2026';
 
   const handleSelectYear = (yearStr, targetSection, targetSubTab) => {
+    flushAllInlineEdits();
+    const targetBundle = appStateRef.current.yearsArchive?.[yearStr];
     mutateAppState((draft) => {
       if (!draft.yearsArchive[yearStr]) return;
       draft.activeYear = yearStr;
@@ -187,11 +205,17 @@ export default function App() {
       if (targetSubTab) {
         setActiveSubTab(targetSubTab);
       }
+    } else if (activeMainSection === 'ceremonies') {
+      const targetVisible = getVisibleCeremonyIds(targetBundle?.ceremonies);
+      if (!targetVisible.includes(activeSubTab)) {
+        setActiveSubTab(getSeasonalCeremonyId(targetBundle?.ceremonies) || '');
+      }
     }
     setShowYearPortal(false);
   };
 
   const handleCreateYear = (newYearStr) => {
+    flushAllInlineEdits();
     mutateAppState((draft) => {
       if (draft.yearsArchive[newYearStr]) return;
       const latestYr = draft.yearsOrder[draft.yearsOrder.length - 1];
@@ -213,7 +237,8 @@ export default function App() {
     if (undoStack.length === 0) return;
     const previous = undoStack[undoStack.length - 1];
     setUndoStack((prev) => prev.slice(0, -1));
-    setRedoStack((prev) => [...prev, appState]);
+    setRedoStack((prev) => [...prev, appStateRef.current]);
+    appStateRef.current = previous;
     setAppState(previous);
   };
 
@@ -221,11 +246,13 @@ export default function App() {
     if (redoStack.length === 0) return;
     const next = redoStack[redoStack.length - 1];
     setRedoStack((prev) => prev.slice(0, -1));
-    setUndoStack((prev) => [...prev, appState]);
+    setUndoStack((prev) => [...prev, appStateRef.current]);
+    appStateRef.current = next;
     setAppState(next);
   };
 
   const toggleHistoricalLock = () => {
+    flushAllInlineEdits();
     mutateAppState((draft) => {
       draft.isHistoricalLocked = !draft.isHistoricalLocked;
     });
@@ -240,21 +267,164 @@ export default function App() {
   };
 
   const handleSelectMainSection = (sectionId) => {
+    flushAllInlineEdits();
+    if (sectionId === 'quick_scan') {
+      if (appStateRef.current.isHistoricalLocked) return;
+      setShowYearPortal(false);
+      setActiveMainSection('budget_home');
+      setActiveSubTab('income_expense');
+      setShowQuickCapture(true);
+      return;
+    }
+    setShowQuickCapture(false);
     setShowYearPortal(false);
     setActiveMainSection(sectionId);
+    if (sectionId === 'budget_home') {
+      setActiveSubTab('income_expense');
+      return;
+    }
+    if (sectionId === 'ceremonies') {
+      const seasonalId = getSeasonalCeremonyId(activeYearState.ceremonies);
+      setActiveSubTab(seasonalId || '');
+      return;
+    }
     const sec = CLEAN_NAV_SECTIONS.find((s) => s.id === sectionId);
     if (sec && sec.subTabs.length > 0) {
       setActiveSubTab(sec.subTabs[0].id);
     }
   };
 
+  const handleSelectCeremonyFromMenu = (ceremonyId) => {
+    flushAllInlineEdits();
+    setShowQuickCapture(false);
+    setShowYearPortal(false);
+    setActiveMainSection('ceremonies');
+    setActiveSubTab(ceremonyId || '');
+  };
+
+  const handleEnableBuiltinCeremony = (builtinId) => {
+    if (appState.isHistoricalLocked || !builtinId) return;
+    mutateActiveYearState((draft) => {
+      if (!Array.isArray(draft.ceremonies.enabledBuiltins)) {
+        draft.ceremonies.enabledBuiltins = ['pchum_ben', 'cheng_meng', 'khmer_new_year', 'kathin'];
+      }
+      draft.ceremonies.enabledBuiltins = [
+        builtinId,
+        ...draft.ceremonies.enabledBuiltins.filter((id) => id !== builtinId)
+      ];
+      const prevOrder = Array.isArray(draft.ceremonies.ceremonyOrder)
+        ? draft.ceremonies.ceremonyOrder
+        : [];
+      draft.ceremonies.ceremonyOrder = [
+        builtinId,
+        ...prevOrder.filter((id) => id !== builtinId)
+      ];
+    });
+    setCeremonyModalState(null);
+    setShowQuickCapture(false);
+    setShowYearPortal(false);
+    setActiveMainSection('ceremonies');
+    setActiveSubTab(builtinId);
+  };
+
+  const handleSaveCeremonyModal = ({ id, title, icon, orientation }) => {
+    if (appState.isHistoricalLocked) return;
+    const cleanTitle = String(title || '').trim();
+    if (!cleanTitle) return;
+
+    if (id) {
+      mutateActiveYearState((draft) => {
+        if (!Array.isArray(draft.ceremonies.customList)) return;
+        const target = draft.ceremonies.customList.find((c) => c.id === id);
+        if (!target) return;
+        const hasBounPrefix = /^(?:ពិធី)?បុណ្យ/.test(cleanTitle);
+        target.shortTitle = cleanTitle;
+        target.name = hasBounPrefix ? cleanTitle : `បុណ្យ${cleanTitle}`;
+        target.icon = icon || target.icon || '🪷';
+        target.orientation = orientation === 'landscape' ? 'landscape' : 'portrait';
+      });
+      setCeremonyModalState(null);
+      return;
+    }
+
+    const existingCount = Array.isArray(activeYearState.ceremonies?.customList)
+      ? activeYearState.ceremonies.customList.length
+      : 0;
+    const newCeremony = createCustomCeremonyRecord({
+      title: cleanTitle,
+      icon,
+      orientation,
+      year: activeYear,
+      existingCount
+    });
+
+    mutateActiveYearState((draft) => {
+      if (!Array.isArray(draft.ceremonies.customList)) {
+        draft.ceremonies.customList = [];
+      }
+      draft.ceremonies.customList.unshift(newCeremony);
+      const prevOrder = Array.isArray(draft.ceremonies.ceremonyOrder)
+        ? draft.ceremonies.ceremonyOrder
+        : [];
+      draft.ceremonies.ceremonyOrder = [
+        newCeremony.id,
+        ...prevOrder.filter((id) => id !== newCeremony.id)
+      ];
+    });
+
+    setCeremonyModalState(null);
+    setShowQuickCapture(false);
+    setShowYearPortal(false);
+    setActiveMainSection('ceremonies');
+    setActiveSubTab(newCeremony.id);
+  };
+
+  const handleDeleteCeremony = (ceremonyId, isCustom = true) => {
+    if (appState.isHistoricalLocked || !ceremonyId) return;
+    const remainingIds = getVisibleCeremonyIds(activeYearState.ceremonies).filter(
+      (id) => id !== ceremonyId
+    );
+    mutateActiveYearState((draft) => {
+      if (isCustom) {
+        if (!Array.isArray(draft.ceremonies.customList)) return;
+        draft.ceremonies.customList = draft.ceremonies.customList.filter((c) => c.id !== ceremonyId);
+      } else if (Array.isArray(draft.ceremonies.enabledBuiltins)) {
+        draft.ceremonies.enabledBuiltins = draft.ceremonies.enabledBuiltins.filter(
+          (id) => id !== ceremonyId
+        );
+      }
+      if (Array.isArray(draft.ceremonies.ceremonyOrder)) {
+        draft.ceremonies.ceremonyOrder = draft.ceremonies.ceremonyOrder.filter(
+          (id) => id !== ceremonyId
+        );
+      }
+    });
+    if (activeMainSection === 'ceremonies' && activeSubTab === ceremonyId) {
+      setActiveSubTab(remainingIds[0] || '');
+    }
+  };
+
   const handleSelectSubTab = (sectionId, subTabId) => {
+    flushAllInlineEdits();
     setShowYearPortal(false);
     setActiveMainSection(sectionId);
     setActiveSubTab(subTabId);
+    if (
+      sectionId === 'budget_home' &&
+      subTabId === 'income_expense' &&
+      activeYearState.incomeExpense?.viewSubMode &&
+      activeYearState.incomeExpense.viewSubMode !== 'monthly_ledger'
+    ) {
+      mutateActiveYearState((draft) => {
+        if (draft.incomeExpense) {
+          draft.incomeExpense.viewSubMode = 'monthly_ledger';
+        }
+      });
+    }
   };
 
   const handleJumpToMonth = (monthKey) => {
+    flushAllInlineEdits();
     if (monthKey) {
       mutateActiveYearState((draft) => {
         if (draft.incomeExpense?.monthsData?.[monthKey]) {
@@ -284,7 +454,10 @@ export default function App() {
           <button
             type="button"
             className={`oa-brand-trigger ${showYearPortal ? 'oa-brand-is-open' : ''}`}
-            onClick={() => setShowYearPortal((v) => !v)}
+            onClick={() => {
+              flushAllInlineEdits();
+              setShowYearPortal((v) => !v);
+            }}
             title="ចុចលើឡូហ្គូ ដើម្បីមើល និងប្ដូរទិន្នន័យតាមឆ្នាំ"
           >
             <div className="oa-brand-logo" aria-hidden="true">
@@ -303,13 +476,29 @@ export default function App() {
 
           <nav className="oa-main-nav" aria-label="ម៉ឺនុយមេ">
             {CLEAN_NAV_SECTIONS.map((sec) => {
-              const isActive = !showYearPortal && sec.id === activeMainSection;
+              const isScanAction = sec.id === 'quick_scan';
+              const isActive = !showYearPortal && (
+                isScanAction
+                  ? showQuickCapture
+                  : sec.id === activeMainSection && !(sec.id === 'budget_home' && showQuickCapture)
+              );
+              const isDisabled = isScanAction && appState.isHistoricalLocked;
               return (
                 <button
                   key={sec.id}
                   type="button"
-                  className={`oa-main-tab-btn ${isActive ? 'oa-is-active' : ''}`}
+                  disabled={isDisabled}
+                  className={`oa-main-tab-btn ${isScanAction ? 'oa-main-scan-btn' : ''} ${isActive ? 'oa-is-active' : ''}`}
                   onClick={() => handleSelectMainSection(sec.id)}
+                  title={
+                    isScanAction
+                      ? isDisabled
+                        ? 'ឆ្នាំចាស់ត្រូវបានចាក់សោ — ចុច 🔓 បើកសិទ្ធិកែ ដើម្បីស្កេន'
+                        : 'ស្កេនបុង, និយាយខ្មែរ, វាយកាត់ៗ ឬ Paste ពី Telegram'
+                      : sec.id === 'ceremonies'
+                        ? 'ចុច ១ ដង ដើម្បីចូលពិធីបុណ្យតាមរដូវកាលដោយស្វ័យប្រវត្តិ'
+                        : undefined
+                  }
                 >
                   <span>{sec.icon}</span>
                   <span>{sec.label}</span>
@@ -319,6 +508,30 @@ export default function App() {
           </nav>
 
           <div className="oa-header-utilities">
+            {!showYearPortal &&
+              (activeMainSection === 'budget_home' || activeMainSection === 'ceremonies') && (
+              <>
+                <button
+                  type="button"
+                  className="oa-util-btn oa-util-icon-btn"
+                  onClick={handleUndo}
+                  disabled={undoStack.length === 0}
+                  title="ត្រឡប់ក្រោយ (Undo)"
+                >
+                  ↩️
+                </button>
+                <button
+                  type="button"
+                  className="oa-util-btn oa-util-icon-btn"
+                  onClick={handleRedo}
+                  disabled={redoStack.length === 0}
+                  title="ទៅមុខវិញ (Redo)"
+                >
+                  ↪️
+                </button>
+              </>
+            )}
+
             <button
               type="button"
               className={`oa-util-btn ${appState.isHistoricalLocked ? 'oa-lock-active' : ''}`}
@@ -342,7 +555,7 @@ export default function App() {
         </div>
       </header>
 
-      {/* TIER 2: Clean White/Lavender Sub-Navigation Bar (Hidden on Year Portal & single-page Statistics) */}
+      {/* TIER 2: Clean White/Lavender Sub-Navigation Bar (Shown only for multi-tab sections) */}
       {!showYearPortal && currentSection.subTabs.length > 0 && (
         <div className="oa-sub-nav-bar">
           <div className="oa-sub-nav-inner">
@@ -363,18 +576,6 @@ export default function App() {
                   </button>
                 );
               })}
-
-              {currentSection.id === 'budget_home' && !appState.isHistoricalLocked && (
-                <button
-                  type="button"
-                  className={`oa-sub-pill-btn oa-sub-scan-pill ${showQuickCapture ? 'oa-is-active' : ''}`}
-                  onClick={() => setShowQuickCapture(true)}
-                  title="ស្កេនបុង, និយាយខ្មែរ, វាយកាត់ៗ ឬ Paste ពី Telegram"
-                >
-                  <span>📇</span>
-                  <span>ស្កេន</span>
-                </button>
-              )}
             </div>
 
             <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
@@ -438,6 +639,12 @@ export default function App() {
                 appState={activeYearState}
                 mutateAppState={mutateActiveYearState}
                 isMobile={isMobile}
+                onSelectCeremony={handleSelectCeremonyFromMenu}
+                onRequestAddCeremony={() => setCeremonyModalState({ mode: 'create' })}
+                onRequestEditCeremony={(cerObj) =>
+                  setCeremonyModalState({ mode: 'edit', ceremony: cerObj })
+                }
+                onDeleteCeremony={handleDeleteCeremony}
               />
             )}
 
@@ -445,6 +652,8 @@ export default function App() {
               <OverallStatisticsView
                 multiYearState={appState}
                 isHistoricalLocked={appState.isHistoricalLocked}
+                mutateActiveYearState={mutateActiveYearState}
+                onSelectYear={(yr) => handleSelectYear(yr)}
                 onOpenYearPortal={() => setShowYearPortal(true)}
                 onJumpToMonth={handleJumpToMonth}
                 onSelectSubTab={handleSelectSubTab}
@@ -454,6 +663,16 @@ export default function App() {
           </>
         )}
       </main>
+
+      <CeremonyEditorModal
+        isOpen={Boolean(ceremonyModalState)}
+        initialCeremony={ceremonyModalState?.mode === 'edit' ? ceremonyModalState.ceremony : null}
+        ceremonies={activeYearState.ceremonies}
+        activeYear={activeYear}
+        onClose={() => setCeremonyModalState(null)}
+        onEnableBuiltinCeremony={handleEnableBuiltinCeremony}
+        onSave={handleSaveCeremonyModal}
+      />
     </div>
   );
 }
