@@ -213,11 +213,6 @@ function enrichExcel2026Parity(yearsArchive) {
         sanitizeNewYearCeremonies(bundle.ceremonies, yr, { preserveUserDonors: true });
         bundle.ceremonies._ceremonyYearIsolatedV2 = true;
       }
-      // Temporary user-requested demo data strictly for Year 2027 Ceremonies (removable on demand)
-      if (yr === '2027' && !bundle.ceremonies._demo2027CeremoniesSeededV1) {
-        seedDemo2027Ceremonies(bundle.ceremonies);
-        bundle.ceremonies._demo2027CeremoniesSeededV1 = true;
-      }
     }
   });
 }
@@ -1145,12 +1140,30 @@ export function ensureMultiYearState(rawState) {
 
   // Already migrated multi-year state
   if (rawState.yearsArchive && typeof rawState.yearsArchive === 'object') {
-    const keys = sortYearsAsc(Object.keys(rawState.yearsArchive));
-    if (keys.length > 0) {
+    const initialKeys = sortYearsAsc(Object.keys(rawState.yearsArchive));
+    if (initialKeys.length > 0) {
       const normalized = deepClone(rawState);
+
+      // One-time user-requested purge of the temporary 2027 test/demo year archive.
+      // Preserves 2025 & 2026 100%, and marks `_purged2027TestArchiveV1 = true` so if the
+      // user manually creates a fresh clean 2027 later via "+ បង្កើតឆ្នាំថ្មី", it is kept!
+      let didPurge2027 = false;
+      if (!normalized._purged2027TestArchiveV1) {
+        if (normalized.yearsArchive['2027'] && Object.keys(normalized.yearsArchive).length > 1) {
+          delete normalized.yearsArchive['2027'];
+          didPurge2027 = true;
+        }
+        normalized._purged2027TestArchiveV1 = true;
+      }
+
+      const keys = sortYearsAsc(Object.keys(normalized.yearsArchive));
+      const latestYear = keys[keys.length - 1];
       normalized.yearsOrder = keys;
       if (!normalized.activeYear || !normalized.yearsArchive[normalized.activeYear]) {
-        normalized.activeYear = keys[keys.length - 1];
+        normalized.activeYear = latestYear;
+      }
+      if (didPurge2027) {
+        normalized.isHistoricalLocked = normalized.activeYear !== latestYear;
       }
       enrichExcel2026Parity(normalized.yearsArchive);
       enforceZeroOpeningFrom2027(normalized.yearsArchive);
@@ -1238,6 +1251,7 @@ export function ensureMultiYearState(rawState) {
 
   return {
     updatedAt: source.updatedAt || new Date().toISOString(),
+    _purged2027TestArchiveV1: true,
     isHistoricalLocked:
       initialActiveYear !== latestYear ? true : Boolean(source.isHistoricalLocked),
     organization: deepClone(source.organization || {}),
@@ -1643,154 +1657,6 @@ export function sanitizeNewYearCeremonies(ceremonies, yr, { preserveUserDonors =
     if (!preserveUserDonors) {
       kt.expenses = [];
     }
-  }
-}
-
-/**
- * TEMPORARY DEMO DATA SEEDER (Strictly Year 2027 Ceremonies ONLY — zero changes to Budget/Admin/2025/2026)
- * Tagged with `isDemo2027: true` so it can be wiped cleanly back to empty 2027 when requested by user.
- */
-function seedDemo2027Ceremonies(ceremonies) {
-  if (!ceremonies || typeof ceremonies !== 'object') return;
-
-  // Enable all 4 built-in ceremonies + 1 sample custom ceremony ("មាឃបូជា") with newest on top
-  const demoCustomId = 'custom_demo2027_meak_bochea';
-  ceremonies.enabledBuiltins = ['kathin', 'pchum_ben', 'khmer_new_year', 'cheng_meng'];
-  ceremonies.ceremonyOrder = [demoCustomId, 'kathin', 'pchum_ben', 'khmer_new_year', 'cheng_meng'];
-
-  // 1. Pchum Ben 2027 Demo
-  if (ceremonies.pchum_ben) {
-    const pb = ceremonies.pchum_ben;
-    pb.signatureDate = 'វត្តខេមវ័ន, ថ្ងៃទី២៩ ខែកញ្ញា ឆ្នាំ២០២៧';
-    pb.leaderNote = 'ទិន្នន័យគំរូសាកល្បងសម្រាប់បុណ្យភ្ជុំបិណ្ឌ ឆ្នាំ២០២៧ (អាចលុបចោលវិញបាន)';
-    const shiftKeys = Object.keys(pb.shiftsData || {});
-    if (shiftKeys[0]) {
-      pb.activeShiftKey = shiftKeys[0];
-      pb.shiftsData[shiftKeys[0]].donors = [
-        { id: 'demo27-pb-1', isDemo2027: true, name: 'លោក សុខ សម្បត្តិ និងលោកស្រី លឹម ស្រីមុំ ព្រមទាំងកូនចៅ', amountRiel: 400000, amountUsd: 50, note: 'ម្ចាស់វេនទី១' },
-        { id: 'demo27-pb-2', isDemo2027: true, name: 'ឧបាសិកា កែវ ចន្ទ្រា និងកូនចៅ', amountRiel: 200000, amountUsd: 0, note: 'បច្ច័យកសាង' },
-        { id: 'demo27-pb-3', isDemo2027: true, name: 'លោក ហេង វិសាល និងភរិយា', amountRiel: 150000, amountUsd: 20, note: '' },
-        { id: 'demo27-pb-4', isDemo2027: true, name: 'ឧបាសក ម៉ៅ សុផល ព្រមទាំងគ្រួសារ', amountRiel: 100000, amountUsd: 0, note: 'បង្សុកូល' },
-        { id: 'demo27-pb-5', isDemo2027: true, name: 'លោកស្រី នួន សុខា និងកូនចៅ', amountRiel: 80000, amountUsd: 10, note: '' }
-      ];
-    }
-    if (shiftKeys[1]) {
-      pb.shiftsData[shiftKeys[1]].donors = [
-        { id: 'demo27-pb-6', isDemo2027: true, name: 'លោក ជៀម រតនា និងលោកស្រី ផាន់ សុភា', amountRiel: 500000, amountUsd: 100, note: 'ម្ចាស់វេនទី២' },
-        { id: 'demo27-pb-7', isDemo2027: true, name: 'ឧបាសិកា យ៉ែម សាម៉ុន និងកូនចៅ', amountRiel: 120000, amountUsd: 0, note: '' },
-        { id: 'demo27-pb-8', isDemo2027: true, name: 'កញ្ញា ស្រី ពេជ្រ និងក្រុមគ្រួសារ', amountRiel: 100000, amountUsd: 15, note: 'បច្ច័យកសាង' }
-      ];
-    }
-    if (Array.isArray(pb.belaRows)) {
-      const sampleBela = [
-        { kasangRiel: 2150000, kasangUsd: 120, bangsukolRiel: 1840000, bangsukolUsd: 20, phnomKhsachRiel: 920000, phnomKhsachUsd: 10, radioRiel: 145000, bayBattaboRiel: 210000 },
-        { kasangRiel: 1980000, kasangUsd: 85, bangsukolRiel: 1420000, bangsukolUsd: 10, phnomKhsachRiel: 780000, phnomKhsachUsd: 0, radioRiel: 110000, bayBattaboRiel: 180000 },
-        { kasangRiel: 2650000, kasangUsd: 200, bangsukolRiel: 1650000, bangsukolUsd: 0, phnomKhsachRiel: 840000, phnomKhsachUsd: 15, radioRiel: 130000, bayBattaboRiel: 195000 },
-        { kasangRiel: 1750000, kasangUsd: 50, bangsukolRiel: 1290000, bangsukolUsd: 0, phnomKhsachRiel: 690000, phnomKhsachUsd: 0, radioRiel: 95000, bayBattaboRiel: 150000 },
-        { kasangRiel: 3100000, kasangUsd: 250, bangsukolRiel: 2100000, bangsukolUsd: 30, phnomKhsachRiel: 1050000, phnomKhsachUsd: 20, radioRiel: 160000, bayBattaboRiel: 240000 }
-      ];
-      pb.belaRows = pb.belaRows.map((r, idx) =>
-        idx < sampleBela.length ? { ...r, ...sampleBela[idx] } : r
-      );
-    }
-  }
-
-  // 2. Kathin 2027 Demo
-  if (ceremonies.kathin) {
-    const kt = ceremonies.kathin;
-    kt.signatureDate = 'វត្តខេមវ័ន, ថ្ងៃទី០៨ ខែវិច្ឆិកា ឆ្នាំ២០២៧';
-    kt.leaderNote = 'ទិន្នន័យគំរូសាកល្បងសម្រាប់បុណ្យកឋិនទានសាមគ្គី ឆ្នាំ២០២៧';
-    const g1Key = 'កន្លែងទទួលបច្ច័យ ថ្ងៃទី១ (២០២៧)';
-    const g3Key = 'តាមរយៈលោកគ្រូធំ (២០២៧)';
-    if (kt.groupsData?.[g1Key]) {
-      kt.groupsData[g1Key].donors = [
-        { id: 'demo27-kt-1', isDemo2027: true, name: 'លោក ស៊ុន សែ និងលោកស្រី ស្រី ជួរ កូនចៅ', cashRiel: 0, cashUsd: 100, qrRiel: 0, qrUsd: 0, note: '1 ត្រៃធំ, អោយរួច' },
-        { id: 'demo27-kt-2', isDemo2027: true, name: 'ឧ.ស កាន់ ចាន់ថៃ និងកូនចៅ', cashRiel: 160000, cashUsd: 0, qrRiel: 0, qrUsd: 0, note: '1 លៀង, អោយរួច' },
-        { id: 'demo27-kt-3', isDemo2027: true, name: 'លោក ប៉ុ ជឿន + លោកស្រី ជិន ផល្លា កូនចៅ', cashRiel: 400000, cashUsd: 0, qrRiel: 0, qrUsd: 0, note: '1 ត្រៃធំ, រួច' },
-        { id: 'demo27-kt-4', isDemo2027: true, name: 'ឧបាសិកា យ៉ែម ចំរើន កូនចៅ', cashRiel: 0, cashUsd: 0, qrRiel: 160000, qrUsd: 0, note: '1 លៀង (ABA QR)' },
-        { id: 'demo27-kt-5', isDemo2027: true, name: 'លោក ហ៊ុន ចាន់ថា និងលោកស្រី លឹម សុខអេង', cashRiel: 310000, cashUsd: 0, qrRiel: 0, qrUsd: 20, note: '2 ត្រៃ' },
-        { id: 'demo27-kt-6', isDemo2027: true, name: 'លោក លី ប៉ូលីន + លោកស្រី តាង សុខេង កូនចៅ', cashRiel: 0, cashUsd: 100, qrRiel: 0, qrUsd: 0, note: '1 ត្រៃធំ' }
-      ];
-    }
-    if (kt.groupsData?.[g3Key]) {
-      kt.groupsData[g3Key].donors = [
-        { id: 'demo27-kt-7', isDemo2027: true, name: 'ឯកឧត្តម សុខ វិបុល និងលោកជំទាវ', cashRiel: 4000000, cashUsd: 500, qrRiel: 0, qrUsd: 0, note: 'តាមរយៈលោកគ្រូធំ' },
-        { id: 'demo27-kt-8', isDemo2027: true, name: 'លោកឧកញ៉ា ជា សំណាង ព្រមទាំងក្រុមគ្រួសារ', cashRiel: 2000000, cashUsd: 200, qrRiel: 0, qrUsd: 0, note: 'បច្ច័យកសាង' },
-        { id: 'demo27-kt-9', isDemo2027: true, name: 'ក្រុមពុទ្ធបរិស័ទភ្នំពេញ (QR)', cashRiel: 0, cashUsd: 0, qrRiel: 1200000, qrUsd: 50, note: 'ABA QR' }
-      ];
-    }
-    kt.summary2026 = [
-      { id: 'kts-2027-1', title: 'បច្ច័យកន្លែងទទួល (ថ្ងៃទី១ និង ថ្ងៃទី២ ឆ្នាំ២០២៧)', cashRiel: 870000, cashUsd: 200, qrRiel: 160000, qrUsd: 20, totalRiel: 1030000, totalUsd: 220 },
-      { id: 'kts-2027-2', title: 'បច្ច័យតាមរយៈលោកគ្រូធំ (ឆ្នាំ២០២៧)', cashRiel: 6000000, cashUsd: 700, qrRiel: 1200000, qrUsd: 50, totalRiel: 7200000, totalUsd: 750 },
-      { id: 'kts-2027-3', title: 'បច្ច័យប្រគេនព្រះសង្ឃ', cashRiel: 3500000, cashUsd: 100, qrRiel: 0, qrUsd: 0, totalRiel: 3500000, totalUsd: 100 }
-    ];
-    kt.summary2025Sections = [
-      { section: 'ផ្នែកកសាង ឬសង្កត់ត្រៃ (ថ្ងៃទី១ + ថ្ងៃទី២)', day1Riel: 5200000, day1Usd: 450, day2Riel: 3030000, day2Usd: 520, totalRiel: 8230000, totalUsd: 970 },
-      { section: 'ផ្នែកប្រគេនព្រះសង្ឃ (ថ្ងៃទី១ + ថ្ងៃទី២)', day1Riel: 2400000, day1Usd: 80, day2Riel: 1100000, day2Usd: 20, totalRiel: 3500000, totalUsd: 100 },
-      { section: 'ផ្នែកចង្ហាន់ (ថ្ងៃទី១ + ថ្ងៃទី២)', day1Riel: 650000, day1Usd: 0, day2Riel: 350000, day2Usd: 0, totalRiel: 1000000, totalUsd: 0 }
-    ];
-    kt.requisites = [
-      { id: 'req-2027-1', name: 'ត្រៃ', qty: 48 },
-      { id: 'req-2027-2', name: 'លៀង', qty: 86 },
-      { id: 'req-2027-3', name: 'ស្បង់', qty: 15 },
-      { id: 'req-2027-4', name: 'បាត្រ', qty: 22 }
-    ];
-  }
-
-  // 3. Khmer New Year 2027 Demo
-  if (ceremonies.khmer_new_year) {
-    const kny = ceremonies.khmer_new_year;
-    kny.lunarDate = 'ថ្ងៃសុក្រ ៨កើត ខែចេត្រ ឆ្នាំមមែ នព្វស័ក ព.ស. ២៥៧០';
-    kny.solarDate = 'ត្រូវនឹងថ្ងៃទី១៦ ខែមេសា ឆ្នាំ២០២៧';
-    kny.items = [
-      { id: 'demo27-kny-1', isDemo2027: true, date: '14/04/2027', category: 'បញ្ជីបេឡា (កសាង)', description: 'បច្ច័យកសាង ថ្ងៃមហាសង្ក្រាន្ត (ថ្ងៃទី១)', type: 'income', amountRiel: 4250000, amountUsd: 180 },
-      { id: 'demo27-kny-2', isDemo2027: true, date: '15/04/2027', category: 'បញ្ជីបេឡា (កសាង)', description: 'បច្ច័យពូនភ្នំខ្សាច់ និងរាប់បាត្រ (ថ្ងៃទី២)', type: 'income', amountRiel: 3680000, amountUsd: 110 },
-      { id: 'demo27-kny-3', isDemo2027: true, date: '16/04/2027', category: 'បញ្ជីបេឡា (កសាង)', description: 'បច្ច័យបង្សុកូល ថ្ងៃឡើងស័ក (ថ្ងៃទី៣)', type: 'income', amountRiel: 2940000, amountUsd: 65 },
-      { id: 'demo27-kny-4', isDemo2027: true, date: '16/04/2027', category: 'បញ្ជីបេឡា (កសាង)', description: 'ពុទ្ធបរិស័ទប្រគេនផ្ទាល់ចូលកសាងសាលាឆាន់', type: 'income', amountRiel: 1500000, amountUsd: 100 },
-      { id: 'demo27-kny-5', isDemo2027: true, date: '15/04/2027', category: 'ចំណាយពិធីបុណ្យ', description: 'ចំណាយទិញផ្កាភ្ញី ទៀនធូប និងទឹកសុទ្ធទទួលភ្ញៀវ', type: 'expense', amountRiel: 680000, amountUsd: 0 },
-      { id: 'demo27-kny-6', isDemo2027: true, date: '16/04/2027', category: 'ចំណាយពិធីបុណ្យ', description: 'ចំណាយជួលរោង តុ កៅអី និងប្រព័ន្ធសំឡេង', type: 'expense', amountRiel: 1200000, amountUsd: 50 }
-    ];
-  }
-
-  // 4. Cheng Meng 2027 Demo
-  if (ceremonies.cheng_meng) {
-    const cm = ceremonies.cheng_meng;
-    cm.solarDate = 'វត្តខេមវ័ន, ថ្ងៃទី០៥ ខែមេសា ឆ្នាំ២០២៧';
-    cm.items = [
-      { id: 'demo27-cm-1', isDemo2027: true, date: '03/04/2027', category: 'បញ្ជីបេឡា (កសាង)', description: 'បច្ច័យសប្បុរសជនចូលបុណ្យឆេងម៉េង ថ្ងៃទី១', type: 'income', amountRiel: 1850000, amountUsd: 70 },
-      { id: 'demo27-cm-2', isDemo2027: true, date: '04/04/2027', category: 'បញ្ជីបេឡា (កសាង)', description: 'បច្ច័យសប្បុរសជនចូលបុណ្យឆេងម៉េង ថ្ងៃទី២', type: 'income', amountRiel: 2420000, amountUsd: 95 },
-      { id: 'demo27-cm-3', isDemo2027: true, date: '05/04/2027', category: 'បញ្ជីបេឡា (កសាង)', description: 'បច្ច័យបង្សុកូល និងកសាងចេតិយ', type: 'income', amountRiel: 1360000, amountUsd: 40 },
-      { id: 'demo27-cm-4', isDemo2027: true, date: '04/04/2027', category: 'ចំណាយពិធីបុណ្យ', description: 'ចំណាយរៀបចំចង្ហាន់ព្រះសង្ឃ និងអនាម័យទីធ្លាវត្ត', type: 'expense', amountRiel: 450000, amountUsd: 0 },
-      { id: 'demo27-cm-5', isDemo2027: true, date: '05/04/2027', category: 'ចំណាយពិធីបុណ្យ', description: 'ចំណាយទិញទឹកសុទ្ធ និងភេសជ្ជៈ', type: 'expense', amountRiel: 280000, amountUsd: 0 }
-    ];
-  }
-
-  // 5. Custom Ceremony 2027 Demo ("មាឃបូជា" — appears at TOP of vertical dropdown!)
-  const existingCustoms = Array.isArray(ceremonies.customList) ? ceremonies.customList : [];
-  if (!existingCustoms.some((c) => c.id === demoCustomId)) {
-    ceremonies.customList = [
-      {
-        id: demoCustomId,
-        isCustom: true,
-        isDemo2027: true,
-        createdAt: Date.now(),
-        shortTitle: 'មាឃបូជា',
-        name: 'បុណ្យមាឃបូជា',
-        icon: '🪷',
-        orientation: 'portrait',
-        color: '#0d9488',
-        dateRange: 'ឆ្នាំ២០២៧',
-        lunarDate: '',
-        solarDate: 'វត្តខេមវ័ន, ថ្ងៃទី២១ ខែកុម្ភៈ ឆ្នាំ២០២៧',
-        items: [
-          { id: 'demo27-mb-1', isDemo2027: true, date: '21/02/2027', category: 'បញ្ជីបេឡា (កសាង)', description: 'លោក តាន់ សុខុម និងភរិយា ព្រមទាំងកូនចៅ', type: 'income', amountRiel: 500000, amountUsd: 50 },
-          { id: 'demo27-mb-2', isDemo2027: true, date: '21/02/2027', category: 'បញ្ជីបេឡា (កសាង)', description: 'ឧបាសិកា សំ សុខា និងក្រុមគ្រួសារ', type: 'income', amountRiel: 300000, amountUsd: 20 },
-          { id: 'demo27-mb-3', isDemo2027: true, date: '21/02/2027', category: 'បញ្ជីបេឡា (កសាង)', description: 'បច្ច័យពុទ្ធបរិស័ទរាប់បាត្រព្រឹកមាឃបូជា', type: 'income', amountRiel: 1450000, amountUsd: 35 },
-          { id: 'demo27-mb-4', isDemo2027: true, date: '21/02/2027', category: 'ចំណាយពិធីបុណ្យ', description: 'ចំណាយទិញផ្កាឈូក ទៀនធូប និងទឹកសុទ្ធ', type: 'expense', amountRiel: 320000, amountUsd: 0 }
-        ]
-      },
-      ...existingCustoms
-    ];
   }
 }
 
