@@ -219,9 +219,15 @@ export default function QuickCaptureModal({
     }
 
     const activeKey = apiKey.trim();
+    const canUseGeminiVoice =
+      Boolean(activeKey) ||
+      (typeof window !== 'undefined' &&
+        window.location.protocol === 'https:' &&
+        typeof MediaRecorder !== 'undefined' &&
+        Boolean(navigator.mediaDevices?.getUserMedia));
 
-    // Path A: High-accuracy Gemini Audio (~90-96% Khmer accuracy, works on iOS/Android/PC over HTTPS)
-    if (activeKey) {
+    // Path A: High-accuracy Gemini Audio (~90-96% Khmer accuracy, works on iOS/Android/PC over HTTPS & Vercel proxy)
+    if (canUseGeminiVoice) {
       if (!navigator.mediaDevices?.getUserMedia) {
         setErrorMsg(
           'ត្រូវបើកតាមតំណ https:// ដើម្បីប្រើប៊ូតុងថតសំឡេងលើទូរសព្ទ (ឬចុចក្នុងប្រអប់វាយអក្សរ រួចចុចរូប 🎤 លើក្តារចុចទូរសព្ទក៏បាន)។'
@@ -466,11 +472,7 @@ export default function QuickCaptureModal({
 
   const handleOpenDirectCamera = () => {
     if (isAiBusy || isRecording) return;
-    if (!apiKey.trim()) {
-      setShowKeyBox(true);
-      setErrorMsg('ដើម្បីអានរូបភាពវិក្កយបត្រ/បុងដោយស្វ័យប្រវត្តិ សូមបញ្ចូល Gemini API Key ក្នុងប្រអប់ខាងលើជាមុនសិន។');
-      return;
-    }
+    setErrorMsg('');
     setShowCameraModal(true);
   };
 

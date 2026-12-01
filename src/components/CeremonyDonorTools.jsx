@@ -521,7 +521,13 @@ export function QuickAddDonorModal({
     }
 
     const activeKey = apiKey.trim();
-    if (activeKey) {
+    const canUseGeminiVoice =
+      Boolean(activeKey) ||
+      (typeof window !== 'undefined' &&
+        window.location.protocol === 'https:' &&
+        typeof MediaRecorder !== 'undefined' &&
+        Boolean(navigator.mediaDevices?.getUserMedia));
+    if (canUseGeminiVoice) {
       if (!navigator.mediaDevices?.getUserMedia) {
         setBulkErrorMsg(
           'ត្រូវបើកតាមតំណ https:// ដើម្បីប្រើប៊ូតុងថតសំឡេងលើទូរសព្ទ (ឬចុចក្នុងប្រអប់វាយអក្សរ រួចចុច 🎤 លើក្តារចុចក៏បាន)។'
@@ -967,11 +973,7 @@ export function QuickAddDonorModal({
                   disabled={isAiBusy || isRecording}
                   className={`oa-qc-media-btn oa-qc-camera-btn ${isAiBusy ? 'oa-is-locked-busy' : ''}`}
                   onClick={() => {
-                    if (!apiKey.trim()) {
-                      setShowKeyBox(true);
-                      setBulkErrorMsg('សូមបញ្ចូល Gemini API Key ជាមុនសិន ដើម្បីថតអានបញ្ជីដោយ AI។');
-                      return;
-                    }
+                    setBulkErrorMsg('');
                     setShowCameraModal(true);
                   }}
                   title="បើកកាមេរ៉ាថតបញ្ជីសប្បុរសជន"

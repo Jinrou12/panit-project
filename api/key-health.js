@@ -120,7 +120,7 @@ export default async function handler(req, res) {
   );
   const healthyModels = modelResults.filter((m) => m.status === 'healthy').sort((a, b) => a.latencyMs - b.latencyMs);
   const quarantinedModels = modelResults.filter((m) => m.status !== 'healthy');
-  const probeModel = healthyModels[0]?.model || CANDIDATE_MODELS[1];
+  const probeModel = healthyModels[0]?.model || CANDIDATE_MODELS[0];
 
   // Level 2: Probe all keys in parallel against the fastest healthy model
   const keyResults = await Promise.all(

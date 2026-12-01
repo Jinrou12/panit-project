@@ -697,6 +697,8 @@ async function callGeminiMultimodal({
 
     // 1. Production Vercel serverless proxy mode (when no local/env keys exist in browser)
     if (keyPool.length === 0) {
+      let proxyErr = null;
+      let missingServerKeys = false;
       try {
         report(30, 'កំពុងបង្ហោះទិន្នន័យឡើង Gemini AI...');
         const proxyRes = await postJsonWithUploadProgress(
@@ -713,10 +715,21 @@ async function callGeminiMultimodal({
             { stripRowNumbers }
           );
         }
+        const errBody = String(proxyRes.text || '');
+        if (proxyRes.status === 404 || /missing\s+GEMINI_API_KEY/i.test(errBody)) {
+          missingServerKeys = true;
+        } else {
+          proxyErr = new Error(`HTTP ${proxyRes.status}: ${errBody.slice(0, 180)}`);
+          proxyErr.httpStatus = proxyRes.status;
+        }
       } catch (err) {
         if (err?.name === 'AbortError') throw err;
+        proxyErr = err;
       }
-      throw new Error('សូមបញ្ចូល Gemini API Key ជាមុនសិន (ចុច ⚙️ AI Key ខាងលើ)');
+      if (missingServerKeys) {
+        throw new Error('សូមបញ្ចូល Gemini API Key ជាមុនសិន (ចុច ⚙️ AI Key ខាងលើ)');
+      }
+      throw new Error(formatKhmerScanError(proxyErr));
     }
 
     // 2. Direct Gemini API mode with 2-Basket Model + Key Routing & Hedged Parallel Racing

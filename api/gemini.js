@@ -129,7 +129,9 @@ export default async function handler(req, res) {
   const orderedKeys = getOrderedKeys(allKeys);
   const isLowThinking = thinkingMode === 'low';
 
-  // Build diverse (model, key) pairs from Basket 1 (🟢 Healthy) first
+  // Build (model, key) pairs from Basket 1 (🟢 Healthy) first:
+  // Prioritize rotating healthy keys on the #1 healthy model first so a 429 on Key #1
+  // immediately succeeds on Key #2 without stalling on unavailable fallback models.
   const pairs = [];
   const seen = new Set();
   const addPair = (m, k) => {
@@ -139,9 +141,9 @@ export default async function handler(req, res) {
     pairs.push({ model: m, key: k });
   };
   for (let k = 0; k < Math.min(orderedKeys.length, 6); k += 1) {
-    addPair(orderedModels[k % orderedModels.length], orderedKeys[k]);
+    addPair(orderedModels[0], orderedKeys[k]);
   }
-  for (let m = 0; m < orderedModels.length; m += 1) {
+  for (let m = 1; m < orderedModels.length; m += 1) {
     for (let k = 0; k < Math.min(orderedKeys.length, 3); k += 1) {
       addPair(orderedModels[m], orderedKeys[k]);
     }
