@@ -6,7 +6,6 @@ import CeremonyViews from './components/CeremonyViews';
 import { CeremonyEditorModal } from './components/CeremonyMenuDropdown';
 import OverallStatisticsView from './components/OverallStatisticsView';
 import YearPortalView from './components/YearPortalView';
-import LotusIcon from './components/LotusIcon';
 import { toKhmerDigits } from './utils/khmerUtils';
 import {
   createCustomCeremonyRecord,
@@ -461,7 +460,11 @@ export default function App() {
             title="ចុចលើឡូហ្គូ ដើម្បីមើល និងប្ដូរទិន្នន័យតាមឆ្នាំ"
           >
             <div className="oa-brand-logo" aria-hidden="true">
-              <LotusIcon size={22} color="#08054d" />
+              <img
+                src="/images/wat-khemavan-logo.png"
+                alt="ឡូហ្គោវត្តខេមវ័ន (បឹងស្នាយ)"
+                className="oa-brand-logo-img"
+              />
             </div>
             <div style={{ textAlign: 'left' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '7px', flexWrap: 'wrap' }}>

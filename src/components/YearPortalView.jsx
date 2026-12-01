@@ -43,7 +43,11 @@ export default function YearPortalView({
       <div className="oa-year-portal-hero">
         <div className="oa-year-portal-hero-left">
           <div className="oa-year-hero-emblem" aria-hidden="true">
-            <LotusIcon size={28} color="#08054d" />
+            <img
+              src="/images/wat-khemavan-logo.png"
+              alt="ឡូហ្គោវត្តខេមវ័ន (បឹងស្នាយ)"
+              className="oa-brand-logo-img"
+            />
           </div>
           <div>
             <h2 className="oa-year-portal-title">
