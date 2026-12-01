@@ -163,8 +163,11 @@ export function formatKhmerScanError(err) {
   if (msg.includes('failed to fetch') || msg.includes('network')) {
     return 'ការតភ្ជាប់អ៊ីនធឺណិតដាច់រអាក់រអួល — សូមពិនិត្យអ៊ីនធឺណិត រួចសាកម្ដងទៀត';
   }
-  if (msg.includes('503') || msg.includes('500') || msg.includes('overloaded') || msg.includes('high demand')) {
+  if (msg.includes('503') || msg.includes('overloaded') || msg.includes('high demand')) {
     return 'ប្រព័ន្ធ Google AI កំពុងមមាញឹកខ្លាំង (Server 503) — សូមរង់ចាំបន្តិច រួចសាកស្កេនម្ដងទៀត';
+  }
+  if (msg.includes('500') || msg.includes('502') || msg.includes('504')) {
+    return 'ប្រព័ន្ធ Google AI មានបញ្ហាឆ្លើយតបបណ្ដោះអាសន្ន (Server 5xx) — សូមសាកស្កេនម្ដងទៀត';
   }
   if (msg.includes('429') || msg.includes('quota') || msg.includes('rate')) {
     return 'ប្រព័ន្ធ AI ជាប់ដែនកំណត់បណ្ដោះអាសន្ន (429) — សូមរង់ចាំប្រមាណ ១ នាទី រួចសាកម្ដងទៀត';
@@ -489,13 +492,23 @@ function parseRawGeminiJson(rawText, modelUsed, normalizeOptions = {}) {
 
 function buildGenerationConfig(model, thinkingMode = 'medium') {
   const isLow = thinkingMode === 'low';
-  const is3FlashPreview = model === 'gemini-3-flash-preview';
+  if (model === 'gemini-3-flash-preview') {
+    return {
+      temperature: 0.0,
+      responseMimeType: 'application/json',
+      thinkingConfig: { thinkingLevel: isLow ? 'LOW' : 'MEDIUM' }
+    };
+  }
+  if (model === 'gemini-3.5-flash-lite') {
+    return {
+      temperature: 0.0,
+      responseMimeType: 'application/json',
+      thinkingConfig: { thinkingBudget: isLow ? 512 : 1024 }
+    };
+  }
   return {
     temperature: 0.0,
-    responseMimeType: 'application/json',
-    thinkingConfig: is3FlashPreview
-      ? { thinkingLevel: isLow ? 'LOW' : 'MEDIUM' }
-      : { thinkingBudget: isLow ? 512 : 1024 }
+    responseMimeType: 'application/json'
   };
 }
 
