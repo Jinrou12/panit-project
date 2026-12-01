@@ -6,6 +6,7 @@ import CeremonyViews from './components/CeremonyViews';
 import { CeremonyEditorModal } from './components/CeremonyMenuDropdown';
 import OverallStatisticsView from './components/OverallStatisticsView';
 import YearPortalView from './components/YearPortalView';
+import LotusIcon from './components/LotusIcon';
 import { toKhmerDigits } from './utils/khmerUtils';
 import {
   createCustomCeremonyRecord,
