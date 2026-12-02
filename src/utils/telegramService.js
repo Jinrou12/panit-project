@@ -283,37 +283,42 @@ export async function sendDocumentBlobToTelegram({
     throw err;
   }
 
-  // Production Vercel Serverless Proxy path (verifies HMAC-signed sessionToken on server)
-  if (session.sessionToken) {
-    const fileBase64 = await blobToBase64(blob);
-    const proxy = await tryProxyPost({
-      action: 'sendDocument',
-      sessionToken: session.sessionToken,
-      fileBase64,
-      filename,
-      mimeType,
-      caption
-    });
+  const normalizedFilename = String(filename || 'ឯកសាររដ្ឋបាល-A4.pdf').normalize('NFC');
 
-    if (proxy.proxyAvailable && proxy.json) {
-      if (proxy.json.ok) {
-        return {
-          ok: true,
-          via: 'vercel_proxy',
-          messageId: proxy.json.messageId,
-          recipientName: proxy.json.recipientName || session.user.name || ''
-        };
-      }
-      if (proxy.json.code === 'LOGIN_REQUIRED') {
-        logoutTelegramUser();
-      }
-      const err = new Error(proxy.json.error || 'មិនអាចផ្ញើឯកសារទៅ Telegram បានទេ');
-      err.code = proxy.json.code || 'TELEGRAM_ERROR';
-      throw err;
-    }
+  // Production Vercel Serverless Proxy & Local Vite Dev Middleware path (enables MTProto full Khmer ជើងតម្រួត filenames!)
+  const fileBase64 = await blobToBase64(blob);
+  const proxyPayload = {
+    action: 'sendDocument',
+    sessionToken: session.sessionToken || '',
+    fileBase64,
+    filename: normalizedFilename,
+    mimeType,
+    caption
+  };
+  if (!session.sessionToken && session.mode === 'local_dev') {
+    proxyPayload.localDevUser = session.user;
   }
 
-  // Localhost Vite dev direct path (sends ONLY to this logged-in user's chatId)
+  const proxy = await tryProxyPost(proxyPayload);
+  if (proxy.proxyAvailable && proxy.json) {
+    if (proxy.json.ok) {
+      return {
+        ok: true,
+        via: proxy.json.via || 'vercel_proxy',
+        khmerFilenamePreserved: Boolean(proxy.json.khmerFilenamePreserved),
+        messageId: proxy.json.messageId,
+        recipientName: proxy.json.recipientName || session.user.name || ''
+      };
+    }
+    if (proxy.json.code === 'LOGIN_REQUIRED') {
+      logoutTelegramUser();
+    }
+    const err = new Error(proxy.json.error || 'មិនអាចផ្ញើឯកសារទៅ Telegram បានទេ');
+    err.code = proxy.json.code || 'TELEGRAM_ERROR';
+    throw err;
+  }
+
+  // Fallback direct browser path ONLY when /api/telegram is unavailable
   const localToken = getLocalDevBotToken();
   if (!localToken) {
     logoutTelegramUser();
@@ -330,7 +335,7 @@ export async function sendDocumentBlobToTelegram({
   if (fullCaption) {
     formData.append('caption', fullCaption);
   }
-  formData.append('document', blob, filename);
+  formData.append('document', blob, normalizedFilename);
 
   const tgRes = await fetch(
     `https://api.telegram.org/bot${encodeURIComponent(localToken)}/sendDocument`,

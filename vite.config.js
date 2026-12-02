@@ -1,9 +1,65 @@
-import { defineConfig } from 'vite';
+import { defineConfig, loadEnv } from 'vite';
 import react from '@vitejs/plugin-react';
 import basicSsl from '@vitejs/plugin-basic-ssl';
 
+/**
+ * Local Dev Middleware mounting `/api/telegram` directly inside Vite dev server
+ * so both PC (`localhost:5173`) and Mobile over LAN use the exact same MTProto handler
+ * as Vercel Production (preserving 100% Khmer ជើងតម្រួត filenames).
+ */
+function localTelegramApiPlugin() {
+  return {
+    name: 'local-telegram-api-middleware',
+    configureServer(server) {
+      const env = loadEnv('development', process.cwd(), '');
+      for (const [k, v] of Object.entries(env)) {
+        if (process.env[k] === undefined) {
+          process.env[k] = v;
+        }
+      }
+      process.env.OA_VITE_DEV_LOCAL = '1';
+
+      server.middlewares.use('/api/telegram', async (req, res, next) => {
+        if (req.url && req.url !== '/' && !req.url.startsWith('/?')) {
+          return next();
+        }
+        try {
+          const mod = await import('./api/telegram.js');
+          const handler = mod.default;
+          const wrappedRes = {
+            statusCode: 200,
+            setHeader: (name, value) => res.setHeader(name, value),
+            status(code) {
+              this.statusCode = code;
+              res.statusCode = code;
+              return this;
+            },
+            json(obj) {
+              if (!res.headersSent) {
+                res.setHeader('Content-Type', 'application/json; charset=utf-8');
+              }
+              res.end(JSON.stringify(obj));
+              return this;
+            }
+          };
+          await handler(req, wrappedRes);
+        } catch (err) {
+          res.statusCode = 500;
+          res.setHeader('Content-Type', 'application/json; charset=utf-8');
+          res.end(
+            JSON.stringify({
+              ok: false,
+              error: err?.message || 'Local /api/telegram error'
+            })
+          );
+        }
+      });
+    }
+  };
+}
+
 export default defineConfig({
-  plugins: [react(), basicSsl()],
+  plugins: [react(), basicSsl(), localTelegramApiPlugin()],
   server: {
     host: '0.0.0.0',
     port: 5173,

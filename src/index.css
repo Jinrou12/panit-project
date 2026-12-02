@@ -49,6 +49,9 @@ body {
   padding: 0;
   font-family: 'Khmer OS Siemreap', 'Siemreap', 'Kantumruy Pro', 'Battambang', sans-serif;
   -webkit-font-smoothing: antialiased;
+  -webkit-text-size-adjust: 100%;
+  -moz-text-size-adjust: 100%;
+  text-size-adjust: 100%;
 }
 
 /* ============================================================================
@@ -757,6 +760,38 @@ body {
   font-size: 14px;
   line-height: 1.85;
   font-synthesis: weight style;
+  -webkit-text-size-adjust: none !important;
+  -moz-text-size-adjust: none !important;
+  text-size-adjust: none !important;
+}
+
+/* Mobile Chrome / Android WebView Font-Boosting Kill-Switch for 100% PC === Mobile PDF parity (/mp) */
+.oa-pdf-offscreen-host,
+.oa-pdf-offscreen-host *,
+.printable-document th,
+.printable-document td,
+.admin-a4-page-sheet th,
+.admin-a4-page-sheet td {
+  -webkit-text-size-adjust: none !important;
+  -moz-text-size-adjust: none !important;
+  text-size-adjust: none !important;
+}
+
+.oa-pdf-offscreen-host,
+.oa-pdf-offscreen-host .admin-a4-page-sheet,
+.oa-pdf-offscreen-host table,
+.oa-pdf-offscreen-host tr,
+.oa-pdf-offscreen-host th,
+.oa-pdf-offscreen-host td,
+.oa-pdf-offscreen-host p,
+.oa-pdf-offscreen-host div,
+.oa-pdf-offscreen-host h1,
+.oa-pdf-offscreen-host h2 {
+  max-height: 999999px;
+}
+
+.oa-pdf-offscreen-host .admin-a4-page-sheet * {
+  letter-spacing: normal !important;
 }
 
 .admin-a4-page-sheet.oa-portrait {

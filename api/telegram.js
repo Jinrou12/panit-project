@@ -1,4 +1,10 @@
 import crypto from 'crypto';
+import bigInt from 'big-integer';
+import { Api, TelegramClient } from 'telegram';
+import { StringSession } from 'telegram/sessions/index.js';
+import { CustomFile } from 'telegram/client/uploads.js';
+import { Logger, LogLevel } from 'telegram/extensions/Logger.js';
+import { metric } from '@vercel/functions';
 
 /**
  * Vercel Serverless Function: /api/telegram
@@ -9,6 +15,9 @@ import crypto from 'crypto';
  *    HMAC-SHA256 signed `sessionToken` bound strictly to that user's `chatId`.
  *  - `sendDocument` REQUIRES a valid `sessionToken` and delivers ONLY to that requester's
  *    private Telegram DM (never falls back to any shared/admin Chat ID, zero cross-user leakage).
+ *  - When `TELEGRAM_API_ID` & `TELEGRAM_API_HASH` are configured, uploads via Telegram MTProto
+ *    (`DocumentAttributeFilename`) so Khmer filenames preserve 100% of vowels & subscripts (ជើងតម្រួត),
+ *    bypassing Telegram Bot HTTP API's `clean_filename()` mark-stripping sanitizer.
  */
 
 export const config = {
@@ -22,11 +31,153 @@ export const config = {
 const SESSION_TTL_MS = 180 * 24 * 60 * 60 * 1000; // 180 days
 const LOGIN_TICKET_TTL_MS = 10 * 60 * 1000; // 10 minutes
 let cachedBotInfo = null; // { username, firstName, ts }
+let cachedMtprotoClient = null;
+let cachedMtprotoSession = '';
+let cachedMtprotoKey = '';
 
 function getServerBotToken() {
   return String(
     process.env.TELEGRAM_BOT_TOKEN || process.env.VITE_TELEGRAM_BOT_TOKEN || ''
   ).trim();
+}
+
+function getMtprotoCredentials() {
+  const rawId = String(
+    process.env.TELEGRAM_API_ID || process.env.VITE_TELEGRAM_API_ID || ''
+  ).trim();
+  const apiId = Number.parseInt(rawId, 10);
+  const apiHash = String(
+    process.env.TELEGRAM_API_HASH || process.env.VITE_TELEGRAM_API_HASH || ''
+  ).trim();
+  if (!Number.isFinite(apiId) || apiId <= 0 || !apiHash) return null;
+  return { apiId, apiHash };
+}
+
+async function resetMtprotoClient() {
+  const prev = cachedMtprotoClient;
+  cachedMtprotoClient = null;
+  if (prev) {
+    try {
+      await prev.disconnect();
+    } catch {
+      // ignore disconnect errors
+    }
+  }
+}
+
+async function getMtprotoBotClient(botToken, creds) {
+  const key = `${creds.apiId}:${creds.apiHash}:${botToken}`;
+  if (cachedMtprotoClient && cachedMtprotoKey === key && cachedMtprotoClient.connected) {
+    return cachedMtprotoClient;
+  }
+
+  if (cachedMtprotoKey !== key) {
+    await resetMtprotoClient();
+    cachedMtprotoSession = String(process.env.TELEGRAM_MTPROTO_SESSION || '').trim();
+    cachedMtprotoKey = key;
+  }
+
+  const client = new TelegramClient(
+    new StringSession(cachedMtprotoSession),
+    creds.apiId,
+    creds.apiHash,
+    {
+      connectionRetries: 3,
+      retryDelay: 400,
+      autoReconnect: false,
+      useWSS: false,
+      baseLogger: new Logger(LogLevel.NONE)
+    }
+  );
+
+  await client.start({ botAuthToken: botToken });
+  cachedMtprotoSession = client.session.save();
+  cachedMtprotoClient = client;
+  return client;
+}
+
+async function resolveBotRecipientPeer(client, chatId, username = '') {
+  const cleanUser = String(username || '').replace(/^@/, '').trim();
+  if (cleanUser) {
+    try {
+      const resolved = await client.invoke(
+        new Api.contacts.ResolveUsername({ username: cleanUser })
+      );
+      const matchedUser = (resolved?.users || []).find(
+        (u) => String(u?.id?.toString?.() ?? u?.id ?? '') === String(chatId)
+      );
+      if (matchedUser && matchedUser.accessHash !== undefined) {
+        return new Api.InputPeerUser({
+          userId: bigInt(String(chatId)),
+          accessHash: bigInt(matchedUser.accessHash.toString())
+        });
+      }
+    } catch {
+      // Fall through to bot zero-access-hash peer
+    }
+  }
+  return new Api.InputPeerUser({
+    userId: bigInt(String(chatId)),
+    accessHash: bigInt(0)
+  });
+}
+
+async function sendDocumentViaMtproto({
+  botToken,
+  creds,
+  chatId,
+  username,
+  fileBuffer,
+  filename,
+  mimeType,
+  caption
+}) {
+  const normalizedName = String(filename || 'document.pdf').normalize('NFC');
+  const client = await getMtprotoBotClient(botToken, creds);
+  const peer = await resolveBotRecipientPeer(client, chatId, username);
+
+  const customFile = new CustomFile(
+    normalizedName,
+    fileBuffer.length,
+    '',
+    fileBuffer
+  );
+  const uploadedFile = await client.uploadFile({
+    file: customFile,
+    workers: 1
+  });
+
+  const randomId = bigInt(crypto.randomBytes(8).readBigInt64BE().toString());
+  const updates = await client.invoke(
+    new Api.messages.SendMedia({
+      peer,
+      media: new Api.InputMediaUploadedDocument({
+        file: uploadedFile,
+        mimeType: mimeType || 'application/octet-stream',
+        attributes: [
+          new Api.DocumentAttributeFilename({
+            fileName: normalizedName
+          })
+        ],
+        forceFile: true
+      }),
+      message: caption || '',
+      randomId
+    })
+  );
+
+  let messageId = null;
+  if (updates && typeof updates === 'object') {
+    if (updates.id) {
+      messageId = Number(updates.id);
+    } else if (Array.isArray(updates.updates)) {
+      const msgUpdate = updates.updates.find(
+        (u) => u?.id || u?.message?.id
+      );
+      messageId = Number(msgUpdate?.id || msgUpdate?.message?.id || 0) || null;
+    }
+  }
+  return { messageId };
 }
 
 function getSigningSecret(botToken) {
@@ -109,10 +260,12 @@ export default async function handler(req, res) {
   const serverToken = getServerBotToken();
 
   if (req.method === 'GET') {
+    const mtprotoReady = Boolean(getMtprotoCredentials());
     if (!serverToken) {
       return res.status(200).json({
         ok: true,
         botReady: false,
+        mtprotoReady,
         mode: 'per_user_login',
         botUsername: ''
       });
@@ -122,6 +275,7 @@ export default async function handler(req, res) {
       return res.status(200).json({
         ok: true,
         botReady: true,
+        mtprotoReady,
         mode: 'per_user_login',
         botUsername: bot.username,
         botFirstName: bot.firstName
@@ -130,6 +284,7 @@ export default async function handler(req, res) {
       return res.status(200).json({
         ok: false,
         botReady: false,
+        mtprotoReady,
         mode: 'per_user_login',
         error: err?.message || 'Bot Error'
       });
@@ -298,7 +453,23 @@ export default async function handler(req, res) {
 
   // 4. Send Document strictly to the logged-in requester's OWN private Telegram chat
   if (action === 'sendDocument') {
-    const session = verifyPayload(payload?.sessionToken, serverToken);
+    const startedAt = performance.now();
+    let session = verifyPayload(payload?.sessionToken, serverToken);
+
+    // Localhost Vite dev convenience ONLY (never enabled on Vercel Production)
+    if (
+      (!session || session.kind !== 'user_session' || !session.chatId) &&
+      process.env.OA_VITE_DEV_LOCAL === '1' &&
+      payload?.localDevUser?.chatId
+    ) {
+      session = {
+        kind: 'user_session',
+        chatId: String(payload.localDevUser.chatId),
+        name: String(payload.localDevUser.name || ''),
+        username: String(payload.localDevUser.username || '')
+      };
+    }
+
     if (!session || session.kind !== 'user_session' || !session.chatId) {
       return res.status(401).json({
         ok: false,
@@ -308,7 +479,7 @@ export default async function handler(req, res) {
     }
 
     const fileBase64 = String(payload?.fileBase64 || '').trim();
-    const filename = String(payload?.filename || 'document.pdf').trim();
+    const filename = String(payload?.filename || 'document.pdf').trim().normalize('NFC');
     const mimeType = String(payload?.mimeType || 'application/octet-stream').trim();
     const rawCaption = String(payload?.caption || '').trim();
     const requesterTag = session.name ? `\n👤 ស្នើដោយ៖ ${session.name}` : '';
@@ -318,8 +489,45 @@ export default async function handler(req, res) {
       return res.status(400).json({ ok: false, error: 'គ្មានទិន្នន័យឯកសារសម្រាប់ផ្ញើ' });
     }
 
+    const fileBuffer = Buffer.from(fileBase64, 'base64');
+    const mtprotoCreds = getMtprotoCredentials();
+    let mtprotoError = '';
+
+    // Primary Path (Method 1): MTProto direct upload with exact UTF-8 Khmer DocumentAttributeFilename
+    // Preserves 100% of Khmer vowels & subscripts (ជើងតម្រួត) without Bot HTTP API clean_filename stripping!
+    if (mtprotoCreds) {
+      try {
+        const sent = await sendDocumentViaMtproto({
+          botToken: serverToken,
+          creds: mtprotoCreds,
+          chatId: session.chatId,
+          username: session.username,
+          fileBuffer,
+          filename,
+          mimeType,
+          caption
+        });
+        metric('telegram.document_sent', 1, { outcome: 'success', transport: 'mtproto' });
+        metric('telegram.document_duration_ms', Math.round(performance.now() - startedAt), {
+          transport: 'mtproto'
+        });
+        return res.status(200).json({
+          ok: true,
+          via: 'mtproto',
+          khmerFilenamePreserved: true,
+          messageId: sent.messageId || null,
+          recipientName: session.name || session.username || 'Telegram របស់អ្នក'
+        });
+      } catch (err) {
+        mtprotoError = err?.errorMessage || err?.message || 'MTProto error';
+        await resetMtprotoClient();
+        // Gracefully fall back to Bot HTTP API below so delivery never fails
+      }
+    }
+
+    // Fallback Path: Standard Bot HTTP API (used when TELEGRAM_API_ID/API_HASH are not yet configured)
+    const fallbackTransport = mtprotoCreds ? 'bot_api_fallback' : 'bot_api';
     try {
-      const fileBuffer = Buffer.from(fileBase64, 'base64');
       const formData = new FormData();
       // Strictly send ONLY to the verified session owner's chatId!
       formData.append('chat_id', session.chatId);
@@ -338,6 +546,7 @@ export default async function handler(req, res) {
       );
       const tgJson = await tgRes.json();
       if (!tgJson?.ok) {
+        metric('telegram.document_sent', 1, { outcome: 'error', transport: fallbackTransport });
         return res.status(400).json({
           ok: false,
           error:
@@ -346,12 +555,21 @@ export default async function handler(req, res) {
         });
       }
 
+      metric('telegram.document_sent', 1, { outcome: 'success', transport: fallbackTransport });
+      metric('telegram.document_duration_ms', Math.round(performance.now() - startedAt), {
+        transport: fallbackTransport
+      });
       return res.status(200).json({
         ok: true,
+        via: fallbackTransport,
+        khmerFilenamePreserved: false,
+        mtprotoConfigured: Boolean(mtprotoCreds),
+        mtprotoFallbackReason: mtprotoError || undefined,
         messageId: tgJson?.result?.message_id || null,
         recipientName: session.name || session.username || 'Telegram របស់អ្នក'
       });
     } catch (err) {
+      metric('telegram.document_sent', 1, { outcome: 'error', transport: fallbackTransport });
       return res.status(502).json({
         ok: false,
         error: err?.message || 'មានបញ្ហាបណ្ដាញពេលផ្ញើឯកសារទៅ Telegram'

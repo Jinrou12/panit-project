@@ -1804,16 +1804,16 @@ export default function BudgetViews({
 
               <table className="oa-excel-table oa-excel-ledger-table">
                 <colgroup>
-                  <col style={{ width: '4.2%' }} />
-                  <col style={{ width: '4.8%' }} />
-                  <col style={{ width: '8.2%' }} />
-                  <col style={{ width: '25.8%' }} />
-                  <col style={{ width: '11.4%' }} />
-                  <col style={{ width: '7.6%' }} />
-                  <col style={{ width: '11.2%' }} />
-                  <col style={{ width: '7.2%' }} />
-                  <col style={{ width: '11.6%' }} />
+                  <col style={{ width: '3.8%' }} />
+                  <col style={{ width: '4.6%' }} />
                   <col style={{ width: '8.0%' }} />
+                  <col style={{ width: '22.6%' }} />
+                  <col style={{ width: '12.6%' }} />
+                  <col style={{ width: '7.6%' }} />
+                  <col style={{ width: '12.4%' }} />
+                  <col style={{ width: '7.2%' }} />
+                  <col style={{ width: '13.0%' }} />
+                  <col style={{ width: '8.2%' }} />
                 </colgroup>
                 <thead>
                   <tr>

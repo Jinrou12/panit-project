@@ -36,8 +36,19 @@ export function enforceWysiwygTableHairlines(containerEl) {
 
 async function waitForCloneAssets(containerEl) {
   try {
-    if (typeof document !== 'undefined' && document.fonts && document.fonts.ready) {
-      await document.fonts.ready;
+    if (typeof document !== 'undefined' && document.fonts) {
+      if (typeof document.fonts.load === 'function') {
+        await Promise.allSettled([
+          document.fonts.load("400 14px 'Khmer OS Siemreap'"),
+          document.fonts.load("700 14px 'Khmer OS Siemreap'"),
+          document.fonts.load("400 16px 'Khmer OS Muol Light'"),
+          document.fonts.load("400 14px 'Khmer OS Battambang'"),
+          document.fonts.load("400 18px 'Tacteing'")
+        ]);
+      }
+      if (document.fonts.ready) {
+        await document.fonts.ready;
+      }
     }
   } catch {
     // ignore font readiness errors
@@ -212,13 +223,18 @@ async function buildA4SheetPdfDocument(
   offscreenWrap.style.color = '#000000';
   offscreenWrap.style.zIndex = '-1';
   offscreenWrap.style.pointerEvents = 'none';
+  offscreenWrap.style.webkitTextSizeAdjust = 'none';
+  offscreenWrap.style.textSizeAdjust = 'none';
+  offscreenWrap.style.maxHeight = '999999px';
 
   const clone = sheetElement.cloneNode(true);
-  // Strip mobile Portrait preview class so PDF / Telegram / Print ALWAYS export authentic source orientation (Landscape 1123x794)
+  // Strip mobile Portrait preview & selection classes so PDF / Telegram / Print ALWAYS export authentic source orientation (Landscape 1123x794)
   clone.classList.remove('oa-m-portrait-preview');
-  clone.querySelectorAll('.oa-m-portrait-preview').forEach((el) => {
-    el.classList.remove('oa-m-portrait-preview');
-  });
+  clone
+    .querySelectorAll('.oa-m-portrait-preview, .oa-m-row-selected, .oa-m-cell-selected')
+    .forEach((el) => {
+      el.classList.remove('oa-m-portrait-preview', 'oa-m-row-selected', 'oa-m-cell-selected');
+    });
   clone
     .querySelectorAll('.oa-no-print, .oa-row-delete-btn, .oa-row-edit-actions, .oa-inline-empty-placeholder')
     .forEach((el) => el.remove());
@@ -266,7 +282,35 @@ async function buildA4SheetPdfDocument(
       useCORS: true,
       backgroundColor: '#ffffff',
       width: exactWidth,
-      windowWidth: exactWidth
+      windowWidth: exactWidth,
+      windowHeight: exactPageHeight,
+      onclone: (clonedDoc) => {
+        // Kill Android/iOS Mobile Chrome Font Boosting & keep Khmer ligatures 100% intact inside html2canvas clone
+        const guardStyle = clonedDoc.createElement('style');
+        guardStyle.textContent = `
+          html, body, .oa-pdf-offscreen-host, .oa-pdf-offscreen-host * {
+            -webkit-text-size-adjust: none !important;
+            -moz-text-size-adjust: none !important;
+            text-size-adjust: none !important;
+          }
+          .oa-pdf-offscreen-host,
+          .oa-pdf-offscreen-host .admin-a4-page-sheet,
+          .oa-pdf-offscreen-host table,
+          .oa-pdf-offscreen-host tr,
+          .oa-pdf-offscreen-host th,
+          .oa-pdf-offscreen-host td,
+          .oa-pdf-offscreen-host p,
+          .oa-pdf-offscreen-host div,
+          .oa-pdf-offscreen-host h1,
+          .oa-pdf-offscreen-host h2 {
+            max-height: 999999px !important;
+          }
+          .oa-pdf-offscreen-host .admin-a4-page-sheet * {
+            letter-spacing: normal !important;
+          }
+        `;
+        clonedDoc.head.appendChild(guardStyle);
+      }
     });
 
     const pdf = new jsPDF({
