@@ -1,8 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
   ArrowDownLeft,
-  ArrowLeft,
   ArrowUpRight,
+  BarChart3,
   FileSpreadsheet,
   FileText,
   Landmark,
@@ -13,12 +13,14 @@ import {
 import A4SheetScaler, { WatKhemavanHeader } from './A4SheetScaler';
 import QuickCaptureModal from './QuickCaptureModal';
 import RoyalPopoverSelect from './RoyalPopoverSelect';
+import KhmerRichTextarea from './KhmerRichTextarea';
 import MobileBottomSheetEditor, {
   MobileSheetMoneyInput,
   MobileSheetSegment,
   MobileSheetTextInput
 } from './MobileBottomSheetEditor';
 import InlinePaperCell, {
+  formatLiveCurrencyTextCommas,
   InlineCommaInput,
   InlinePaperRichBlock,
   parseLiveCommaNumber
@@ -145,6 +147,9 @@ export default function BudgetViews({
   const [editingRow, setEditingRowState] = useState(null);
   const editingRowRef = useRef(null);
   const commitEditingRowRef = useRef(null);
+  // Mobile (/m): Structured non-paper Form Editor for ស្នើសុំថវិកា & ដំណាច់ឆ្នាំ (opened from Writing Hand FAB)
+  const [mobileLetterForm, setMobileLetterForm] = useState(null);
+  const openBudgetReqFormRef = useRef(null);
 
   const setEditingRow = (nextOrUpdater) => {
     if (typeof nextOrUpdater === 'function') {
@@ -1097,15 +1102,19 @@ export default function BudgetViews({
         viewSubMode === 'annual_2026' ? `ប្រចាំឆ្នាំ ${activeYearKh}` : activeMonthKey
       }
       triggerTitle="ប្តូរខែ ឬមើលរបាយការណ៍ប្រចាំឆ្នាំ"
-      featuredOption={{
-        value: ANNUAL_SELECT_VALUE,
-        icon: '✨',
-        label: `ប្រចាំឆ្នាំ ${activeYearKh}`,
-        badge:
-          totalYearActiveEntries > 0
-            ? `${toKhmerDigits(totalYearActiveEntries)} លើក`
-            : ''
-      }}
+      featuredOption={
+        isMobile
+          ? null
+          : {
+              value: ANNUAL_SELECT_VALUE,
+              icon: '✨',
+              label: `ប្រចាំឆ្នាំ ${activeYearKh}`,
+              badge:
+                totalYearActiveEntries > 0
+                  ? `${toKhmerDigits(totalYearActiveEntries)} លើក`
+                  : ''
+            }
+      }
       sectionLabel={`ជ្រើសតាមខែនីមួយៗ (ឆ្នាំ ${activeYearKh})`}
       options={monthDropdownOptions}
       footerAction={
@@ -1286,7 +1295,7 @@ export default function BudgetViews({
         }
     : null;
 
-  // Mobile-Only Smart Center Hero Button handler: opens clean Bottom Sheet to add a new row directly on active paper
+  // Mobile-Only Smart Center Hero Button handler: opens clean Bottom Sheet (table rows OR non-paper letter form)
   const budgetMobileActionRef = useRef(null);
   budgetMobileActionRef.current = () => {
     if (isHistoricalLocked) return;
@@ -1294,8 +1303,24 @@ export default function BudgetViews({
       handleQuickAddWithdraw();
     } else if (viewSubMode === 'monthly_ledger') {
       handleQuickAddVoucher();
+    } else if (viewSubMode === 'annual_2026') {
+      setMobileLetterForm({
+        kind: 'annual_meta',
+        draft: {
+          annualLunarDate,
+          annualSolarDate,
+          committeeChairman: incomeExpense.committeeChairman || 'ជួន សាវ៉ាន',
+          preparedBy: reporterShortName
+        }
+      });
+    } else if (viewSubMode === 'budget_request' && typeof openBudgetReqFormRef.current === 'function') {
+      openBudgetReqFormRef.current();
     }
   };
+
+  useEffect(() => {
+    setMobileLetterForm(null);
+  }, [activeMonthKey, viewSubMode, activeYear]);
 
   useEffect(() => {
     if (!mobileCenterActionRef || !isMobile) return undefined;
@@ -1311,27 +1336,14 @@ export default function BudgetViews({
 
   const buildMobileSubModeBar = (extraActionNode = null) => {
     if (!isMobile) return null;
-    if (isAnnualMode) {
-      return (
-        <div className="oa-m-paper-action-row">
-          <button
-            type="button"
-            className="oa-m-back-ledger-btn"
-            onClick={(e) => {
-              e.stopPropagation();
-              switchBudgetViewMode('monthly_ledger');
-            }}
-          >
-            <ArrowLeft size={14} strokeWidth={2.3} />
-            <span>ត្រឡប់បញ្ជីខែ</span>
-          </button>
-        </div>
-      );
-    }
 
     return (
       <div className="oa-m-budget-substrip">
-        <div className="oa-m-seg-control" role="tablist" aria-label="ប្ដូរទម្រង់ឯកសារថវិកា">
+        <div
+          className="oa-m-seg-control oa-m-seg-4"
+          role="tablist"
+          aria-label="ប្ដូរទម្រង់ឯកសារថវិកា"
+        >
           <button
             type="button"
             role="tab"
@@ -1342,7 +1354,7 @@ export default function BudgetViews({
               switchBudgetViewMode('monthly_ledger');
             }}
           >
-            <FileSpreadsheet size={14} strokeWidth={2.2} />
+            <FileSpreadsheet size={13} strokeWidth={2.2} />
             <span>បញ្ជីខែ</span>
           </button>
           <button
@@ -1355,7 +1367,7 @@ export default function BudgetViews({
               switchBudgetViewMode('eom_bank');
             }}
           >
-            <Landmark size={14} strokeWidth={2.2} />
+            <Landmark size={13} strokeWidth={2.2} />
             <span>ដំណាច់ខែ</span>
           </button>
           <button
@@ -1368,8 +1380,21 @@ export default function BudgetViews({
               switchBudgetViewMode('budget_request');
             }}
           >
-            <FileText size={14} strokeWidth={2.2} />
+            <FileText size={13} strokeWidth={2.2} />
             <span>ស្នើសុំថវិកា</span>
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={viewSubMode === 'annual_2026'}
+            className={`oa-m-seg-btn ${viewSubMode === 'annual_2026' ? 'oa-is-active' : ''}`}
+            onClick={(e) => {
+              e.stopPropagation();
+              switchBudgetViewMode('annual_2026');
+            }}
+          >
+            <BarChart3 size={13} strokeWidth={2.2} />
+            <span>ដំណាច់ឆ្នាំ</span>
           </button>
         </div>
 
@@ -3092,6 +3117,75 @@ export default function BudgetViews({
         />
 
         {renderBudgetMobileSheet()}
+
+        {isMobile && mobileLetterForm?.kind === 'annual_meta' && (
+          <MobileBottomSheetEditor
+            isOpen
+            title="កែកាលបរិច្ឆេទ និងហត្ថលេខាប្រចាំឆ្នាំ"
+            subtitle={`តារាងតាមដានថវិកា ប្រចាំឆ្នាំ${activeYearKh}`}
+            icon={<Pencil size={16} strokeWidth={2.2} />}
+            onClose={() => setMobileLetterForm(null)}
+            onSave={() => {
+              const fd = mobileLetterForm.draft;
+              mutateAppState((d) => {
+                d.incomeExpense.annualLunarDate = String(fd.annualLunarDate || '').trim();
+                d.incomeExpense.annualSolarDate = String(fd.annualSolarDate || '').trim();
+                d.incomeExpense.committeeChairman =
+                  String(fd.committeeChairman || '').trim() || 'ជួន សាវ៉ាន';
+                const cleanPrep = String(fd.preparedBy || '').trim();
+                d.incomeExpense.preparedBy = cleanPrep
+                  ? cleanPrep.startsWith('ភិក្ខុ')
+                    ? cleanPrep
+                    : `ភិក្ខុ ${cleanPrep}`
+                  : 'ភិក្ខុ យូ ផានិត';
+              });
+              setMobileLetterForm(null);
+            }}
+          >
+            <MobileSheetTextInput
+              label="ថ្ងៃខែឆ្នាំចន្ទគតិ"
+              value={mobileLetterForm.draft.annualLunarDate}
+              placeholder="ថ្ងៃ... ខែ... ឆ្នាំ... ព.ស. ..."
+              onChange={(val) =>
+                setMobileLetterForm((prev) =>
+                  prev ? { ...prev, draft: { ...prev.draft, annualLunarDate: val } } : prev
+                )
+              }
+            />
+            <MobileSheetTextInput
+              label="ថ្ងៃខែឆ្នាំសុរិយគតិ"
+              value={mobileLetterForm.draft.annualSolarDate}
+              placeholder="វត្តខេមវ័ន, ថ្ងៃទី៣១ ខែធ្នូ ឆ្នាំ..."
+              onChange={(val) =>
+                setMobileLetterForm((prev) =>
+                  prev ? { ...prev, draft: { ...prev.draft, annualSolarDate: val } } : prev
+                )
+              }
+            />
+            <div className="oa-mbs-grid-2">
+              <MobileSheetTextInput
+                label="ប្រធានគណៈកម្មការវត្ត"
+                value={mobileLetterForm.draft.committeeChairman}
+                placeholder="ជួន សាវ៉ាន"
+                onChange={(val) =>
+                  setMobileLetterForm((prev) =>
+                    prev ? { ...prev, draft: { ...prev.draft, committeeChairman: val } } : prev
+                  )
+                }
+              />
+              <MobileSheetTextInput
+                label="អ្នកធ្វើរបាយការណ៍"
+                value={mobileLetterForm.draft.preparedBy}
+                placeholder="យូ ផានិត"
+                onChange={(val) =>
+                  setMobileLetterForm((prev) =>
+                    prev ? { ...prev, draft: { ...prev.draft, preparedBy: val } } : prev
+                  )
+                }
+              />
+            </div>
+          </MobileBottomSheetEditor>
+        )}
       </div>
     );
   }
@@ -3168,6 +3262,17 @@ export default function BudgetViews({
       budgetRequest.chairmanName ??
       'ជួន សាវ៉ាន',
     abbotTitle: savedMonthReq.abbotTitle ?? budgetRequest.abbotTitle ?? 'ព្រះគ្រូចៅអធិការវត្ត'
+  };
+
+  openBudgetReqFormRef.current = () => {
+    setMobileLetterForm({
+      kind: 'budget_req',
+      draft: {
+        ...activeMonthBudgetReq,
+        customAmountTouched: false,
+        resyncedToMonthTotal: false
+      }
+    });
   };
 
   const updateReqField = (key, val) => {
@@ -3533,6 +3638,260 @@ export default function BudgetViews({
         defaultSyncEom={true}
         onCommitBatch={handleCommitQuickCaptureBatch}
       />
+
+      {isMobile && mobileLetterForm?.kind === 'budget_req' && (
+        <MobileBottomSheetEditor
+          isOpen
+          title="កែលិខិតស្នើសុំថវិកា"
+          subtitle={monthFullTitle}
+          icon={<Pencil size={16} strokeWidth={2.2} />}
+          onClose={() => setMobileLetterForm(null)}
+          onSave={() => {
+            const fd = mobileLetterForm.draft;
+            mutateAppState((d) => {
+              const m = d.incomeExpense?.monthsData?.[activeMonthKey];
+              if (!m) return;
+              if (!m.budgetRequest) m.budgetRequest = {};
+
+              const fields = [
+                'docTitle',
+                'requesterName',
+                'requesterRole',
+                'viaLine',
+                'reasonText',
+                'closingText',
+                'lunarDate',
+                'solarDate',
+                'reporterName',
+                'chairmanName',
+                'abbotTitle'
+              ];
+              fields.forEach((k) => {
+                m.budgetRequest[k] = String(fd[k] ?? '').trim();
+              });
+
+              if (fd.resyncedToMonthTotal) {
+                m.budgetRequest.amountNumbers = liveMonthAmount.amountNumbers;
+                m.budgetRequest.amountWords = liveMonthAmount.amountWords;
+                m.budgetRequest.customAmount = isAuthenticDec2025 ? true : false;
+              } else if (fd.customAmountTouched) {
+                m.budgetRequest.customAmount = true;
+                const parsedNum = parseAmountTextToValues(fd.amountNumbers);
+                m.budgetRequest.amountNumbers = parsedNum
+                  ? parsedNum.formattedNumbers
+                  : String(fd.amountNumbers || '').trim();
+                m.budgetRequest.amountWords = String(fd.amountWords || '').trim();
+              }
+
+              if (isAuthenticDec2025 && d.budgetRequest) {
+                fields.forEach((k) => {
+                  d.budgetRequest[k] = m.budgetRequest[k];
+                });
+                if (m.budgetRequest.amountNumbers !== undefined) {
+                  d.budgetRequest.amountNumbers = m.budgetRequest.amountNumbers;
+                }
+                if (m.budgetRequest.amountWords !== undefined) {
+                  d.budgetRequest.amountWords = m.budgetRequest.amountWords;
+                }
+              }
+            });
+            setMobileLetterForm(null);
+          }}
+        >
+          <div className="oa-mbs-form-section-head">
+            <span>ទឹកប្រាក់ស្នើសុំ</span>
+            {!isHistoricalLocked && (
+              <button
+                type="button"
+                className="oa-mbs-sync-pill"
+                onClick={() =>
+                  setMobileLetterForm((prev) =>
+                    prev
+                      ? {
+                          ...prev,
+                          draft: {
+                            ...prev.draft,
+                            amountNumbers: liveMonthAmount.amountNumbers,
+                            amountWords: liveMonthAmount.amountWords,
+                            customAmountTouched: false,
+                            resyncedToMonthTotal: true
+                          }
+                        }
+                      : prev
+                  )
+                }
+              >
+                <RefreshCw size={12} strokeWidth={2.4} />
+                <span>ទាញសរុបខែនេះ</span>
+              </button>
+            )}
+          </div>
+
+          <MobileSheetTextInput
+            label="ចំនួនទឹកប្រាក់ (ជាលេខ)"
+            value={mobileLetterForm.draft.amountNumbers}
+            placeholder="ឧ. ២,៨៥៥,០០០ ៛"
+            onChange={(val) => {
+              const formatted = formatLiveCurrencyTextCommas(val);
+              const parsed = parseAmountTextToValues(formatted);
+              setMobileLetterForm((prev) =>
+                prev
+                  ? {
+                      ...prev,
+                      draft: {
+                        ...prev.draft,
+                        amountNumbers: formatted,
+                        amountWords: parsed ? parsed.formattedWords : prev.draft.amountWords,
+                        customAmountTouched: true,
+                        resyncedToMonthTotal: false
+                      }
+                    }
+                  : prev
+              );
+            }}
+          />
+
+          <MobileSheetTextInput
+            label="ចំនួនទឹកប្រាក់ (ជាអក្សរ)"
+            value={mobileLetterForm.draft.amountWords}
+            placeholder="វាយចំនួនទឹកប្រាក់ជាអក្សរខ្មែរ..."
+            onChange={(val) => {
+              const parsed = parseKhmerWordsToAmounts(val);
+              setMobileLetterForm((prev) =>
+                prev
+                  ? {
+                      ...prev,
+                      draft: {
+                        ...prev.draft,
+                        amountWords: val,
+                        amountNumbers: parsed ? parsed.formattedNumbers : prev.draft.amountNumbers,
+                        customAmountTouched: true,
+                        resyncedToMonthTotal: false
+                      }
+                    }
+                  : prev
+              );
+            }}
+          />
+
+          <div className="oa-mbs-field">
+            <span className="oa-mbs-label">មូលហេតុ</span>
+            <KhmerRichTextarea
+              label=""
+              value={mobileLetterForm.draft.reasonText}
+              onChange={(val) =>
+                setMobileLetterForm((prev) =>
+                  prev ? { ...prev, draft: { ...prev.draft, reasonText: val } } : prev
+                )
+              }
+            />
+          </div>
+
+          <div className="oa-mbs-field">
+            <span className="oa-mbs-label">សេចក្ដីបញ្ចប់</span>
+            <KhmerRichTextarea
+              label=""
+              value={mobileLetterForm.draft.closingText}
+              onChange={(val) =>
+                setMobileLetterForm((prev) =>
+                  prev ? { ...prev, draft: { ...prev.draft, closingText: val } } : prev
+                )
+              }
+            />
+          </div>
+
+          <div className="oa-mbs-form-section-head">
+            <span>ព័ត៌មានលិខិត និងអ្នកស្នើសុំ</span>
+          </div>
+
+          <MobileSheetTextInput
+            label="ចំណងជើងលិខិត"
+            value={mobileLetterForm.draft.docTitle}
+            placeholder="លិខិតស្នើសុំថវិកា"
+            onChange={(val) =>
+              setMobileLetterForm((prev) =>
+                prev ? { ...prev, draft: { ...prev.draft, docTitle: val } } : prev
+              )
+            }
+          />
+
+          <div className="oa-mbs-grid-2">
+            <MobileSheetTextInput
+              label="ព្រះនាម/ឈ្មោះអ្នកស្នើសុំ"
+              value={mobileLetterForm.draft.requesterName}
+              onChange={(val) =>
+                setMobileLetterForm((prev) =>
+                  prev ? { ...prev, draft: { ...prev.draft, requesterName: val } } : prev
+                )
+              }
+            />
+            <MobileSheetTextInput
+              label="តាមរយៈ"
+              value={mobileLetterForm.draft.viaLine}
+              onChange={(val) =>
+                setMobileLetterForm((prev) =>
+                  prev ? { ...prev, draft: { ...prev.draft, viaLine: val } } : prev
+                )
+              }
+            />
+          </div>
+
+          <MobileSheetTextInput
+            label="តួនាទីអ្នកស្នើសុំ"
+            value={mobileLetterForm.draft.requesterRole}
+            onChange={(val) =>
+              setMobileLetterForm((prev) =>
+                prev ? { ...prev, draft: { ...prev.draft, requesterRole: val } } : prev
+              )
+            }
+          />
+
+          <div className="oa-mbs-form-section-head">
+            <span>កាលបរិច្ឆេទ និងហត្ថលេខា</span>
+          </div>
+
+          <MobileSheetTextInput
+            label="ថ្ងៃខែឆ្នាំចន្ទគតិ"
+            value={mobileLetterForm.draft.lunarDate}
+            onChange={(val) =>
+              setMobileLetterForm((prev) =>
+                prev ? { ...prev, draft: { ...prev.draft, lunarDate: val } } : prev
+              )
+            }
+          />
+
+          <MobileSheetTextInput
+            label="ថ្ងៃខែឆ្នាំសុរិយគតិ"
+            value={mobileLetterForm.draft.solarDate}
+            onChange={(val) =>
+              setMobileLetterForm((prev) =>
+                prev ? { ...prev, draft: { ...prev.draft, solarDate: val } } : prev
+              )
+            }
+          />
+
+          <div className="oa-mbs-grid-2">
+            <MobileSheetTextInput
+              label="អ្នកធ្វើរបាយការណ៍"
+              value={mobileLetterForm.draft.reporterName}
+              onChange={(val) =>
+                setMobileLetterForm((prev) =>
+                  prev ? { ...prev, draft: { ...prev.draft, reporterName: val } } : prev
+                )
+              }
+            />
+            <MobileSheetTextInput
+              label="ប្រធានគណៈកម្មការ"
+              value={mobileLetterForm.draft.chairmanName}
+              onChange={(val) =>
+                setMobileLetterForm((prev) =>
+                  prev ? { ...prev, draft: { ...prev.draft, chairmanName: val } } : prev
+                )
+              }
+            />
+          </div>
+        </MobileBottomSheetEditor>
+      )}
     </div>
   );
 }

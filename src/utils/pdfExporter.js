@@ -234,12 +234,12 @@ async function buildA4SheetPdfDocument(
   offscreenWrap.style.maxHeight = '999999px';
 
   const clone = sheetElement.cloneNode(true);
-  // Strip mobile Portrait preview & selection classes so PDF / Telegram / Print ALWAYS export authentic source orientation (Landscape 1123x794)
-  clone.classList.remove('oa-m-portrait-preview');
+  // Strip mobile Portrait preview, PC-mirror scale & selection classes so PDF / Telegram / Print ALWAYS export authentic Landscape (1123x794)
+  clone.classList.remove('oa-m-portrait-preview', 'oa-m-pc-mirror-sheet');
   clone
-    .querySelectorAll('.oa-m-portrait-preview, .oa-m-row-selected, .oa-m-cell-selected')
+    .querySelectorAll('.oa-m-portrait-preview, .oa-m-pc-mirror-sheet, .oa-m-row-selected, .oa-m-cell-selected')
     .forEach((el) => {
-      el.classList.remove('oa-m-portrait-preview', 'oa-m-row-selected', 'oa-m-cell-selected');
+      el.classList.remove('oa-m-portrait-preview', 'oa-m-pc-mirror-sheet', 'oa-m-row-selected', 'oa-m-cell-selected');
     });
   clone
     .querySelectorAll('.oa-no-print, .oa-row-delete-btn, .oa-row-edit-actions, .oa-inline-empty-placeholder')
@@ -533,9 +533,9 @@ function fallbackDomPrintA4Sheet(sheetElement, orientation = 'portrait') {
       .querySelectorAll('.oa-print-target')
       .forEach((el) => el.classList.remove('oa-print-target'));
     const hadMobilePortraitPreview = sheetElement.classList.contains('oa-m-portrait-preview');
-    if (hadMobilePortraitPreview) {
-      sheetElement.classList.remove('oa-m-portrait-preview');
-    }
+    const hadMobileMirrorSheet = sheetElement.classList.contains('oa-m-pc-mirror-sheet');
+    if (hadMobilePortraitPreview) sheetElement.classList.remove('oa-m-portrait-preview');
+    if (hadMobileMirrorSheet) sheetElement.classList.remove('oa-m-pc-mirror-sheet');
     sheetElement.classList.add('oa-print-target');
     document.body.classList.remove('oa-print-stats-mode');
     document.body.classList.add('oa-print-single-mode');
@@ -548,9 +548,8 @@ function fallbackDomPrintA4Sheet(sheetElement, orientation = 'portrait') {
       cleaned = true;
       document.title = prevTitle;
       sheetElement.classList.remove('oa-print-target');
-      if (hadMobilePortraitPreview) {
-        sheetElement.classList.add('oa-m-portrait-preview');
-      }
+      if (hadMobilePortraitPreview) sheetElement.classList.add('oa-m-portrait-preview');
+      if (hadMobileMirrorSheet) sheetElement.classList.add('oa-m-pc-mirror-sheet');
       document.body.classList.remove('oa-print-single-mode');
       clearDynamicPrintPageRule();
       window.removeEventListener('afterprint', cleanup);

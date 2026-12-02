@@ -9023,74 +9023,28 @@ body {
     box-shadow: 0 10px 26px rgba(13, 10, 110, 0.15), 0 2px 6px rgba(13, 10, 110, 0.08);
   }
 
-  /* Mobile (/m) Portrait Display for Landscape Source Sheets (Export/PDF/Telegram/Print stays 100% Landscape 1123x794) */
-  #ocean-admin-app .oa-m-desk-stage .admin-a4-page-sheet.oa-landscape.oa-m-portrait-preview {
+  /* Mobile (/m): Portrait A4 White Frame (794x1123) mirroring EXACT PC 1123px Landscape geometry
+     -> 100% PC text/column/date parity (ZERO 2-line breaks, ZERO Riel border overflow) while Export stays Landscape! */
+  #ocean-admin-app .oa-m-desk-stage .oa-m-portrait-paper-frame {
+    position: relative;
     width: 794px;
     min-width: 794px;
     min-height: 1123px;
-    padding: 26px 18px 24px;
+    background: #ffffff !important;
+    border-radius: 6px;
+    box-shadow: 0 10px 26px rgba(13, 10, 110, 0.15), 0 2px 6px rgba(13, 10, 110, 0.08);
+    overflow: hidden;
   }
 
-  #ocean-admin-app .oa-m-desk-stage .admin-a4-page-sheet.oa-landscape.oa-m-portrait-preview .oa-a4-kingdom-title {
-    font-size: 14px;
-    line-height: 1.55;
-  }
-
-  #ocean-admin-app .oa-m-desk-stage .admin-a4-page-sheet.oa-landscape.oa-m-portrait-preview .oa-header-left-block > div {
-    font-size: 12.5px !important;
-    line-height: 1.5;
-  }
-
-  #ocean-admin-app .oa-m-desk-stage .admin-a4-page-sheet.oa-landscape.oa-m-portrait-preview .oa-a4-doc-title {
-    font-size: 14.5px;
-    margin: 4px 0 8px;
-  }
-
-  #ocean-admin-app .oa-m-desk-stage .admin-a4-page-sheet.oa-landscape.oa-m-portrait-preview .oa-excel-table th {
-    font-size: 11px;
-    padding: 3.5px 2px;
-    line-height: 1.32;
-  }
-
-  #ocean-admin-app .oa-m-desk-stage .admin-a4-page-sheet.oa-landscape.oa-m-portrait-preview .oa-excel-table td {
-    font-size: 10.6px;
-    padding: 3.5px 3.5px;
-    line-height: 1.42;
-  }
-
-  #ocean-admin-app .oa-m-desk-stage .admin-a4-page-sheet.oa-landscape.oa-m-portrait-preview .oa-excel-table td.oa-excel-num {
-    font-size: 10px;
-    padding: 3.5px 2.5px;
-    white-space: nowrap;
-  }
-
-  /* 10-Column Budget Ledger & Annual Sheets tuned crisply for 794px Portrait preview */
-  #ocean-admin-app .oa-m-desk-stage .admin-a4-page-sheet.oa-landscape.oa-m-portrait-preview .oa-excel-ledger-table th,
-  #ocean-admin-app .oa-m-desk-stage .admin-a4-page-sheet.oa-landscape.oa-m-portrait-preview .oa-excel-annual-table th {
-    font-size: 10.2px;
-    padding: 3px 1.5px;
-  }
-
-  #ocean-admin-app .oa-m-desk-stage .admin-a4-page-sheet.oa-landscape.oa-m-portrait-preview .oa-excel-ledger-table td,
-  #ocean-admin-app .oa-m-desk-stage .admin-a4-page-sheet.oa-landscape.oa-m-portrait-preview .oa-excel-annual-table td {
-    font-size: 9.8px;
-    padding: 3.5px 2.5px;
-    line-height: 1.42;
-    word-break: break-word;
-  }
-
-  #ocean-admin-app .oa-m-desk-stage .admin-a4-page-sheet.oa-landscape.oa-m-portrait-preview .oa-excel-ledger-table td.oa-excel-num,
-  #ocean-admin-app .oa-m-desk-stage .admin-a4-page-sheet.oa-landscape.oa-m-portrait-preview .oa-excel-annual-table td.oa-excel-num {
-    font-size: 9.1px;
-    padding: 3.5px 2px;
-    letter-spacing: -0.02em;
-    white-space: nowrap;
-    word-break: normal;
-  }
-
-  #ocean-admin-app .oa-m-desk-stage .admin-a4-page-sheet.oa-landscape.oa-m-portrait-preview .oa-inline-paper-input {
-    font-size: 9.5px;
-    padding: 2px 3px;
+  #ocean-admin-app .oa-m-desk-stage .oa-m-portrait-paper-frame > .admin-a4-page-sheet.oa-m-pc-mirror-sheet {
+    width: 1123px;
+    min-width: 1123px;
+    min-height: 0;
+    margin: 0;
+    border-radius: 0;
+    box-shadow: none !important;
+    transform: scale(0.707035);
+    transform-origin: top left;
   }
 
   #ocean-admin-app.oa-theme-eyecare .oa-m-desk-stage {
@@ -9476,6 +9430,23 @@ body {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
+  #ocean-admin-app .oa-m-seg-control.oa-m-seg-4 {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 3px;
+    padding: 3.5px;
+  }
+
+  #ocean-admin-app .oa-m-seg-control.oa-m-seg-4 .oa-m-seg-btn {
+    font-size: 10.6px;
+    padding: 8px 2px;
+    gap: 3px;
+    white-space: nowrap;
+  }
+
+  #ocean-admin-app .oa-m-seg-control.oa-m-seg-4 .oa-m-seg-btn svg {
+    flex-shrink: 0;
+  }
+
   #ocean-admin-app .oa-m-seg-btn {
     display: inline-flex;
     align-items: center;
@@ -9677,6 +9648,11 @@ body {
     box-shadow: 0 8px 20px rgba(13, 148, 136, 0.38), 0 0 0 1px rgba(94, 234, 212, 0.4);
   }
 
+  #ocean-admin-app .oa-mbn-item.oa-mbn-hero.oa-mbn-tone-edit .oa-mbn-icon-wrap {
+    background: linear-gradient(145deg, #312e81 0%, #4f46e5 55%, #818cf8 100%);
+    box-shadow: 0 8px 20px rgba(79, 70, 229, 0.42), 0 0 0 1px rgba(165, 180, 252, 0.45);
+  }
+
   #ocean-admin-app .oa-mbn-item.oa-mbn-hero.oa-is-active .oa-mbn-icon-wrap {
     box-shadow: 0 10px 24px rgba(2, 132, 199, 0.5), 0 0 0 3px rgba(125, 211, 252, 0.4);
     transform: translateY(-2px) scale(1.04);
@@ -9693,6 +9669,10 @@ body {
 
   #ocean-admin-app .oa-mbn-item.oa-mbn-hero.oa-mbn-tone-paper .oa-mbn-label {
     color: #0f766e;
+  }
+
+  #ocean-admin-app .oa-mbn-item.oa-mbn-hero.oa-mbn-tone-edit .oa-mbn-label {
+    color: #4338ca;
   }
 
   /* Float Telegram Progress Card & Toast cleanly ABOVE Bottom Navigation Bar on Mobile */
@@ -10129,6 +10109,51 @@ body {
     line-height: 1.75;
   }
 
+  #ocean-admin-app .oa-mbs-form-section-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding-top: 6px;
+    margin-top: 2px;
+    border-top: 1px dashed #dcd7fc;
+    font-size: 12px;
+    font-weight: 800;
+    color: #3a3394;
+  }
+
+  #ocean-admin-app .oa-mbs-form-section-head:first-child {
+    border-top: none;
+    padding-top: 0;
+    margin-top: 0;
+  }
+
+  #ocean-admin-app .oa-mbs-sync-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 5px 10px;
+    border-radius: 999px;
+    border: 1px solid #c7c0fa;
+    background: #efedff;
+    color: #0d0a6e;
+    font-family: inherit;
+    font-size: 11.5px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+
+  #ocean-admin-app.oa-theme-eyecare .oa-mbs-form-section-head {
+    border-top-color: #3f4178;
+    color: #c7c1ff;
+  }
+
+  #ocean-admin-app.oa-theme-eyecare .oa-mbs-sync-pill {
+    background: #2d2e5c;
+    border-color: #535596;
+    color: #e4e1ff;
+  }
+
   #ocean-admin-app .oa-mbs-footer {
     display: flex;
     align-items: center;
@@ -10380,6 +10405,22 @@ body {
     padding: 0 !important;
     width: auto !important;
     position: static !important;
+  }
+
+  #ocean-admin-app .oa-m-portrait-paper-frame {
+    width: 100% !important;
+    min-width: 0 !important;
+    min-height: 0 !important;
+    height: auto !important;
+    box-shadow: none !important;
+    border-radius: 0 !important;
+    overflow: visible !important;
+  }
+
+  #ocean-admin-app .oa-m-pc-mirror-sheet {
+    transform: none !important;
+    width: 100% !important;
+    min-width: 0 !important;
   }
 
   .admin-a4-page-sheet tr.oa-donor-jump-highlight td {

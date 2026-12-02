@@ -23,6 +23,28 @@ import { CeremonyEditorModal } from './components/CeremonyMenuDropdown';
 import OverallStatisticsView from './components/OverallStatisticsView';
 import YearPortalView from './components/YearPortalView';
 import LotusIcon from './components/LotusIcon';
+
+/** Crisp hand-writing pen icon for Mobile letter form editor (រូបដៃកំពុងសរសេរ) */
+function WritingHandIcon({ size = 22 }) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2.1"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M12.5 20.5h8" />
+      <path d="M16.8 3.6a2.1 2.1 0 0 1 3 3l-8.9 8.9-4.1 1.1 1.1-4.1 8.9-8.9Z" />
+      <path d="M14.7 5.7 17.7 8.7" />
+      <path d="M4.2 19.6c1.2-.9 2.4-1.3 3.7-1.1 1.1.2 1.8.8 2.8.8" />
+    </svg>
+  );
+}
 import { toKhmerDigits } from './utils/khmerUtils';
 import {
   createCustomCeremonyRecord,
@@ -566,6 +588,18 @@ export default function App() {
             subMode === 'eom_bank'
               ? 'បន្ថែមក្រឡោងថ្មីក្នុងតារាងដំណាច់ខែនេះ'
               : 'បន្ថែមក្រឡោងថ្មីក្នុងបញ្ជីខែនេះ'
+        };
+      }
+      if (subMode === 'budget_request' || subMode === 'annual_2026') {
+        return {
+          kind: 'edit_letter_form',
+          tone: 'edit',
+          label: subMode === 'budget_request' ? 'កែលិខិត' : 'កែហត្ថលេខា',
+          icon: <WritingHandIcon size={23} />,
+          title:
+            subMode === 'budget_request'
+              ? 'កែខ្លឹមសារលិខិតស្នើសុំថវិកាជាទម្រង់ Form ងាយស្រួល'
+              : 'កែកាលបរិច្ឆេទ និងហត្ថលេខាប្រចាំឆ្នាំ'
         };
       }
       return {

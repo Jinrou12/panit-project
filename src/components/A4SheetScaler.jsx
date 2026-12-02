@@ -141,7 +141,8 @@ export default function A4SheetScaler({
   const [isExportingWord, setIsExportingWord] = useState(false);
   const [isExportingExcel, setIsExportingExcel] = useState(false);
   const [isPrinting, setIsPrinting] = useState(false);
-  const [heroCollapsed, setHeroCollapsed] = useState(false);
+  // Mobile (/m): Start collapsed by default (clean compact summary bar like Image 2); tap to expand KPI breakdown
+  const [heroCollapsed, setHeroCollapsed] = useState(true);
 
   useEffect(() => {
     const onResize = () => setIsMobileView(window.innerWidth <= 1080);
@@ -159,13 +160,17 @@ export default function A4SheetScaler({
     if (!el) return undefined;
     const measure = () => {
       const h = el.offsetHeight;
-      if (h > 0) setSheetHeight(h);
+      if (h > 0) {
+        setSheetHeight(
+          isMobilePortraitPreview ? Math.max(1123, Math.ceil(h * (794 / 1123))) : h
+        );
+      }
     };
     measure();
     const ro = new ResizeObserver(() => measure());
     ro.observe(el);
     return () => ro.disconnect();
-  }, [paperWidth, paperMinHeight]);
+  }, [paperWidth, paperMinHeight, isMobilePortraitPreview]);
 
   const pinchStateRef = useRef({
     initialDistance: null,
@@ -643,14 +648,32 @@ export default function A4SheetScaler({
                   transition: autoFit ? 'none' : 'transform 0.14s ease-out'
                 }}
               >
-                <div
-                  ref={sheetRef}
-                  className={`admin-a4-page-sheet printable-document ${
-                    isLandscape ? 'oa-landscape' : 'oa-portrait'
-                  } ${isMobilePortraitPreview ? 'oa-m-portrait-preview' : ''} ${sheetClassName}`.trim()}
-                >
-                  {children}
-                </div>
+                {isMobilePortraitPreview ? (
+                  <div
+                    className="oa-m-portrait-paper-frame"
+                    style={{
+                      width: '794px',
+                      minHeight: '1123px',
+                      height: sheetHeight > 1123 ? `${sheetHeight}px` : undefined
+                    }}
+                  >
+                    <div
+                      ref={sheetRef}
+                      className={`admin-a4-page-sheet printable-document oa-landscape oa-m-pc-mirror-sheet ${sheetClassName}`.trim()}
+                    >
+                      {children}
+                    </div>
+                  </div>
+                ) : (
+                  <div
+                    ref={sheetRef}
+                    className={`admin-a4-page-sheet printable-document ${
+                      isLandscape ? 'oa-landscape' : 'oa-portrait'
+                    } ${sheetClassName}`.trim()}
+                  >
+                    {children}
+                  </div>
+                )}
               </div>
             </div>
           </div>
