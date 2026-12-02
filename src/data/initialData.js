@@ -10071,7 +10071,7 @@ export const INITIAL_APP_STATE = {
     "cheng_meng": {
       "name": "ពិធីបុណ្យឆេងម៉េង វត្តខេមវ័ន (បឹងស្នាយ)",
       "shortTitle": "ឆេងម៉េង",
-      "docMode": "finance_report",
+      "docMode": "donors",
       "dateRange": "ខែមេសា ឆ្នាំ២០២៥ និង ខែមេសា ឆ្នាំ២០២៦",
       "venue": "បរិវេណចេតិយ វត្តខេមវ័ន (បឹងស្នាយ)",
       "organizerLeader": "គណៈកម្មការ និងអាចារ្យវត្តខេមវ័ន (បឹងស្នាយ)",
@@ -10109,7 +10109,7 @@ export const INITIAL_APP_STATE = {
     "khmer_new_year": {
       "name": "ពិធីបុណ្យចូលឆ្នាំថ្មីប្រពៃណីជាតិខ្មែរ វត្តខេមវ័ន (បឹងស្នាយ)",
       "shortTitle": "ចូលឆ្នាំខ្មែរ",
-      "docMode": "bela_all",
+      "docMode": "donors",
       "dateRange": "ថ្ងៃទី១៤-១៥-១៦ ខែមេសា ឆ្នាំ២០២៥ និង ខែមេសា ឆ្នាំ២០២៦",
       "venue": "វត្តខេមវ័ន (បឹងស្នាយ) ក្រុងកំពង់ចាម ខេត្តកំពង់ចាម",
       "organizerLeader": "ព្រះគ្រូចៅអធិការ និងគណៈកម្មការវត្តខេមវ័ន (បឹងស្នាយ)",

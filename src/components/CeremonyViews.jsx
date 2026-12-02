@@ -3003,11 +3003,11 @@ export default function CeremonyViews({
       : 'portrait';
 
   const simpleDocMode =
-    ceremony?.docMode === 'donors'
-      ? 'donors'
+    ceremony?.docMode === 'bela_all'
+      ? 'bela_all'
       : isKny && ceremony?.docMode === 'comparison_24_25'
         ? 'comparison_24_25'
-        : 'bela_all';
+        : 'donors';
   const effectiveCeremonyOrientation =
     simpleDocMode === 'donors' ? 'landscape' : ceremonyOrientation;
 
@@ -3228,7 +3228,7 @@ export default function CeremonyViews({
       amountRiel: Number(item.amountRiel) || 0,
       amountUsd: Number(item.amountUsd) || 0,
       bucketKey: `${ceremonyKey}:bela_all`,
-      bucketLabel: 'បញ្ជីបេឡា',
+      bucketLabel: 'បញ្ជីសង្ខេប',
       targetMode: 'bela_all'
     }))
   ];
@@ -3324,28 +3324,28 @@ export default function CeremonyViews({
       {simpleDocMode === 'donors' ? (
         <button
           type="button"
-          className="oa-paper-edge-toggle-btn oa-edge-mode-back"
+          className="oa-paper-edge-toggle-btn oa-edge-mode-request"
           onClick={(e) => {
             e.stopPropagation();
             switchSimpleDocMode('bela_all');
           }}
-          title={`ត្រឡប់ទៅបញ្ជីបេឡា (${ceremonyShortTitle})`}
+          title={`មើលទម្រង់សង្ខេប (${ceremonyShortTitle})`}
         >
-          <span className="oa-edge-btn-icon" aria-hidden="true">↩️</span>
-          <span className="oa-edge-btn-label">បញ្ជីបេឡា</span>
+          <span className="oa-edge-btn-icon" aria-hidden="true">📊</span>
+          <span className="oa-edge-btn-label">បញ្ជីសង្ខេប</span>
         </button>
       ) : (
         <button
           type="button"
-          className="oa-paper-edge-toggle-btn oa-edge-mode-request"
+          className="oa-paper-edge-toggle-btn oa-edge-mode-back"
           onClick={(e) => {
             e.stopPropagation();
             switchSimpleDocMode('donors');
           }}
-          title={`បើកតារាងឈ្មោះសប្បុរសជន (${ceremonyShortTitle})`}
+          title={`ត្រឡប់ទៅបញ្ជីឈ្មោះសប្បុរសជន (${ceremonyShortTitle})`}
         >
-          <span className="oa-edge-btn-icon" aria-hidden="true">👥</span>
-          <span className="oa-edge-btn-label">សប្បុរសជន</span>
+          <span className="oa-edge-btn-icon" aria-hidden="true">↩️</span>
+          <span className="oa-edge-btn-label">ត្រឡប់</span>
         </button>
       )}
 
@@ -3353,15 +3353,15 @@ export default function CeremonyViews({
         (simpleDocMode === 'comparison_24_25' ? (
           <button
             type="button"
-            className="oa-paper-edge-toggle-btn oa-edge-mode-back"
+            className="oa-paper-edge-toggle-btn oa-edge-mode-request"
             onClick={(e) => {
               e.stopPropagation();
               switchSimpleDocMode('bela_all');
             }}
-            title="ត្រឡប់ទៅបញ្ជីបេឡា ៣ ផ្នែក"
+            title={`មើលទម្រង់សង្ខេប (${ceremonyShortTitle})`}
           >
-            <span className="oa-edge-btn-icon" aria-hidden="true">↩️</span>
-            <span className="oa-edge-btn-label">ត្រឡប់</span>
+            <span className="oa-edge-btn-icon" aria-hidden="true">📊</span>
+            <span className="oa-edge-btn-label">បញ្ជីសង្ខេប</span>
           </button>
         ) : (
           <button
@@ -3402,19 +3402,6 @@ export default function CeremonyViews({
       <button
         type="button"
         role="tab"
-        aria-selected={simpleDocMode === 'bela_all'}
-        className={`oa-m-seg-btn ${simpleDocMode === 'bela_all' ? 'oa-is-active' : ''}`}
-        onClick={(e) => {
-          e.stopPropagation();
-          switchSimpleDocMode('bela_all');
-        }}
-      >
-        <ClipboardList size={14} strokeWidth={2.2} />
-        <span>បញ្ជីបេឡា</span>
-      </button>
-      <button
-        type="button"
-        role="tab"
         aria-selected={simpleDocMode === 'donors'}
         className={`oa-m-seg-btn ${simpleDocMode === 'donors' ? 'oa-is-active' : ''}`}
         onClick={(e) => {
@@ -3424,6 +3411,19 @@ export default function CeremonyViews({
       >
         <Users size={14} strokeWidth={2.2} />
         <span>សប្បុរសជន</span>
+      </button>
+      <button
+        type="button"
+        role="tab"
+        aria-selected={simpleDocMode === 'bela_all'}
+        className={`oa-m-seg-btn ${simpleDocMode === 'bela_all' ? 'oa-is-active' : ''}`}
+        onClick={(e) => {
+          e.stopPropagation();
+          switchSimpleDocMode('bela_all');
+        }}
+      >
+        <ClipboardList size={14} strokeWidth={2.2} />
+        <span>សង្ខេប</span>
       </button>
       {isKny && (
         <button

@@ -202,17 +202,36 @@ function enrichExcel2026Parity(yearsArchive) {
     }
 
     // Ensure dedicated Pchum-Ben-style donor lists exist on simple ceremonies across all years
+    // and run a 1-time non-destructive default switch so donors sheet opens first
     if (bundle.ceremonies) {
-      if (bundle.ceremonies.cheng_meng && !Array.isArray(bundle.ceremonies.cheng_meng.donors)) {
-        bundle.ceremonies.cheng_meng.donors = [];
+      const migrateDonorsFirst = !bundle.ceremonies._simpleCeremonyDonorsFirstV1;
+      if (bundle.ceremonies.cheng_meng) {
+        if (!Array.isArray(bundle.ceremonies.cheng_meng.donors)) {
+          bundle.ceremonies.cheng_meng.donors = [];
+        }
+        if (migrateDonorsFirst) {
+          bundle.ceremonies.cheng_meng.docMode = 'donors';
+        }
       }
-      if (bundle.ceremonies.khmer_new_year && !Array.isArray(bundle.ceremonies.khmer_new_year.donors)) {
-        bundle.ceremonies.khmer_new_year.donors = [];
+      if (bundle.ceremonies.khmer_new_year) {
+        if (!Array.isArray(bundle.ceremonies.khmer_new_year.donors)) {
+          bundle.ceremonies.khmer_new_year.donors = [];
+        }
+        if (migrateDonorsFirst) {
+          bundle.ceremonies.khmer_new_year.docMode = 'donors';
+        }
       }
       if (Array.isArray(bundle.ceremonies.customList)) {
         bundle.ceremonies.customList.forEach((c) => {
-          if (c && !Array.isArray(c.donors)) c.donors = [];
+          if (!c) return;
+          if (!Array.isArray(c.donors)) c.donors = [];
+          if (migrateDonorsFirst) {
+            c.docMode = 'donors';
+          }
         });
+      }
+      if (migrateDonorsFirst) {
+        bundle.ceremonies._simpleCeremonyDonorsFirstV1 = true;
       }
     }
 
@@ -1441,7 +1460,7 @@ export function createYearBundle(newYearStr, templateBundle) {
   } else if (Array.isArray(ceremonies.customList)) {
     ceremonies.customList = ceremonies.customList.map((c) => ({
       ...c,
-      docMode: 'bela_all',
+      docMode: 'donors',
       dateRange: `ឆ្នាំ${khYear}`,
       solarDate: `វត្តខេមវ័ន, ថ្ងៃទី...... ខែ...... ឆ្នាំ${khYear}`,
       items: [],
@@ -1530,7 +1549,7 @@ export function sanitizeNewYearCeremonies(ceremonies, yr, { preserveUserDonors =
     const cm = ceremonies.cheng_meng;
     cm.dateRange = `ឆ្នាំ${khYear}`;
     if (!preserveUserDonors) {
-      cm.docMode = 'bela_all';
+      cm.docMode = 'donors';
     }
     if (!preserveUserDonors || !cm.solarDate || /២០២[៤៥៦]|202[456]/.test(cm.solarDate)) {
       cm.solarDate = blankSigDate;
@@ -1551,7 +1570,7 @@ export function sanitizeNewYearCeremonies(ceremonies, yr, { preserveUserDonors =
     const kny = ceremonies.khmer_new_year;
     kny.dateRange = `ឆ្នាំ${khYear}`;
     if (!preserveUserDonors) {
-      kny.docMode = 'bela_all';
+      kny.docMode = 'donors';
     }
     if (!preserveUserDonors || !kny.solarDate || /២០២[៤៥៦]|202[456]/.test(kny.solarDate)) {
       kny.solarDate = blankSigDate;
@@ -1861,7 +1880,7 @@ export function createCustomCeremonyRecord({
     orientation: orientation === 'landscape' ? 'landscape' : 'portrait',
     color,
     dateRange: `ឆ្នាំ${khYear}`,
-    docMode: 'bela_all',
+    docMode: 'donors',
     lunarDate: '',
     solarDate: `វត្តខេមវ័ន, ថ្ងៃទី...... ខែ...... ឆ្នាំ${khYear}`,
     items: [],
