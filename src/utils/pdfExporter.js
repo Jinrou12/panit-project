@@ -214,6 +214,11 @@ async function buildA4SheetPdfDocument(
   offscreenWrap.style.pointerEvents = 'none';
 
   const clone = sheetElement.cloneNode(true);
+  // Strip mobile Portrait preview class so PDF / Telegram / Print ALWAYS export authentic source orientation (Landscape 1123x794)
+  clone.classList.remove('oa-m-portrait-preview');
+  clone.querySelectorAll('.oa-m-portrait-preview').forEach((el) => {
+    el.classList.remove('oa-m-portrait-preview');
+  });
   clone
     .querySelectorAll('.oa-no-print, .oa-row-delete-btn, .oa-row-edit-actions, .oa-inline-empty-placeholder')
     .forEach((el) => el.remove());
@@ -460,6 +465,10 @@ function fallbackDomPrintA4Sheet(sheetElement, orientation = 'portrait') {
     document
       .querySelectorAll('.oa-print-target')
       .forEach((el) => el.classList.remove('oa-print-target'));
+    const hadMobilePortraitPreview = sheetElement.classList.contains('oa-m-portrait-preview');
+    if (hadMobilePortraitPreview) {
+      sheetElement.classList.remove('oa-m-portrait-preview');
+    }
     sheetElement.classList.add('oa-print-target');
     document.body.classList.remove('oa-print-stats-mode');
     document.body.classList.add('oa-print-single-mode');
@@ -472,6 +481,9 @@ function fallbackDomPrintA4Sheet(sheetElement, orientation = 'portrait') {
       cleaned = true;
       document.title = prevTitle;
       sheetElement.classList.remove('oa-print-target');
+      if (hadMobilePortraitPreview) {
+        sheetElement.classList.add('oa-m-portrait-preview');
+      }
       document.body.classList.remove('oa-print-single-mode');
       clearDynamicPrintPageRule();
       window.removeEventListener('afterprint', cleanup);

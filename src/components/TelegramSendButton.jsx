@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { Send } from 'lucide-react';
 import {
   buildA4SheetExcelBlob,
   buildA4SheetPdfBlob,
@@ -25,7 +26,8 @@ export default function TelegramSendButton({
   sheetRef,
   pdfFileName = 'ឯកសាររដ្ឋបាល-A4.pdf',
   docTitle = '',
-  orientation = 'portrait'
+  orientation = 'portrait',
+  compactIcon = false
 }) {
   const triggerRef = useRef(null);
   const menuRef = useRef(null);
@@ -289,7 +291,16 @@ export default function TelegramSendButton({
             : 'ចូលគណនី Telegram ដើម្បីផ្ញើឯកសារចូល Telegram អ្នកផ្ទាល់'
         }
       >
-        {busyText}
+        {isBusy ? (
+          busyText
+        ) : compactIcon ? (
+          <>
+            <Send size={14} strokeWidth={2.2} className="oa-tg-vec-icon" aria-hidden="true" />
+            <span>Telegram</span>
+          </>
+        ) : (
+          busyText
+        )}
         {!isBusy && (
           <span className="oa-tg-caret" aria-hidden="true">
             ▾

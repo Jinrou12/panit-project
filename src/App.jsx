@@ -1,4 +1,18 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  BarChart3,
+  FilePlus2,
+  FileText,
+  Lock,
+  LockOpen,
+  Moon,
+  Plus,
+  Redo2,
+  ScanLine,
+  Sun,
+  Undo2,
+  Wallet
+} from 'lucide-react';
 import { INITIAL_APP_STATE } from './data/initialData';
 import BudgetViews from './components/BudgetViews';
 import AdminLetterViews from './components/AdminLetterViews';
@@ -62,6 +76,20 @@ const CLEAN_NAV_SECTIONS = [
   }
 ];
 
+// Mobile Bottom Navigation Bar (5 clean icon tabs, center slot is Smart Context-Aware — Mobile /m only)
+const MOBILE_BOTTOM_TABS = [
+  { id: 'budget_home', label: 'ថវិកា', icon: <Wallet size={20} strokeWidth={2.1} /> },
+  { id: 'ceremonies', label: 'ពិធីបុណ្យ', icon: <LotusIcon size={21} /> },
+  {
+    id: 'smart_center',
+    label: 'ស្កេន',
+    isHero: true,
+    icon: <ScanLine size={22} strokeWidth={2.3} />
+  },
+  { id: 'admin_letters', label: 'លិខិត', icon: <FileText size={20} strokeWidth={2.1} /> },
+  { id: 'statistics', label: 'ស្ថិតិ', icon: <BarChart3 size={20} strokeWidth={2.1} /> }
+];
+
 export default function App() {
   const [activeMainSection, setActiveMainSection] = useState('budget_home');
   const [activeSubTab, setActiveSubTab] = useState('income_expense');
@@ -93,6 +121,7 @@ export default function App() {
 
   const isHydratedRef = useRef(false);
   const isRemoteUpdateRef = useRef(false);
+  const mobileCenterActionRef = useRef(null);
 
   const [appState, setAppState] = useState(() => {
     try {
@@ -134,6 +163,10 @@ export default function App() {
       localStorage.setItem(THEME_STORAGE_KEY, themeMode);
     } catch {
       // ignore
+    }
+    const metaTheme = document.querySelector('meta[name="theme-color"]');
+    if (metaTheme) {
+      metaTheme.setAttribute('content', themeMode === 'eyecare' ? '#09063d' : '#0d0a6e');
     }
   }, [themeMode]);
 
@@ -443,13 +476,114 @@ export default function App() {
   const currentSection =
     CLEAN_NAV_SECTIONS.find((s) => s.id === activeMainSection) || CLEAN_NAV_SECTIONS[0];
 
+  // Mobile-Only Smart Context-Aware Center Button Config (Zero impact on PC)
+  const mobileSmartCenter = useMemo(() => {
+    if (showYearPortal || activeMainSection === 'statistics') {
+      return {
+        kind: 'scan_budget',
+        tone: 'scan',
+        label: 'ស្កេនបុង',
+        icon: <ScanLine size={22} strokeWidth={2.3} />,
+        title: 'ស្កេនបុង, និយាយខ្មែរ, វាយកាត់ៗ ឬ Paste ពី Telegram'
+      };
+    }
+
+    if (activeMainSection === 'budget_home') {
+      const subMode = activeYearState.incomeExpense?.viewSubMode || 'monthly_ledger';
+      if (subMode === 'monthly_ledger' || subMode === 'eom_bank') {
+        return {
+          kind: 'add_row',
+          tone: 'add',
+          label: 'បន្ថែម',
+          icon: <Plus size={24} strokeWidth={2.6} />,
+          title:
+            subMode === 'eom_bank'
+              ? 'បន្ថែមក្រឡោងថ្មីក្នុងតារាងដំណាច់ខែនេះ'
+              : 'បន្ថែមក្រឡោងថ្មីក្នុងបញ្ជីខែនេះ'
+        };
+      }
+      return {
+        kind: 'scan_budget',
+        tone: 'scan',
+        label: 'ស្កេនបុង',
+        icon: <ScanLine size={22} strokeWidth={2.3} />,
+        title: 'ស្កេនបុង, និយាយខ្មែរ, វាយកាត់ៗ ឬ Paste ពី Telegram'
+      };
+    }
+
+    if (activeMainSection === 'ceremonies') {
+      const cers = activeYearState.ceremonies || {};
+      const visibleIds = getVisibleCeremonyIds(cers);
+      if (visibleIds.length === 0) {
+        return {
+          kind: 'add_ceremony',
+          tone: 'add',
+          label: 'បន្ថែមបុណ្យ',
+          icon: <Plus size={24} strokeWidth={2.6} />,
+          title: 'បន្ថែមពិធីបុណ្យថ្មី'
+        };
+      }
+      const resolvedCerId = visibleIds.includes(activeSubTab) ? activeSubTab : visibleIds[0];
+      if (resolvedCerId === 'kathin' && cers.kathin?.docMode === 'monk_requisites') {
+        return {
+          kind: 'add_row',
+          tone: 'add',
+          label: 'បន្ថែម',
+          icon: <Plus size={24} strokeWidth={2.6} />,
+          title: 'បន្ថែមក្រឡោងបរិក្ខារព្រះសង្ឃថ្មី'
+        };
+      }
+      return {
+        kind: 'scan_donor',
+        tone: 'scan',
+        label: 'ស្កេន',
+        icon: <ScanLine size={22} strokeWidth={2.3} />,
+        title: 'ស្កេនបញ្ជីឈ្មោះសប្បុរសជនបន្ថែមចូលក្រដាសពិធីបុណ្យនេះផ្ទាល់'
+      };
+    }
+
+    if (activeMainSection === 'admin_letters') {
+      return {
+        kind: 'add_paper',
+        tone: 'paper',
+        label: 'ក្រដាសថ្មី',
+        icon: <FilePlus2 size={21} strokeWidth={2.2} />,
+        title: 'បង្កើតសន្លឹកលិខិតថ្មីនៃប្រភេទលិខិតដែលកំពុងបើក'
+      };
+    }
+
+    return {
+      kind: 'scan_budget',
+      tone: 'scan',
+      label: 'ស្កេនបុង',
+      icon: <ScanLine size={22} strokeWidth={2.3} />,
+      title: 'ស្កេនបុង, និយាយខ្មែរ, វាយកាត់ៗ ឬ Paste ពី Telegram'
+    };
+  }, [showYearPortal, activeMainSection, activeSubTab, activeYearState]);
+
+  const handleMobileSmartCenterClick = () => {
+    if (appStateRef.current.isHistoricalLocked) return;
+    if (mobileSmartCenter.kind === 'scan_budget') {
+      handleSelectMainSection('quick_scan');
+      return;
+    }
+    if (mobileSmartCenter.kind === 'add_ceremony') {
+      flushAllInlineEdits();
+      setCeremonyModalState({ mode: 'create' });
+      return;
+    }
+    if (typeof mobileCenterActionRef.current === 'function') {
+      mobileCenterActionRef.current();
+    }
+  };
+
   return (
     <div
       id="ocean-admin-app"
       className={themeMode === 'eyecare' ? 'oa-theme-eyecare' : 'oa-theme-light'}
     >
-      {/* TIER 1: Clean Compact Top Bar */}
-      <header className="oa-top-banner">
+      {/* TIER 1: Clean Compact Top Bar (PC unchanged; Mobile uses sleek 1-row app bar) */}
+      <header className={`oa-top-banner ${isMobile ? 'oa-m-top-banner' : ''}`}>
         <div className="oa-top-banner-inner">
           <button
             type="button"
@@ -467,95 +601,161 @@ export default function App() {
                 className="oa-brand-logo-img"
               />
             </div>
-            <div style={{ textAlign: 'left' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '7px', flexWrap: 'wrap' }}>
-                <h1 className="oa-brand-title">វត្តខេមវ័ន (បឹងស្នាយ)</h1>
+            {isMobile ? (
+              <div className="oa-m-brand-text">
+                <h1 className="oa-brand-title">វត្តខេមវ័ន</h1>
                 <span className="oa-brand-year-pill">
-                  ឆ្នាំ {toKhmerDigits(activeYear)} {showYearPortal ? '▴' : '▾'}
+                  {toKhmerDigits(activeYear)} {showYearPortal ? '▴' : '▾'}
                 </span>
               </div>
-              <p className="oa-brand-subtitle">ប្រព័ន្ធរដ្ឋបាល និងថវិកា • ចុចឡូហ្គូប្ដូរឆ្នាំ</p>
-            </div>
+            ) : (
+              <div style={{ textAlign: 'left' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '7px', flexWrap: 'wrap' }}>
+                  <h1 className="oa-brand-title">វត្តខេមវ័ន (បឹងស្នាយ)</h1>
+                  <span className="oa-brand-year-pill">
+                    ឆ្នាំ {toKhmerDigits(activeYear)} {showYearPortal ? '▴' : '▾'}
+                  </span>
+                </div>
+                <p className="oa-brand-subtitle">ប្រព័ន្ធរដ្ឋបាល និងថវិកា • ចុចឡូហ្គូប្ដូរឆ្នាំ</p>
+              </div>
+            )}
           </button>
 
-          <nav className="oa-main-nav" aria-label="ម៉ឺនុយមេ">
-            {CLEAN_NAV_SECTIONS.map((sec) => {
-              const isScanAction = sec.id === 'quick_scan';
-              const isActive = !showYearPortal && (
-                isScanAction
-                  ? showQuickCapture
-                  : sec.id === activeMainSection && !(sec.id === 'budget_home' && showQuickCapture)
-              );
-              const isDisabled = isScanAction && appState.isHistoricalLocked;
-              return (
-                <button
-                  key={sec.id}
-                  type="button"
-                  disabled={isDisabled}
-                  className={`oa-main-tab-btn ${isScanAction ? 'oa-main-scan-btn' : ''} ${isActive ? 'oa-is-active' : ''}`}
-                  onClick={() => handleSelectMainSection(sec.id)}
-                  title={
-                    isScanAction
-                      ? isDisabled
-                        ? 'ឆ្នាំចាស់ត្រូវបានចាក់សោ — ចុច 🔓 បើកសិទ្ធិកែ ដើម្បីស្កេន'
-                        : 'ស្កេនបុង, និយាយខ្មែរ, វាយកាត់ៗ ឬ Paste ពី Telegram'
-                      : sec.id === 'ceremonies'
-                        ? 'ចុច ១ ដង ដើម្បីចូលពិធីបុណ្យតាមរដូវកាលដោយស្វ័យប្រវត្តិ'
-                        : undefined
-                  }
-                >
-                  <span>{sec.icon}</span>
-                  <span>{sec.label}</span>
-                </button>
-              );
-            })}
-          </nav>
+          {!isMobile && (
+            <nav className="oa-main-nav" aria-label="ម៉ឺនុយមេ">
+              {CLEAN_NAV_SECTIONS.map((sec) => {
+                const isScanAction = sec.id === 'quick_scan';
+                const isActive = !showYearPortal && (
+                  isScanAction
+                    ? showQuickCapture
+                    : sec.id === activeMainSection && !(sec.id === 'budget_home' && showQuickCapture)
+                );
+                const isDisabled = isScanAction && appState.isHistoricalLocked;
+                return (
+                  <button
+                    key={sec.id}
+                    type="button"
+                    disabled={isDisabled}
+                    className={`oa-main-tab-btn ${isScanAction ? 'oa-main-scan-btn' : ''} ${isActive ? 'oa-is-active' : ''}`}
+                    onClick={() => handleSelectMainSection(sec.id)}
+                    title={
+                      isScanAction
+                        ? isDisabled
+                          ? 'ឆ្នាំចាស់ត្រូវបានចាក់សោ — ចុច 🔓 បើកសិទ្ធិកែ ដើម្បីស្កេន'
+                          : 'ស្កេនបុង, និយាយខ្មែរ, វាយកាត់ៗ ឬ Paste ពី Telegram'
+                        : sec.id === 'ceremonies'
+                          ? 'ចុច ១ ដង ដើម្បីចូលពិធីបុណ្យតាមរដូវកាលដោយស្វ័យប្រវត្តិ'
+                          : undefined
+                    }
+                  >
+                    <span>{sec.icon}</span>
+                    <span>{sec.label}</span>
+                  </button>
+                );
+              })}
+            </nav>
+          )}
 
-          <div className="oa-header-utilities">
-            {!showYearPortal &&
-              (activeMainSection === 'budget_home' || activeMainSection === 'ceremonies') && (
-              <>
+          {isMobile ? (
+            <div className="oa-m-header-actions">
+              {!showYearPortal && undoStack.length > 0 && (
                 <button
                   type="button"
-                  className="oa-util-btn oa-util-icon-btn"
+                  className="oa-m-icon-btn"
                   onClick={handleUndo}
-                  disabled={undoStack.length === 0}
+                  aria-label="ត្រឡប់ក្រោយ"
                   title="ត្រឡប់ក្រោយ (Undo)"
                 >
-                  ↩️
+                  <Undo2 size={16} strokeWidth={2.2} />
                 </button>
+              )}
+              {!showYearPortal && redoStack.length > 0 && (
                 <button
                   type="button"
-                  className="oa-util-btn oa-util-icon-btn"
+                  className="oa-m-icon-btn"
                   onClick={handleRedo}
-                  disabled={redoStack.length === 0}
+                  aria-label="ទៅមុខវិញ"
                   title="ទៅមុខវិញ (Redo)"
                 >
-                  ↪️
+                  <Redo2 size={16} strokeWidth={2.2} />
                 </button>
-              </>
-            )}
+              )}
+              <button
+                type="button"
+                className={`oa-m-icon-btn ${appState.isHistoricalLocked ? 'oa-m-icon-locked' : ''}`}
+                onClick={toggleHistoricalLock}
+                aria-label={appState.isHistoricalLocked ? 'បើកសិទ្ធិកែទិន្នន័យ' : 'ចាក់សោការពារ'}
+                title={appState.isHistoricalLocked ? 'បើកសិទ្ធិកែទិន្នន័យ' : 'ចាក់សោការពារ'}
+              >
+                {appState.isHistoricalLocked ? (
+                  <Lock size={16} strokeWidth={2.3} />
+                ) : (
+                  <LockOpen size={16} strokeWidth={2.2} />
+                )}
+              </button>
+              <button
+                type="button"
+                className="oa-m-icon-btn"
+                onClick={() =>
+                  setThemeMode((prev) => (prev === 'light' ? 'eyecare' : 'light'))
+                }
+                aria-label="ប្ដូរពណ៌ភ្លឺ ឬ ការពារភ្នែក"
+                title="ប្ដូរពណ៌ភ្លឺ (☀️) / ការពារភ្នែក (🌙)"
+              >
+                {themeMode === 'light' ? (
+                  <Moon size={16} strokeWidth={2.2} />
+                ) : (
+                  <Sun size={16} strokeWidth={2.2} />
+                )}
+              </button>
+            </div>
+          ) : (
+            <div className="oa-header-utilities">
+              {!showYearPortal &&
+                (activeMainSection === 'budget_home' || activeMainSection === 'ceremonies') && (
+                <>
+                  <button
+                    type="button"
+                    className="oa-util-btn oa-util-icon-btn"
+                    onClick={handleUndo}
+                    disabled={undoStack.length === 0}
+                    title="ត្រឡប់ក្រោយ (Undo)"
+                  >
+                    ↩️
+                  </button>
+                  <button
+                    type="button"
+                    className="oa-util-btn oa-util-icon-btn"
+                    onClick={handleRedo}
+                    disabled={redoStack.length === 0}
+                    title="ទៅមុខវិញ (Redo)"
+                  >
+                    ↪️
+                  </button>
+                </>
+              )}
 
-            <button
-              type="button"
-              className={`oa-util-btn ${appState.isHistoricalLocked ? 'oa-lock-active' : ''}`}
-              onClick={toggleHistoricalLock}
-              title="ចាក់សោ ឬ បើកសិទ្ធិកែទិន្នន័យ"
-            >
-              {appState.isHistoricalLocked ? '🔓 បើកសិទ្ធិកែ' : '🔒 ចាក់សោ'}
-            </button>
+              <button
+                type="button"
+                className={`oa-util-btn ${appState.isHistoricalLocked ? 'oa-lock-active' : ''}`}
+                onClick={toggleHistoricalLock}
+                title="ចាក់សោ ឬ បើកសិទ្ធិកែទិន្នន័យ"
+              >
+                {appState.isHistoricalLocked ? '🔓 បើកសិទ្ធិកែ' : '🔒 ចាក់សោ'}
+              </button>
 
-            <button
-              type="button"
-              className="oa-util-btn"
-              onClick={() =>
-                setThemeMode((prev) => (prev === 'light' ? 'eyecare' : 'light'))
-              }
-              title="ប្ដូរពណ៌ភ្លឺ (☀️) / ការពារភ្នែក (🌙)"
-            >
-              {themeMode === 'light' ? '🌙' : '☀️'}
-            </button>
-          </div>
+              <button
+                type="button"
+                className="oa-util-btn"
+                onClick={() =>
+                  setThemeMode((prev) => (prev === 'light' ? 'eyecare' : 'light'))
+                }
+                title="ប្ដូរពណ៌ភ្លឺ (☀️) / ការពារភ្នែក (🌙)"
+              >
+                {themeMode === 'light' ? '🌙' : '☀️'}
+              </button>
+            </div>
+          )}
         </div>
       </header>
 
@@ -582,26 +782,28 @@ export default function App() {
               })}
             </div>
 
-            <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-              <button
-                type="button"
-                className="oa-btn-ghost"
-                onClick={handleUndo}
-                disabled={undoStack.length === 0}
-                title="ត្រឡប់ក្រោយ (Undo)"
-              >
-                ↩️
-              </button>
-              <button
-                type="button"
-                className="oa-btn-ghost"
-                onClick={handleRedo}
-                disabled={redoStack.length === 0}
-                title="ទៅមុខវិញ (Redo)"
-              >
-                ↪️
-              </button>
-            </div>
+            {!isMobile && (
+              <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                <button
+                  type="button"
+                  className="oa-btn-ghost"
+                  onClick={handleUndo}
+                  disabled={undoStack.length === 0}
+                  title="ត្រឡប់ក្រោយ (Undo)"
+                >
+                  ↩️
+                </button>
+                <button
+                  type="button"
+                  className="oa-btn-ghost"
+                  onClick={handleRedo}
+                  disabled={redoStack.length === 0}
+                  title="ទៅមុខវិញ (Redo)"
+                >
+                  ↪️
+                </button>
+              </div>
+            )}
           </div>
         </div>
       )}
@@ -625,6 +827,7 @@ export default function App() {
                 isMobile={isMobile}
                 showQuickCapture={showQuickCapture}
                 onCloseQuickCapture={() => setShowQuickCapture(false)}
+                mobileCenterActionRef={mobileCenterActionRef}
               />
             )}
 
@@ -634,6 +837,7 @@ export default function App() {
                 appState={activeYearState}
                 mutateAppState={mutateActiveYearState}
                 isMobile={isMobile}
+                mobileCenterActionRef={mobileCenterActionRef}
               />
             )}
 
@@ -643,6 +847,7 @@ export default function App() {
                 appState={activeYearState}
                 mutateAppState={mutateActiveYearState}
                 isMobile={isMobile}
+                mobileCenterActionRef={mobileCenterActionRef}
                 onSelectCeremony={handleSelectCeremonyFromMenu}
                 onRequestAddCeremony={() => setCeremonyModalState({ mode: 'create' })}
                 onRequestEditCeremony={(cerObj) =>
@@ -667,6 +872,50 @@ export default function App() {
           </>
         )}
       </main>
+
+      {/* MOBILE ONLY (/m): Floating Native Bottom Navigation Bar with Smart Context-Aware Center Button */}
+      {isMobile && (
+        <nav className="oa-mobile-bottom-nav oa-no-print" aria-label="ម៉ឺនុយទូរសព្ទ">
+          {MOBILE_BOTTOM_TABS.map((tab) => {
+            const isSmartHero = tab.id === 'smart_center';
+            const isActive = !showYearPortal && (
+              isSmartHero
+                ? showQuickCapture && mobileSmartCenter.kind === 'scan_budget'
+                : tab.id === activeMainSection && !(tab.id === 'budget_home' && showQuickCapture)
+            );
+            const isDisabled = isSmartHero && appState.isHistoricalLocked;
+            const resolvedIcon = isSmartHero ? mobileSmartCenter.icon : tab.icon;
+            const resolvedLabel = isSmartHero ? mobileSmartCenter.label : tab.label;
+            const heroToneClass = isSmartHero ? `oa-mbn-tone-${mobileSmartCenter.tone}` : '';
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                disabled={isDisabled}
+                className={`oa-mbn-item ${tab.isHero ? 'oa-mbn-hero' : ''} ${heroToneClass} ${isActive ? 'oa-is-active' : ''}`}
+                onClick={() =>
+                  isSmartHero
+                    ? handleMobileSmartCenterClick()
+                    : handleSelectMainSection(tab.id)
+                }
+                aria-current={isActive ? 'page' : undefined}
+                title={
+                  isSmartHero
+                    ? isDisabled
+                      ? 'ឆ្នាំចាស់ត្រូវបានចាក់សោ — ចុចរូបសោរខាងលើដើម្បីបើកសិទ្ធិកែ'
+                      : mobileSmartCenter.title
+                    : tab.label
+                }
+              >
+                <span className="oa-mbn-icon-wrap" aria-hidden="true">
+                  {resolvedIcon}
+                </span>
+                <span className="oa-mbn-label">{resolvedLabel}</span>
+              </button>
+            );
+          })}
+        </nav>
+      )}
 
       <CeremonyEditorModal
         isOpen={Boolean(ceremonyModalState)}

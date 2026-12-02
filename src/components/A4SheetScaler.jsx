@@ -1,5 +1,13 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
+  ArrowDownLeft,
+  ArrowUpRight,
+  ChevronDown,
+  ChevronUp,
+  Download,
+  Printer
+} from 'lucide-react';
+import {
   exportA4SheetToExcel,
   exportA4SheetToPdf,
   exportA4SheetToWord,
@@ -7,6 +15,7 @@ import {
 } from '../utils/pdfExporter';
 import { flushInlineEditsAndWaitFrame } from '../utils/inlineEditGuard';
 import TelegramSendButton from './TelegramSendButton';
+import LotusIcon from './LotusIcon';
 
 // Authentic vector glyph outline of character "3" from the official "Tacteing" (By Om Mony) font,
 // mirror-balanced across center X=1196.5 (viewBox 0..2393) with uniform left/right tail thickness
@@ -105,23 +114,58 @@ export default function A4SheetScaler({
   paperLeftControl = null,
   paperLeftVariant = 'bookmarks',
   paperSideControl = null,
+  mobileHeroSummary = null,
+  mobileSubModeBar = null,
   sheetClassName = '',
   children
 }) {
   const isLandscape = orientation === 'landscape';
-  const paperWidth = isLandscape ? 1123 : 794;
-  const paperMinHeight = isLandscape ? 794 : 1123;
+  const [isMobileView, setIsMobileView] = useState(() =>
+    typeof window !== 'undefined' ? window.innerWidth <= 1080 : false
+  );
+  // Mobile (/m): Display landscape sheets in Portrait A4 (794x1123) on screen for full-height readability,
+  // while PDF / Telegram / Word / Excel / Print ALWAYS export authentic Landscape (1123x794) source!
+  const isMobilePortraitPreview = isMobileView && isLandscape;
+  const sourcePaperWidth = isLandscape ? 1123 : 794;
+  const paperWidth = isMobilePortraitPreview ? 794 : sourcePaperWidth;
+  const paperMinHeight = isMobilePortraitPreview ? 1123 : isLandscape ? 794 : 1123;
 
   const viewportRef = useRef(null);
   const scalerBoxRef = useRef(null);
   const sheetRef = useRef(null);
   const [scale, setScale] = useState(1);
   const [viewportWidth, setViewportWidth] = useState(0);
+  const [sheetHeight, setSheetHeight] = useState(paperMinHeight);
   const [autoFit, setAutoFit] = useState(true);
   const [isExporting, setIsExporting] = useState(false);
   const [isExportingWord, setIsExportingWord] = useState(false);
   const [isExportingExcel, setIsExportingExcel] = useState(false);
   const [isPrinting, setIsPrinting] = useState(false);
+  const [heroCollapsed, setHeroCollapsed] = useState(false);
+
+  useEffect(() => {
+    const onResize = () => setIsMobileView(window.innerWidth <= 1080);
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, []);
+
+  useEffect(() => {
+    setAutoFit(true);
+    setSheetHeight(paperMinHeight);
+  }, [orientation, isMobilePortraitPreview, paperMinHeight]);
+
+  useLayoutEffect(() => {
+    const el = sheetRef.current;
+    if (!el) return undefined;
+    const measure = () => {
+      const h = el.offsetHeight;
+      if (h > 0) setSheetHeight(h);
+    };
+    measure();
+    const ro = new ResizeObserver(() => measure());
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [paperWidth, paperMinHeight]);
 
   const pinchStateRef = useRef({
     initialDistance: null,
@@ -135,10 +179,11 @@ export default function A4SheetScaler({
       if (!viewportRef.current) return;
       const vpWidth = viewportRef.current.clientWidth;
       setViewportWidth(vpWidth);
-      const availWidth = vpWidth - 20;
+      const compactMobile = typeof window !== 'undefined' && window.innerWidth <= 1080;
+      const availWidth = vpWidth - (compactMobile ? 6 : 20);
       const nextFit =
         availWidth > 100 && availWidth < paperWidth
-          ? Math.max(0.32, Math.min(1, Number((availWidth / paperWidth).toFixed(3))))
+          ? Math.max(0.3, Math.min(1, Number((availWidth / paperWidth).toFixed(3))))
           : 1;
       pinchStateRef.current.fitScale = nextFit;
       if (!autoFit) return;
@@ -266,59 +311,189 @@ export default function A4SheetScaler({
     }
   };
 
-  return (
-    <div className="oa-a4-desk-panel">
-      <div className="oa-a4-desk-toolbar">
-        <div className="oa-a4-desk-left-controls">
-          {headerControls}
-        </div>
+  const useMobileHero = isMobileView && Boolean(mobileHeroSummary);
+  const useMobileSubMode = isMobileView && Boolean(mobileSubModeBar);
+  const effectivePaperLeft = useMobileSubMode ? null : paperLeftControl;
+  const effectivePaperSide = useMobileSubMode ? null : paperSideControl;
 
-        {/* Far-right end action order: PC (/p) => Word | Excel | PDF | Telegram | Print ; Mobile (/m) => PDF | Telegram | Print */}
-        <div className="oa-a4-desk-actions">
-          <button
-            type="button"
-            className="oa-btn-matte oa-btn-matte-word oa-pc-only-btn"
-            onClick={handleDownloadWord}
-            disabled={isExportingWord}
-            title="ទាញយកជាឯកសារ Microsoft Word (.docx)"
-          >
-            {isExportingWord ? '⏳ Word...' : '📝 Word'}
-          </button>
-          <button
-            type="button"
-            className="oa-btn-matte oa-btn-matte-excel oa-pc-only-btn"
-            onClick={handleDownloadExcel}
-            disabled={isExportingExcel}
-            title="ទាញយកជាតារាង Microsoft Excel (.xlsx)"
-          >
-            {isExportingExcel ? '⏳ Excel...' : '📊 Excel'}
-          </button>
-          <button
-            type="button"
-            className="oa-btn-matte oa-btn-matte-pdf"
-            onClick={handleDownloadPdf}
-            disabled={isExporting}
-            title="ទាញយកជាឯកសារ PDF"
-          >
-            {isExporting ? '⏳ PDF...' : '📥 PDF'}
-          </button>
-          <TelegramSendButton
-            sheetRef={sheetRef}
-            pdfFileName={pdfFileName}
-            docTitle={title}
-            orientation={orientation}
-          />
-          <button
-            type="button"
-            className="oa-btn-matte oa-btn-matte-print"
-            onClick={handlePrintSheet}
-            disabled={isPrinting}
-            title="បោះពុម្ពឯកសារ A4"
-          >
-            {isPrinting ? '⏳ Print...' : '🖨️ Print'}
-          </button>
+  const renderMobileExportStrip = (surface = 'paper') => (
+    <div className={`oa-m-export-strip oa-m-export-${surface}`}>
+      <button
+        type="button"
+        className="oa-btn-matte oa-btn-matte-pdf oa-m-exp-btn"
+        onClick={handleDownloadPdf}
+        disabled={isExporting}
+        title="ទាញយកជាឯកសារ PDF"
+      >
+        <Download size={15} strokeWidth={2.2} className="oa-m-exp-icon" aria-hidden="true" />
+        <span>{isExporting ? 'PDF...' : 'PDF'}</span>
+      </button>
+      <TelegramSendButton
+        sheetRef={sheetRef}
+        pdfFileName={pdfFileName}
+        docTitle={title}
+        orientation={orientation}
+        compactIcon={true}
+      />
+      <button
+        type="button"
+        className="oa-btn-matte oa-btn-matte-print oa-m-exp-btn"
+        onClick={handlePrintSheet}
+        disabled={isPrinting}
+        title="បោះពុម្ពឯកសារ A4"
+      >
+        <Printer size={15} strokeWidth={2.2} className="oa-m-exp-icon" aria-hidden="true" />
+        <span>{isPrinting ? 'Print...' : 'Print'}</span>
+      </button>
+    </div>
+  );
+
+  return (
+    <div className={`oa-a4-desk-panel ${isMobileView ? 'oa-m-desk-panel' : ''}`}>
+      {useMobileHero ? (
+        <section
+          className={`oa-m-hero-card oa-no-print ${heroCollapsed ? 'oa-m-hero-collapsed' : ''}`}
+          aria-label="សង្ខេបថវិកា"
+        >
+          <div className="oa-m-hero-orb" aria-hidden="true" />
+          <div className="oa-m-hero-watermark" aria-hidden="true">
+            <LotusIcon size={108} color="rgba(196, 190, 255, 0.08)" />
+          </div>
+
+          <div className="oa-m-hero-top">
+            <div className="oa-m-hero-selector">{headerControls}</div>
+            <button
+              type="button"
+              className={`oa-m-hero-collapse-btn ${heroCollapsed ? 'oa-m-has-preview' : ''}`}
+              onClick={() => setHeroCollapsed((v) => !v)}
+              aria-expanded={!heroCollapsed}
+              title={heroCollapsed ? 'ពង្រីកមើលសង្ខេបសមតុល្យពេញ' : 'បង្រួមកាតសមតុល្យ'}
+            >
+              <span className="oa-m-collapse-text">
+                {heroCollapsed ? mobileHeroSummary.compactBalanceText || 'សមតុល្យ' : 'បង្រួម'}
+              </span>
+              {heroCollapsed ? <ChevronDown size={14} /> : <ChevronUp size={14} />}
+            </button>
+          </div>
+
+          {!heroCollapsed && (
+            <div className="oa-m-hero-body">
+              <div className="oa-m-hero-label-row">
+                <span className="oa-m-hero-eyebrow">{mobileHeroSummary.balanceLabel}</span>
+                {mobileHeroSummary.entryCountText && (
+                  <span className="oa-m-hero-count-pill">{mobileHeroSummary.entryCountText}</span>
+                )}
+              </div>
+
+              <div className="oa-m-hero-balance-row">
+                <div className="oa-m-hero-riel">{mobileHeroSummary.balanceRielText}</div>
+                <div className="oa-m-hero-usd-pill">{mobileHeroSummary.balanceUsdText}</div>
+              </div>
+
+              <div className="oa-m-hero-kpi-grid">
+                <div className="oa-m-hero-kpi oa-m-kpi-income">
+                  <div className="oa-m-kpi-head">
+                    <span className="oa-m-kpi-icon-badge oa-is-inc">
+                      <ArrowDownLeft size={12} strokeWidth={2.5} />
+                    </span>
+                    <span className="oa-m-kpi-label">{mobileHeroSummary.incomeLabel}</span>
+                  </div>
+                  <div className="oa-m-kpi-val">{mobileHeroSummary.incomeRielText}</div>
+                  {mobileHeroSummary.incomeUsdText && (
+                    <div className="oa-m-kpi-sub">{mobileHeroSummary.incomeUsdText}</div>
+                  )}
+                </div>
+
+                <div className="oa-m-hero-kpi oa-m-kpi-expense">
+                  <div className="oa-m-kpi-head">
+                    <span className="oa-m-kpi-icon-badge oa-is-exp">
+                      <ArrowUpRight size={12} strokeWidth={2.5} />
+                    </span>
+                    <span className="oa-m-kpi-label">{mobileHeroSummary.expenseLabel}</span>
+                  </div>
+                  <div className="oa-m-kpi-val">{mobileHeroSummary.expenseRielText}</div>
+                  {mobileHeroSummary.expenseUsdText && (
+                    <div className="oa-m-kpi-sub">{mobileHeroSummary.expenseUsdText}</div>
+                  )}
+                </div>
+              </div>
+            </div>
+          )}
+        </section>
+      ) : isMobileView ? (
+        headerControls ? (
+          <div className="oa-a4-desk-toolbar oa-m-compact-toolbar oa-no-print">
+            <div className="oa-a4-desk-left-controls oa-m-compact-controls">
+              {headerControls}
+            </div>
+          </div>
+        ) : null
+      ) : (
+        <div className="oa-a4-desk-toolbar">
+          <div className="oa-a4-desk-left-controls">
+            {headerControls}
+          </div>
+
+          {/* Far-right end action order: PC (/p) => Word | Excel | PDF | Telegram | Print ; Mobile (/m) => PDF | Telegram | Print */}
+          <div className="oa-a4-desk-actions">
+            <button
+              type="button"
+              className="oa-btn-matte oa-btn-matte-word oa-pc-only-btn"
+              onClick={handleDownloadWord}
+              disabled={isExportingWord}
+              title="ទាញយកជាឯកសារ Microsoft Word (.docx)"
+            >
+              {isExportingWord ? '⏳ Word...' : '📝 Word'}
+            </button>
+            <button
+              type="button"
+              className="oa-btn-matte oa-btn-matte-excel oa-pc-only-btn"
+              onClick={handleDownloadExcel}
+              disabled={isExportingExcel}
+              title="ទាញយកជាតារាង Microsoft Excel (.xlsx)"
+            >
+              {isExportingExcel ? '⏳ Excel...' : '📊 Excel'}
+            </button>
+            <button
+              type="button"
+              className="oa-btn-matte oa-btn-matte-pdf"
+              onClick={handleDownloadPdf}
+              disabled={isExporting}
+              title="ទាញយកជាឯកសារ PDF"
+            >
+              {isExporting ? '⏳ PDF...' : '📥 PDF'}
+            </button>
+            <TelegramSendButton
+              sheetRef={sheetRef}
+              pdfFileName={pdfFileName}
+              docTitle={title}
+              orientation={orientation}
+            />
+            <button
+              type="button"
+              className="oa-btn-matte oa-btn-matte-print"
+              onClick={handlePrintSheet}
+              disabled={isPrinting}
+              title="បោះពុម្ពឯកសារ A4"
+            >
+              {isPrinting ? '⏳ Print...' : '🖨️ Print'}
+            </button>
+          </div>
         </div>
-      </div>
+      )}
+
+      {/* Mobile-Only Segmented Mode Bar & Unified Soft-White Export Strip (Budget, Ceremonies & Admin Letters) */}
+      {useMobileSubMode && (
+        <div className="oa-m-submode-dock oa-no-print">
+          {mobileSubModeBar}
+        </div>
+      )}
+
+      {isMobileView && (
+        <div className="oa-m-paper-export-bar oa-no-print">
+          {renderMobileExportStrip('paper')}
+        </div>
+      )}
 
       {/* Optional Top Search Dock directly above the A4 paper (excluded from Print/PDF) */}
       {paperTopBar && (
@@ -327,10 +502,10 @@ export default function A4SheetScaler({
         </div>
       )}
 
-      {/* Rule 14: Hidden DOM Measurement Probe */}
+      {/* Rule 14: Hidden DOM Measurement Probe (always true source width) */}
       <div
         className="admin-a4-measure-probe"
-        style={{ width: `${paperWidth}px` }}
+        style={{ width: `${sourcePaperWidth}px` }}
         aria-hidden="true"
       />
 
@@ -339,7 +514,7 @@ export default function A4SheetScaler({
         const sideMargin = viewportWidth > 0 ? (viewportWidth - scaledPaperWidth) / 2 : 0;
         const isLeftTabs = paperLeftVariant === 'tabs';
         const edgeMode =
-          !paperSideControl || viewportWidth === 0
+          !effectivePaperSide || viewportWidth === 0
             ? null
             : sideMargin >= 150
               ? 'side'
@@ -347,7 +522,7 @@ export default function A4SheetScaler({
                 ? 'side-compact'
                 : 'top-right';
         const leftEdgeMode =
-          !paperLeftControl || viewportWidth === 0
+          !effectivePaperLeft || viewportWidth === 0
             ? null
             : isLeftTabs
               ? sideMargin >= 150
@@ -366,107 +541,116 @@ export default function A4SheetScaler({
             : scaledPaperWidth;
         const showPairedTopTabs =
           isLeftTabs &&
-          Boolean(paperLeftControl) &&
+          Boolean(effectivePaperLeft) &&
           leftEdgeMode === 'top-left' &&
-          Boolean(paperSideControl) &&
+          Boolean(effectivePaperSide) &&
           edgeMode === 'top-right';
 
-        const isPinchZoomed = !autoFit && scale > (pinchStateRef.current.fitScale || 1) + 0.02;
+        const fitScaleNow = pinchStateRef.current.fitScale || 1;
+        const isPinchZoomed = !autoFit && scale > fitScaleNow + 0.02;
+        const effectiveSheetH = Math.max(paperMinHeight, sheetHeight || paperMinHeight);
 
         return (
-          <div
-            ref={viewportRef}
-            className={`oa-a4-viewport ${isPinchZoomed ? 'oa-is-pinch-zoomed' : ''}`}
-          >
-            {showPairedTopTabs && (
-              <div
-                className="oa-a4-edge-top-pair oa-no-print"
-                style={{ width: `${topRightBarWidth}px` }}
-              >
-                <div className="oa-a4-edge-slot oa-edge-top-left oa-edge-left-tabs">
-                  {paperLeftControl}
-                </div>
-                <div className="oa-a4-edge-slot oa-edge-top-right">
-                  {paperSideControl}
-                </div>
-              </div>
-            )}
-
-            {!showPairedTopTabs && paperLeftControl && leftEdgeMode === 'top-left' && (
-              <div
-                className={`oa-a4-edge-slot oa-edge-top-left ${
-                  isLeftTabs ? 'oa-edge-left-tabs' : ''
-                } oa-no-print`}
-                style={{ width: `${topRightBarWidth}px` }}
-              >
-                {paperLeftControl}
-              </div>
-            )}
-
-            {paperLeftControl &&
-              (leftEdgeMode === 'left-side' || leftEdgeMode === 'left-side-compact') && (
+          <div className={isMobileView ? 'oa-m-desk-stage' : 'oa-pc-desk-stage'}>
+            <div
+              ref={viewportRef}
+              className={`oa-a4-viewport ${isPinchZoomed ? 'oa-is-pinch-zoomed' : ''}`}
+            >
+              {showPairedTopTabs && (
                 <div
-                  className={`oa-a4-edge-slot oa-edge-left-side ${
-                    isLeftTabs ? 'oa-edge-left-tabs' : ''
-                  } ${
-                    leftEdgeMode === 'left-side-compact'
-                      ? isLeftTabs
-                        ? 'oa-edge-compact'
-                        : 'oa-edge-left-compact'
-                      : ''
-                  } oa-no-print`}
-                  style={{
-                    right: isLeftTabs
-                      ? `calc(50% + ${Math.floor(scaledPaperWidth / 2)}px)`
-                      : `calc(50% + ${Math.max(0, Math.floor(scaledPaperWidth / 2) - 2)}px)`
-                  }}
+                  className="oa-a4-edge-top-pair oa-no-print"
+                  style={{ width: `${topRightBarWidth}px` }}
                 >
-                  {paperLeftControl}
+                  <div className="oa-a4-edge-slot oa-edge-top-left oa-edge-left-tabs">
+                    {effectivePaperLeft}
+                  </div>
+                  <div className="oa-a4-edge-slot oa-edge-top-right">
+                    {effectivePaperSide}
+                  </div>
                 </div>
               )}
 
-            {!showPairedTopTabs && paperSideControl && edgeMode === 'top-right' && (
-              <div
-                className="oa-a4-edge-slot oa-edge-top-right oa-no-print"
-                style={{ width: `${topRightBarWidth}px` }}
-              >
-                {paperSideControl}
-              </div>
-            )}
+              {!showPairedTopTabs && effectivePaperLeft && leftEdgeMode === 'top-left' && (
+                <div
+                  className={`oa-a4-edge-slot oa-edge-top-left ${
+                    isLeftTabs ? 'oa-edge-left-tabs' : ''
+                  } oa-no-print`}
+                  style={{ width: `${topRightBarWidth}px` }}
+                >
+                  {effectivePaperLeft}
+                </div>
+              )}
 
-            {paperSideControl && (edgeMode === 'side' || edgeMode === 'side-compact') && (
+              {effectivePaperLeft &&
+                (leftEdgeMode === 'left-side' || leftEdgeMode === 'left-side-compact') && (
+                  <div
+                    className={`oa-a4-edge-slot oa-edge-left-side ${
+                      isLeftTabs ? 'oa-edge-left-tabs' : ''
+                    } ${
+                      leftEdgeMode === 'left-side-compact'
+                        ? isLeftTabs
+                          ? 'oa-edge-compact'
+                          : 'oa-edge-left-compact'
+                        : ''
+                    } oa-no-print`}
+                    style={{
+                      right: isLeftTabs
+                        ? `calc(50% + ${Math.floor(scaledPaperWidth / 2)}px)`
+                        : `calc(50% + ${Math.max(0, Math.floor(scaledPaperWidth / 2) - 2)}px)`
+                    }}
+                  >
+                    {effectivePaperLeft}
+                  </div>
+                )}
+
+              {!showPairedTopTabs && effectivePaperSide && edgeMode === 'top-right' && (
+                <div
+                  className="oa-a4-edge-slot oa-edge-top-right oa-no-print"
+                  style={{ width: `${topRightBarWidth}px` }}
+                >
+                  {effectivePaperSide}
+                </div>
+              )}
+
+              {effectivePaperSide && (edgeMode === 'side' || edgeMode === 'side-compact') && (
+                <div
+                  className={`oa-a4-edge-slot oa-edge-side ${
+                    edgeMode === 'side-compact' ? 'oa-edge-compact' : ''
+                  } oa-no-print`}
+                  style={{
+                    left: `calc(50% + ${Math.floor(scaledPaperWidth / 2)}px)`
+                  }}
+                >
+                  {effectivePaperSide}
+                </div>
+              )}
+
               <div
-                className={`oa-a4-edge-slot oa-edge-side ${
-                  edgeMode === 'side-compact' ? 'oa-edge-compact' : ''
-                } oa-no-print`}
+                ref={scalerBoxRef}
+                className="oa-a4-scaler-box"
                 style={{
-                  left: `calc(50% + ${Math.floor(scaledPaperWidth / 2)}px)`
+                  position: 'relative',
+                  zIndex: 5,
+                  width: `${paperWidth}px`,
+                  transform: `scale(${scale})`,
+                  transformOrigin: isPinchZoomed ? 'top left' : 'top center',
+                  marginBottom:
+                    scale !== 1 ? `${Math.round((scale - 1) * effectiveSheetH)}px` : '0px',
+                  marginRight:
+                    isPinchZoomed && scale < 1
+                      ? `${Math.round((scale - 1) * paperWidth)}px`
+                      : '0px',
+                  transition: autoFit ? 'none' : 'transform 0.14s ease-out'
                 }}
               >
-                {paperSideControl}
-              </div>
-            )}
-
-            <div
-              ref={scalerBoxRef}
-              className="oa-a4-scaler-box"
-              style={{
-                position: 'relative',
-                zIndex: 5,
-                width: `${paperWidth}px`,
-                transform: `scale(${scale})`,
-                transformOrigin: isPinchZoomed ? 'top left' : 'top center',
-                marginBottom: scale < 1 ? `${Math.round((scale - 1) * paperMinHeight)}px` : '0px',
-                transition: autoFit ? 'none' : 'transform 0.12s ease-out'
-              }}
-            >
-              <div
-                ref={sheetRef}
-                className={`admin-a4-page-sheet printable-document ${
-                  isLandscape ? 'oa-landscape' : 'oa-portrait'
-                } ${sheetClassName}`.trim()}
-              >
-                {children}
+                <div
+                  ref={sheetRef}
+                  className={`admin-a4-page-sheet printable-document ${
+                    isLandscape ? 'oa-landscape' : 'oa-portrait'
+                  } ${isMobilePortraitPreview ? 'oa-m-portrait-preview' : ''} ${sheetClassName}`.trim()}
+                >
+                  {children}
+                </div>
               </div>
             </div>
           </div>

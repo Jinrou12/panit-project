@@ -1,9 +1,24 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import {
+  ArrowDownLeft,
+  ArrowUpRight,
+  ClipboardList,
+  Megaphone,
+  Package,
+  Pencil,
+  PlusCircle,
+  TrendingUp
+} from 'lucide-react';
 import A4SheetScaler, { WatKhemavanHeader } from './A4SheetScaler';
 import RoyalPopoverSelect from './RoyalPopoverSelect';
 import CeremonyToolbarSwitcher from './CeremonyMenuDropdown';
 import { CeremonyDonorSearchBar, QuickAddDonorModal } from './CeremonyDonorTools';
+import MobileBottomSheetEditor, {
+  MobileSheetMoneyInput,
+  MobileSheetSegment,
+  MobileSheetTextInput
+} from './MobileBottomSheetEditor';
 import InlinePaperCell, {
   InlineCommaInput,
   InlineTextInput,
@@ -26,6 +41,7 @@ export default function CeremonyViews({
   appState,
   mutateAppState,
   isMobile = false,
+  mobileCenterActionRef = null,
   onSelectCeremony = null,
   onRequestAddCeremony = null,
   onRequestEditCeremony = null,
@@ -104,6 +120,19 @@ export default function CeremonyViews({
   const [editingRow, setEditingRowState] = useState(null);
   const editingRowRef = useRef(null);
   const activeCommitRef = useRef(null);
+  const mobileCenterHandlerRef = useRef(null);
+
+  useEffect(() => {
+    if (!mobileCenterActionRef || !isMobile) return undefined;
+    mobileCenterActionRef.current = () => {
+      if (typeof mobileCenterHandlerRef.current === 'function') {
+        mobileCenterHandlerRef.current();
+      }
+    };
+    return () => {
+      if (mobileCenterActionRef.current) mobileCenterActionRef.current = null;
+    };
+  }, [mobileCenterActionRef, isMobile]);
 
   const setEditingRow = (nextOrUpdater) => {
     if (typeof nextOrUpdater === 'function') {
@@ -152,7 +181,7 @@ export default function CeremonyViews({
         };
   };
 
-  const renderRowSaveCancel = (onCommit) => (
+  const renderRowSaveCancel = (onCommit, onDelete = null) => (
     <div className="oa-row-edit-actions oa-no-print">
       <button
         type="button"
@@ -176,6 +205,19 @@ export default function CeremonyViews({
       >
         ✕
       </button>
+      {isMobile && !isHistoricalLocked && onDelete && (
+        <button
+          type="button"
+          className="oa-row-trash-btn"
+          title="លុបជួរនេះ"
+          onClick={(e) => {
+            e.stopPropagation();
+            onDelete();
+          }}
+        >
+          🗑️
+        </button>
+      )}
     </div>
   );
 
@@ -530,8 +572,18 @@ export default function CeremonyViews({
       </div>
     );
 
+    // Mobile Smart Center Button: Scan & add donors directly into active Pchum Ben shift
+    mobileCenterHandlerRef.current = () => {
+      if (isHistoricalLocked) return;
+      if (editingRow) commitPbRow(editingRow);
+      if (docMode !== 'shift_donors') {
+        switchPbDocMode('shift_donors');
+      }
+      setAddDonorModal({ ceremony: 'pchum_ben', initialName: '' });
+    };
+
     const pbLeftEdgeTabs =
-      isHistoricalLocked || docMode !== 'shift_donors' ? null : (
+      isMobile || isHistoricalLocked || docMode !== 'shift_donors' ? null : (
         <div className="oa-paper-edge-stack">
           <button
             type="button"
@@ -558,7 +610,11 @@ export default function CeremonyViews({
         bucketIcon="🌾"
         bucketUnitLabel="វេន"
         totalBucketsCount={shiftKeys.length}
-        placeholder="ស្វែងរកឈ្មោះសប្បុរសជនគ្រប់វេន (ស្គាល់សំឡេង ភ/ផ/ព/ប, ន/ណ, ល/ឡ...)"
+        placeholder={
+          isMobile
+            ? 'ស្វែងរកឈ្មោះសប្បុរសជន...'
+            : 'ស្វែងរកឈ្មោះសប្បុរសជនគ្រប់វេន (ស្គាល់សំឡេង ភ/ផ/ព/ប, ន/ណ, ល/ឡ...)'
+        }
         onSelectResult={(item) => {
           if (editingRow) commitPbRow(editingRow);
           mutateAppState((d) => {
@@ -636,11 +692,75 @@ export default function CeremonyViews({
             ? `របាយការណ៍សង្ខេបប្រាក់ចំណូលបុណ្យកាន់បិណ្ឌ និងភ្ជុំបិណ្ឌ ឆ្នាំ${activeYearKh}`
             : `បញ្ជីបេឡាបច្ច័យកសាងបុណ្យភ្ជុំបិណ្ឌ ${activeShiftKey} ឆ្នាំ${activeYearKh}`;
 
+    const pbMobileSubModeBar = !isMobile ? null : (
+      <div className="oa-m-seg-control oa-m-seg-2" role="tablist" aria-label="ប្ដូរទម្រង់បុណ្យភ្ជុំបិណ្ឌ">
+        {isBelaScope ? (
+          <>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={docMode === 'bela_summary'}
+              className={`oa-m-seg-btn ${docMode === 'bela_summary' ? 'oa-is-active' : ''}`}
+              onClick={(e) => {
+                e.stopPropagation();
+                switchPbDocMode('bela_summary');
+              }}
+            >
+              <ClipboardList size={14} strokeWidth={2.2} />
+              <span>បញ្ជី ១៥ វេន</span>
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={docMode === 'year_comparison'}
+              className={`oa-m-seg-btn ${docMode === 'year_comparison' ? 'oa-is-active' : ''}`}
+              onClick={(e) => {
+                e.stopPropagation();
+                switchPbDocMode('year_comparison');
+              }}
+            >
+              <TrendingUp size={14} strokeWidth={2.2} />
+              <span>កើន/ថយ</span>
+            </button>
+          </>
+        ) : (
+          <>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={docMode === 'shift_donors'}
+              className={`oa-m-seg-btn ${docMode === 'shift_donors' ? 'oa-is-active' : ''}`}
+              onClick={(e) => {
+                e.stopPropagation();
+                switchPbDocMode('shift_donors');
+              }}
+            >
+              <ClipboardList size={14} strokeWidth={2.2} />
+              <span>បញ្ជីសប្បុរសជន</span>
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={docMode === 'announcement_card'}
+              className={`oa-m-seg-btn ${docMode === 'announcement_card' ? 'oa-is-active' : ''}`}
+              onClick={(e) => {
+                e.stopPropagation();
+                switchPbDocMode('announcement_card');
+              }}
+            >
+              <Megaphone size={14} strokeWidth={2.2} />
+              <span>ប្រាក់ប្រកាស</span>
+            </button>
+          </>
+        )}
+      </div>
+    );
+
     return (
       <div
         className="oa-split-layout oa-paper-only"
         onClick={() => {
-          if (editingRow) commitPbRow(editingRow);
+          if (!isMobile && editingRow) commitPbRow(editingRow);
         }}
       >
         <A4SheetScaler
@@ -652,6 +772,7 @@ export default function CeremonyViews({
           paperLeftControl={pbLeftEdgeTabs}
           paperLeftVariant="tabs"
           paperSideControl={pbRightEdgeTabs}
+          mobileSubModeBar={pbMobileSubModeBar}
         >
           <WatKhemavanHeader
             leftLines={['វត្តខេមវ័ន បឹងស្នាយ', 'សង្កាត់សំបួរមាស ក្រុងកំពង់ចាម ខេត្តកំពង់ចាម']}
@@ -694,7 +815,8 @@ export default function CeremonyViews({
                 </thead>
                 <tbody>
                   {(pb.belaRows || []).map((r, i) => {
-                    const isEditing = editingRow?.kind === 'pb_bela' && editingRow.id === r.id;
+                    const isEditing =
+                      !isMobile && editingRow?.kind === 'pb_bela' && editingRow.id === r.id;
                     const rowR =
                       (Number(r.kasangRiel) || 0) +
                       (Number(r.bangsukolRiel) || 0) +
@@ -918,7 +1040,8 @@ export default function CeremonyViews({
                 </thead>
                 <tbody>
                   {currentShiftDonors.map((d, idx) => {
-                    const isEditing = editingRow?.kind === 'pb_donor' && editingRow.id === d.id;
+                    const isEditing =
+                      !isMobile && editingRow?.kind === 'pb_donor' && editingRow.id === d.id;
                     const isHighlighted = highlightedDonorId === d.id;
                     if (isEditing) {
                       return (
@@ -972,7 +1095,10 @@ export default function CeremonyViews({
                               onChange={(val) => updateRowDraft({ note: val })}
                               onKeyDown={handlePbKeyDown}
                             />
-                            {renderRowSaveCancel(() => commitPbRow())}
+                            {renderRowSaveCancel(
+                              () => commitPbRow(),
+                              () => handleDeletePbDonor(d.id)
+                            )}
                           </td>
                         </tr>
                       );
@@ -1333,6 +1459,126 @@ export default function CeremonyViews({
           supportQr={false}
           onSubmitDonorBatch={handleSubmitPbDonorBatch}
         />
+
+        {isMobile && editingRow?.kind === 'pb_donor' && (
+          <MobileBottomSheetEditor
+            isOpen
+            title="កែឈ្មោះសប្បុរសជន"
+            subtitle={`បុណ្យភ្ជុំបិណ្ឌ • ${activeShiftKey}`}
+            icon={<Pencil size={16} strokeWidth={2.2} />}
+            onClose={cancelEditingRow}
+            onSave={() => commitPbRow()}
+            onDelete={() => handleDeletePbDonor(editingRow.id)}
+          >
+            <MobileSheetTextInput
+              label="ឈ្មោះសប្បុរសជន"
+              value={editingRow.draft.name}
+              placeholder="ឈ្មោះសប្បុរសជន..."
+              autoFocus={editingRow.focusField === 'name'}
+              onChange={(val) => updateRowDraft({ name: val })}
+            />
+            <div className="oa-mbs-grid-2">
+              <MobileSheetMoneyInput
+                label="ប្រាក់រៀល (៛)"
+                value={editingRow.draft.amountRiel}
+                currency="៛"
+                autoFocus={editingRow.focusField === 'amountRiel'}
+                onChangeRaw={(raw) => updateRowDraft({ amountRiel: raw })}
+              />
+              <MobileSheetMoneyInput
+                label="ប្រាក់ដុល្លារ ($)"
+                allowDecimal
+                value={editingRow.draft.amountUsd}
+                currency="$"
+                autoFocus={editingRow.focusField === 'amountUsd'}
+                onChangeRaw={(raw) => updateRowDraft({ amountUsd: raw })}
+              />
+            </div>
+            <MobileSheetTextInput
+              label="សម្គាល់"
+              value={editingRow.draft.note}
+              placeholder="សម្គាល់..."
+              autoFocus={editingRow.focusField === 'note'}
+              onChange={(val) => updateRowDraft({ note: val })}
+            />
+          </MobileBottomSheetEditor>
+        )}
+
+        {isMobile && editingRow?.kind === 'pb_bela' && (
+          <MobileBottomSheetEditor
+            isOpen
+            title="កែបញ្ជីបេឡាភ្ជុំបិណ្ឌ"
+            subtitle={editingRow.draft.shiftLabel || 'បញ្ជី ១៥ វេន'}
+            icon={<Pencil size={16} strokeWidth={2.2} />}
+            onClose={cancelEditingRow}
+            onSave={() => commitPbRow()}
+          >
+            <MobileSheetTextInput
+              label="ឈ្មោះវេន"
+              value={editingRow.draft.shiftLabel}
+              onChange={(val) => updateRowDraft({ shiftLabel: val })}
+            />
+            <div className="oa-mbs-grid-2">
+              <MobileSheetMoneyInput
+                label="កសាង (រៀល)"
+                value={editingRow.draft.kasangRiel}
+                currency="៛"
+                onChangeRaw={(raw) => updateRowDraft({ kasangRiel: raw })}
+              />
+              <MobileSheetMoneyInput
+                label="កសាង ($)"
+                allowDecimal
+                value={editingRow.draft.kasangUsd}
+                currency="$"
+                onChangeRaw={(raw) => updateRowDraft({ kasangUsd: raw })}
+              />
+            </div>
+            <div className="oa-mbs-grid-2">
+              <MobileSheetMoneyInput
+                label="បង្សុកូល (រៀល)"
+                value={editingRow.draft.bangsukolRiel}
+                currency="៛"
+                onChangeRaw={(raw) => updateRowDraft({ bangsukolRiel: raw })}
+              />
+              <MobileSheetMoneyInput
+                label="បង្សុកូល ($)"
+                allowDecimal
+                value={editingRow.draft.bangsukolUsd}
+                currency="$"
+                onChangeRaw={(raw) => updateRowDraft({ bangsukolUsd: raw })}
+              />
+            </div>
+            <div className="oa-mbs-grid-2">
+              <MobileSheetMoneyInput
+                label="ពូនភ្នំខ្សាច់ (រៀល)"
+                value={editingRow.draft.phnomKhsachRiel}
+                currency="៛"
+                onChangeRaw={(raw) => updateRowDraft({ phnomKhsachRiel: raw })}
+              />
+              <MobileSheetMoneyInput
+                label="ពូនភ្នំខ្សាច់ ($)"
+                allowDecimal
+                value={editingRow.draft.phnomKhsachUsd}
+                currency="$"
+                onChangeRaw={(raw) => updateRowDraft({ phnomKhsachUsd: raw })}
+              />
+            </div>
+            <div className="oa-mbs-grid-2">
+              <MobileSheetMoneyInput
+                label="វិទ្យុ (រៀល)"
+                value={editingRow.draft.radioRiel}
+                currency="៛"
+                onChangeRaw={(raw) => updateRowDraft({ radioRiel: raw })}
+              />
+              <MobileSheetMoneyInput
+                label="បាយបត្តបូរ (រៀល)"
+                value={editingRow.draft.bayBattaboRiel}
+                currency="៛"
+                onChangeRaw={(raw) => updateRowDraft({ bayBattaboRiel: raw })}
+              />
+            </div>
+          </MobileBottomSheetEditor>
+        )}
       </div>
     );
   }
@@ -1439,11 +1685,24 @@ export default function CeremonyViews({
           item.note = draft.note.trim();
         });
       } else if (kind === 'kt_req') {
+        const cleanName = draft.name.trim();
+        const cleanQty = draft.qty.trim();
+        if (target.isNew && !cleanName && !cleanQty) {
+          setEditingRowState(null);
+          return false;
+        }
         mutateAppState((d) => {
-          const req = (d.ceremonies.kathin.requisites || []).find((x) => x.id === id);
+          if (!Array.isArray(d.ceremonies.kathin.requisites)) {
+            d.ceremonies.kathin.requisites = [];
+          }
+          let req = d.ceremonies.kathin.requisites.find((x) => x.id === id);
+          if (!req && target.isNew) {
+            req = { id, name: '', qty: '' };
+            d.ceremonies.kathin.requisites.push(req);
+          }
           if (!req) return;
-          req.name = draft.name.trim();
-          req.qty = draft.qty.trim();
+          req.name = cleanName;
+          req.qty = cleanQty;
         });
       }
       setEditingRowState(null);
@@ -1553,6 +1812,16 @@ export default function CeremonyViews({
       if (isHistoricalLocked) return;
       if (editingRow) commitKtRow(editingRow);
       const newId = `req-${Date.now()}`;
+      if (isMobile) {
+        setEditingRow({
+          kind: 'kt_req',
+          id: newId,
+          isNew: true,
+          focusField: 'name',
+          draft: { name: '', qty: '' }
+        });
+        return;
+      }
       mutateAppState((d) => {
         if (!d.ceremonies.kathin.requisites) d.ceremonies.kathin.requisites = [];
         d.ceremonies.kathin.requisites.push({ id: newId, name: '', qty: '' });
@@ -1620,8 +1889,22 @@ export default function CeremonyViews({
       </div>
     );
 
+    // Mobile Smart Center Button: Add row in Monk Requisites, or Scan donors directly into active Kathin group
+    mobileCenterHandlerRef.current = () => {
+      if (isHistoricalLocked) return;
+      if (docMode === 'monk_requisites') {
+        handleQuickAddKtReq();
+        return;
+      }
+      if (editingRow) commitKtRow(editingRow);
+      if (docMode !== 'donor_list') {
+        switchKtDocMode('donor_list');
+      }
+      setAddDonorModal({ ceremony: 'kathin', initialName: '' });
+    };
+
     const ktLeftEdgeTabs =
-      isHistoricalLocked || docMode === 'summary_all' ? null : (
+      isMobile || isHistoricalLocked || docMode === 'summary_all' ? null : (
         <div className="oa-paper-edge-stack">
           {docMode === 'donor_list' ? (
             <button
@@ -1663,7 +1946,11 @@ export default function CeremonyViews({
         bucketIcon="☸️"
         bucketUnitLabel="ក្រុម"
         totalBucketsCount={groupKeys.length}
-        placeholder="ស្វែងរកឈ្មោះសប្បុរសជនកឋិនគ្រប់ក្រុម (ស្គាល់សំឡេង ភ/ផ/ព/ប, ន/ណ, ល/ឡ...)"
+        placeholder={
+          isMobile
+            ? 'ស្វែងរកឈ្មោះសប្បុរសជនកឋិន...'
+            : 'ស្វែងរកឈ្មោះសប្បុរសជនកឋិនគ្រប់ក្រុម (ស្គាល់សំឡេង ភ/ផ/ព/ប, ន/ណ, ល/ឡ...)'
+        }
         onSelectResult={(item) => {
           if (editingRow) commitKtRow(editingRow);
           mutateAppState((d) => {
@@ -1804,11 +2091,47 @@ export default function CeremonyViews({
           : currentGroup.title?.trim() ||
             `បញ្ជីសប្បុរសជនបុណ្យកឋិនទាន ${activeGroupKey} ឆ្នាំ${activeYearKh}`;
 
+    const ktMobileSubModeBar = !isMobile ? null : (
+      <div className="oa-m-seg-control oa-m-seg-2" role="tablist" aria-label="ប្ដូរទម្រង់បុណ្យកឋិនទាន">
+        <button
+          type="button"
+          role="tab"
+          aria-selected={docMode !== 'monk_requisites'}
+          className={`oa-m-seg-btn ${docMode !== 'monk_requisites' ? 'oa-is-active' : ''}`}
+          onClick={(e) => {
+            e.stopPropagation();
+            if (docMode === 'monk_requisites') {
+              switchKtDocMode(ktRequisitesReturnMode || 'summary_all');
+            }
+          }}
+        >
+          <ClipboardList size={14} strokeWidth={2.2} />
+          <span>បញ្ជីកឋិន</span>
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={docMode === 'monk_requisites'}
+          className={`oa-m-seg-btn ${docMode === 'monk_requisites' ? 'oa-is-active' : ''}`}
+          onClick={(e) => {
+            e.stopPropagation();
+            if (docMode !== 'monk_requisites') {
+              setKtRequisitesReturnMode(docMode);
+              switchKtDocMode('monk_requisites');
+            }
+          }}
+        >
+          <Package size={14} strokeWidth={2.2} />
+          <span>បរិក្ខារព្រះសង្ឃ</span>
+        </button>
+      </div>
+    );
+
     return (
       <div
         className="oa-split-layout oa-paper-only"
         onClick={() => {
-          if (editingRow) commitKtRow(editingRow);
+          if (!isMobile && editingRow) commitKtRow(editingRow);
         }}
       >
         <A4SheetScaler
@@ -1820,6 +2143,7 @@ export default function CeremonyViews({
           paperLeftControl={ktLeftEdgeTabs}
           paperLeftVariant="tabs"
           paperSideControl={ktRightEdgeTabs}
+          mobileSubModeBar={ktMobileSubModeBar}
         >
           <WatKhemavanHeader
             leftLines={['វត្តខេមវ័ន បឹងស្នាយ', 'សង្កាត់សំបួរមាស ក្រុងកំពង់ចាម ខេត្តកំពង់ចាម']}
@@ -1858,7 +2182,8 @@ export default function CeremonyViews({
                 </thead>
                 <tbody>
                   {(kt.summary2026 || []).map((row, idx) => {
-                    const isEditing = editingRow?.kind === 'kt_summary' && editingRow.id === row.id;
+                    const isEditing =
+                      !isMobile && editingRow?.kind === 'kt_summary' && editingRow.id === row.id;
                     const liveTotR = (Number(row.cashRiel) || 0) + (Number(row.qrRiel) || 0);
                     const liveTotU = Number(
                       ((Number(row.cashUsd) || 0) + (Number(row.qrUsd) || 0)).toFixed(2)
@@ -2069,7 +2394,8 @@ export default function CeremonyViews({
                 </thead>
                 <tbody>
                   {currentGroupDonors.map((d, idx) => {
-                    const isEditing = editingRow?.kind === 'kt_donor' && editingRow.id === d.id;
+                    const isEditing =
+                      !isMobile && editingRow?.kind === 'kt_donor' && editingRow.id === d.id;
                     const isHighlighted = highlightedDonorId === d.id;
                     if (isEditing) {
                       return (
@@ -2137,7 +2463,10 @@ export default function CeremonyViews({
                               onChange={(val) => updateRowDraft({ note: val })}
                               onKeyDown={handleKtKeyDown}
                             />
-                            {renderRowSaveCancel(() => commitKtRow())}
+                            {renderRowSaveCancel(
+                              () => commitKtRow(),
+                              () => handleDeleteKtDonor(d.id)
+                            )}
                           </td>
                         </tr>
                       );
@@ -2331,7 +2660,8 @@ export default function CeremonyViews({
                 </thead>
                 <tbody>
                   {(kt.requisites || []).map((req, idx) => {
-                    const isEditing = editingRow?.kind === 'kt_req' && editingRow.id === req.id;
+                    const isEditing =
+                      !isMobile && editingRow?.kind === 'kt_req' && editingRow.id === req.id;
                     if (isEditing) {
                       return (
                         <tr
@@ -2358,7 +2688,10 @@ export default function CeremonyViews({
                               onChange={(val) => updateRowDraft({ qty: val })}
                               onKeyDown={handleKtKeyDown}
                             />
-                            {renderRowSaveCancel(() => commitKtRow())}
+                            {renderRowSaveCancel(
+                              () => commitKtRow(),
+                              () => handleDeleteKtReq(req.id)
+                            )}
                           </td>
                         </tr>
                       );
@@ -2411,6 +2744,156 @@ export default function CeremonyViews({
           supportQr={true}
           onSubmitDonorBatch={handleSubmitKtDonorBatch}
         />
+
+        {isMobile && editingRow?.kind === 'kt_donor' && (
+          <MobileBottomSheetEditor
+            isOpen
+            title="កែឈ្មោះសប្បុរសជនកឋិន"
+            subtitle={activeGroupKey}
+            icon={<Pencil size={16} strokeWidth={2.2} />}
+            onClose={cancelEditingRow}
+            onSave={() => commitKtRow()}
+            onDelete={() => handleDeleteKtDonor(editingRow.id)}
+          >
+            <MobileSheetTextInput
+              label="ឈ្មោះសប្បុរសជន"
+              value={editingRow.draft.name}
+              placeholder="ឈ្មោះសប្បុរសជន..."
+              autoFocus={editingRow.focusField === 'name'}
+              onChange={(val) => updateRowDraft({ name: val })}
+            />
+            <div className="oa-mbs-grid-2">
+              <MobileSheetMoneyInput
+                label="សាច់ប្រាក់ (រៀល)"
+                value={editingRow.draft.cashRiel}
+                currency="៛"
+                autoFocus={editingRow.focusField === 'cashRiel'}
+                onChangeRaw={(raw) => updateRowDraft({ cashRiel: raw })}
+              />
+              <MobileSheetMoneyInput
+                label="សាច់ប្រាក់ ($)"
+                allowDecimal
+                value={editingRow.draft.cashUsd}
+                currency="$"
+                autoFocus={editingRow.focusField === 'cashUsd'}
+                onChangeRaw={(raw) => updateRowDraft({ cashUsd: raw })}
+              />
+            </div>
+            <div className="oa-mbs-grid-2">
+              <MobileSheetMoneyInput
+                label="តាម QR (រៀល)"
+                value={editingRow.draft.qrRiel}
+                currency="៛"
+                autoFocus={editingRow.focusField === 'qrRiel'}
+                onChangeRaw={(raw) => updateRowDraft({ qrRiel: raw })}
+              />
+              <MobileSheetMoneyInput
+                label="តាម QR ($)"
+                allowDecimal
+                value={editingRow.draft.qrUsd}
+                currency="$"
+                autoFocus={editingRow.focusField === 'qrUsd'}
+                onChangeRaw={(raw) => updateRowDraft({ qrUsd: raw })}
+              />
+            </div>
+            <MobileSheetTextInput
+              label="ផ្សេងៗ (សម្គាល់)"
+              value={editingRow.draft.note}
+              placeholder="ផ្សេងៗ..."
+              autoFocus={editingRow.focusField === 'note'}
+              onChange={(val) => updateRowDraft({ note: val })}
+            />
+          </MobileBottomSheetEditor>
+        )}
+
+        {isMobile && editingRow?.kind === 'kt_summary' && (
+          <MobileBottomSheetEditor
+            isOpen
+            title="កែបញ្ជីសរុបកឋិនទាន"
+            subtitle={editingRow.draft.title || 'បញ្ជីសរុប'}
+            icon={<Pencil size={16} strokeWidth={2.2} />}
+            onClose={cancelEditingRow}
+            onSave={() => commitKtRow()}
+          >
+            <MobileSheetTextInput
+              label="ឈ្មោះក្រុម / កន្លែងទទួល"
+              value={editingRow.draft.title}
+              autoFocus={editingRow.focusField === 'title'}
+              onChange={(val) => updateRowDraft({ title: val })}
+            />
+            <div className="oa-mbs-grid-2">
+              <MobileSheetMoneyInput
+                label="សាច់ប្រាក់ (រៀល)"
+                value={editingRow.draft.cashRiel}
+                currency="៛"
+                onChangeRaw={(raw) => updateRowDraft({ cashRiel: raw })}
+              />
+              <MobileSheetMoneyInput
+                label="សាច់ប្រាក់ ($)"
+                allowDecimal
+                value={editingRow.draft.cashUsd}
+                currency="$"
+                onChangeRaw={(raw) => updateRowDraft({ cashUsd: raw })}
+              />
+            </div>
+            <div className="oa-mbs-grid-2">
+              <MobileSheetMoneyInput
+                label="តាម QR (រៀល)"
+                value={editingRow.draft.qrRiel}
+                currency="៛"
+                onChangeRaw={(raw) => updateRowDraft({ qrRiel: raw })}
+              />
+              <MobileSheetMoneyInput
+                label="តាម QR ($)"
+                allowDecimal
+                value={editingRow.draft.qrUsd}
+                currency="$"
+                onChangeRaw={(raw) => updateRowDraft({ qrUsd: raw })}
+              />
+            </div>
+          </MobileBottomSheetEditor>
+        )}
+
+        {isMobile && editingRow?.kind === 'kt_req' && (
+          <MobileBottomSheetEditor
+            isOpen
+            title={editingRow.isNew ? 'បន្ថែមបរិក្ខារព្រះសង្ឃ' : 'កែបរិក្ខារព្រះសង្ឃ'}
+            subtitle="បុណ្យកឋិនទាន"
+            icon={
+              editingRow.isNew ? (
+                <PlusCircle size={18} strokeWidth={2.2} />
+              ) : (
+                <Pencil size={16} strokeWidth={2.2} />
+              )
+            }
+            onClose={cancelEditingRow}
+            onSave={() => commitKtRow()}
+            onSaveAndContinue={
+              editingRow.isNew
+                ? () => {
+                    commitKtRow();
+                    setTimeout(() => handleQuickAddKtReq(), 0);
+                  }
+                : null
+            }
+            onDelete={!editingRow.isNew ? () => handleDeleteKtReq(editingRow.id) : null}
+          >
+            <MobileSheetTextInput
+              label="ឈ្មោះបរិក្ខារ"
+              value={editingRow.draft.name}
+              placeholder="ឧ. ត្រៃចីវរ, បាត្រ, ឆ័ត្រ..."
+              autoFocus={editingRow.isNew || editingRow.focusField === 'name'}
+              onChange={(val) => updateRowDraft({ name: val })}
+            />
+            <MobileSheetTextInput
+              label="ចំនួន"
+              value={editingRow.draft.qty}
+              placeholder="ឧ. ១០ ត្រៃ"
+              autoFocus={!editingRow.isNew && editingRow.focusField === 'qty'}
+              onChange={(val) => updateRowDraft({ qty: val })}
+            />
+          </MobileBottomSheetEditor>
+        )}
 
         {showAddKtGroupModal &&
           typeof document !== 'undefined' &&
@@ -2681,7 +3164,11 @@ export default function CeremonyViews({
       bucketIcon={ceremonyIcon}
       bucketUnitLabel="បញ្ជី"
       totalBucketsCount={1}
-      placeholder={`ស្វែងរកឈ្មោះក្នុង${ceremonyShortTitle} (ស្គាល់សំឡេង ភ/ផ/ព/ប, ន/ណ, ល/ឡ...)`}
+      placeholder={
+        isMobile
+          ? 'ស្វែងរកឈ្មោះសប្បុរសជន...'
+          : `ស្វែងរកឈ្មោះក្នុង${ceremonyShortTitle} (ស្គាល់សំឡេង ភ/ផ/ព/ប, ន/ណ, ល/ឡ...)`
+      }
       onSelectResult={(item) => {
         if (editingRow) commitSimpleRow(editingRow);
         if (isKny && ceremony.docMode === 'comparison_24_25') {
@@ -2699,8 +3186,20 @@ export default function CeremonyViews({
     />
   );
 
+  // Mobile Smart Center Button: Scan & add donors directly into active Ceremony (KNY / Cheng Meng / Custom)
+  mobileCenterHandlerRef.current = () => {
+    if (isHistoricalLocked) return;
+    if (editingRow) commitSimpleRow(editingRow);
+    if (isKny && ceremony.docMode === 'comparison_24_25') {
+      mutateAppState((d) => {
+        d.ceremonies.khmer_new_year.docMode = 'bela_all';
+      });
+    }
+    setAddDonorModal({ ceremony: ceremonyKey, initialName: '' });
+  };
+
   const simpleLeftEdgeTabs =
-    isHistoricalLocked || (isKny && ceremony.docMode === 'comparison_24_25') ? null : (
+    isMobile || isHistoricalLocked || (isKny && ceremony.docMode === 'comparison_24_25') ? null : (
       <div className="oa-paper-edge-stack">
         <button
           type="button"
@@ -2766,11 +3265,48 @@ export default function CeremonyViews({
             : ` ឆ្នាំ${activeYearKh}`
         }`;
 
+  const knyMobileSubModeBar = !isMobile || !isKny ? null : (
+    <div className="oa-m-seg-control oa-m-seg-2" role="tablist" aria-label="ប្ដូរទម្រង់បុណ្យចូលឆ្នាំខ្មែរ">
+      <button
+        type="button"
+        role="tab"
+        aria-selected={ceremony.docMode !== 'comparison_24_25'}
+        className={`oa-m-seg-btn ${ceremony.docMode !== 'comparison_24_25' ? 'oa-is-active' : ''}`}
+        onClick={(e) => {
+          e.stopPropagation();
+          if (editingRow) commitSimpleRow(editingRow);
+          mutateAppState((d) => {
+            d.ceremonies.khmer_new_year.docMode = 'bela_all';
+          });
+        }}
+      >
+        <ClipboardList size={14} strokeWidth={2.2} />
+        <span>បញ្ជីចូលឆ្នាំ</span>
+      </button>
+      <button
+        type="button"
+        role="tab"
+        aria-selected={ceremony.docMode === 'comparison_24_25'}
+        className={`oa-m-seg-btn ${ceremony.docMode === 'comparison_24_25' ? 'oa-is-active' : ''}`}
+        onClick={(e) => {
+          e.stopPropagation();
+          if (editingRow) commitSimpleRow(editingRow);
+          mutateAppState((d) => {
+            d.ceremonies.khmer_new_year.docMode = 'comparison_24_25';
+          });
+        }}
+      >
+        <TrendingUp size={14} strokeWidth={2.2} />
+        <span>កើន/ថយ</span>
+      </button>
+    </div>
+  );
+
   return (
     <div
       className="oa-split-layout oa-paper-only"
       onClick={() => {
-        if (editingRow) commitSimpleRow(editingRow);
+        if (!isMobile && editingRow) commitSimpleRow(editingRow);
       }}
     >
       <A4SheetScaler
@@ -2782,6 +3318,7 @@ export default function CeremonyViews({
         paperLeftControl={simpleLeftEdgeTabs}
         paperLeftVariant="tabs"
         paperSideControl={simpleRightEdgeTabs}
+        mobileSubModeBar={knyMobileSubModeBar}
       >
         <WatKhemavanHeader
           leftLines={['វត្តខេមវ័ន បឹងស្នាយ', 'សង្កាត់សំបួរមាស ក្រុងកំពង់ចាម ខេត្តកំពង់ចាម']}
@@ -2871,7 +3408,9 @@ export default function CeremonyViews({
               })().map((item, idx) => {
                 const isInc = item.type === 'income';
                 const isEditing =
-                  editingRow?.kind === 'simple_item' && editingRow.id === item.id;
+                  !isMobile &&
+                  editingRow?.kind === 'simple_item' &&
+                  editingRow.id === item.id;
                 const isHighlighted = highlightedDonorId === item.id;
 
                 if (isEditing) {
@@ -2953,7 +3492,10 @@ export default function CeremonyViews({
                       </td>
                       <td className="oa-row-action-cell" style={{ textAlign: 'right', color: '#6b7280' }}>
                         <span>{item.runningUsd !== 0 ? formatUsd(item.runningUsd) : ''}</span>
-                        {renderRowSaveCancel(() => commitSimpleRow())}
+                        {renderRowSaveCancel(
+                          () => commitSimpleRow(),
+                          () => handleDeleteSimple(item.id)
+                        )}
                       </td>
                     </tr>
                   );
@@ -3182,6 +3724,115 @@ export default function CeremonyViews({
         supportTypeToggle={true}
         onSubmitDonorBatch={handleSubmitSimpleDonorBatch}
       />
+
+      {isMobile && editingRow?.kind === 'simple_item' && (() => {
+        const d = editingRow.draft;
+        const hasInc =
+          parseLiveCommaNumber(d.incomeRiel, false) > 0 ||
+          parseLiveCommaNumber(d.incomeUsd, true) > 0;
+        const hasExp =
+          parseLiveCommaNumber(d.expenseRiel, false) > 0 ||
+          parseLiveCommaNumber(d.expenseUsd, true) > 0;
+        const activeType = hasInc ? 'income' : hasExp ? 'expense' : d.type === 'expense' ? 'expense' : 'income';
+        const activeRiel = activeType === 'income' ? d.incomeRiel : d.expenseRiel;
+        const activeUsd = activeType === 'income' ? d.incomeUsd : d.expenseUsd;
+
+        const switchSimpleType = (nextType) => {
+          if (nextType === activeType) return;
+          if (nextType === 'income') {
+            updateRowDraft({
+              type: 'income',
+              incomeRiel: activeRiel,
+              incomeUsd: activeUsd,
+              expenseRiel: '',
+              expenseUsd: ''
+            });
+          } else {
+            updateRowDraft({
+              type: 'expense',
+              expenseRiel: activeRiel,
+              expenseUsd: activeUsd,
+              incomeRiel: '',
+              incomeUsd: ''
+            });
+          }
+        };
+
+        return (
+          <MobileBottomSheetEditor
+            isOpen
+            title="កែបញ្ជីពិធីបុណ្យ"
+            subtitle={ceremonyShortTitle}
+            icon={<Pencil size={16} strokeWidth={2.2} />}
+            onClose={cancelEditingRow}
+            onSave={() => commitSimpleRow()}
+            onDelete={() => handleDeleteSimple(editingRow.id)}
+          >
+            <MobileSheetSegment
+              label="ប្រភេទ"
+              value={activeType}
+              onChange={switchSimpleType}
+              options={[
+                {
+                  value: 'income',
+                  label: 'ចំណូល',
+                  tone: 'income',
+                  icon: <ArrowDownLeft size={15} strokeWidth={2.5} />
+                },
+                {
+                  value: 'expense',
+                  label: 'ចំណាយ',
+                  tone: 'expense',
+                  icon: <ArrowUpRight size={15} strokeWidth={2.5} />
+                }
+              ]}
+            />
+            <MobileSheetTextInput
+              label="បរិយាយ / ឈ្មោះសប្បុរសជន"
+              value={d.description}
+              placeholder="វាយបរិយាយ..."
+              autoFocus={editingRow.focusField === 'description'}
+              onChange={(val) => updateRowDraft({ description: val })}
+            />
+            <div className="oa-mbs-grid-2">
+              <MobileSheetMoneyInput
+                label="ទឹកប្រាក់ (រៀល)"
+                value={activeRiel}
+                currency="៛"
+                autoFocus={editingRow.focusField === 'incomeRiel' || editingRow.focusField === 'expenseRiel'}
+                onChangeRaw={(raw) =>
+                  updateRowDraft(
+                    activeType === 'income'
+                      ? { type: 'income', incomeRiel: raw, expenseRiel: '' }
+                      : { type: 'expense', expenseRiel: raw, incomeRiel: '' }
+                  )
+                }
+              />
+              <MobileSheetMoneyInput
+                label="ទឹកប្រាក់ (ដុល្លារ)"
+                allowDecimal
+                value={activeUsd}
+                currency="$"
+                autoFocus={editingRow.focusField === 'incomeUsd' || editingRow.focusField === 'expenseUsd'}
+                onChangeRaw={(raw) =>
+                  updateRowDraft(
+                    activeType === 'income'
+                      ? { type: 'income', incomeUsd: raw, expenseUsd: '' }
+                      : { type: 'expense', expenseUsd: raw, incomeUsd: '' }
+                  )
+                }
+              />
+            </div>
+            <MobileSheetTextInput
+              label="ថ្ងៃ.ខែ.ឆ្នាំ"
+              value={d.date}
+              placeholder={getTodayDDMMYYYY()}
+              autoFocus={editingRow.focusField === 'date'}
+              onChange={(val) => updateRowDraft({ date: val })}
+            />
+          </MobileBottomSheetEditor>
+        );
+      })()}
     </div>
   );
 }

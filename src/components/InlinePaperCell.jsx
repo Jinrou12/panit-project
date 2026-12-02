@@ -1,6 +1,11 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { Pencil } from 'lucide-react';
 import KhmerJustifiedText from './KhmerJustifiedText';
 import KhmerRichTextarea from './KhmerRichTextarea';
+import MobileBottomSheetEditor, {
+  MobileSheetMoneyInput,
+  MobileSheetTextInput
+} from './MobileBottomSheetEditor';
 import { registerInlineEditFlusher } from '../utils/inlineEditGuard';
 
 const KHMER_TO_ASCII = {
@@ -241,7 +246,7 @@ export function InlinePaperRichBlock({
     };
   }, []);
 
-  if (editing) {
+  if (editing && !isMobile) {
     return (
       <div
         className="oa-inline-rich-editor-box oa-no-print"
@@ -288,19 +293,41 @@ export function InlinePaperRichBlock({
         };
 
   return (
-    <div
-      {...triggerProps}
-      className={!disabled ? 'oa-inline-editable-block' : ''}
-      title={
-        disabled
-          ? undefined
-          : isMobile
-            ? 'ចុចដើម្បីកែកថាខណ្ឌ'
-            : 'Double-Click ដើម្បីកែកថាខណ្ឌ (គាំទ្រអក្សរដិត/មូល)'
-      }
-    >
-      <KhmerJustifiedText text={text} noIndent={noIndent} />
-    </div>
+    <>
+      <div
+        {...triggerProps}
+        className={`${!disabled ? 'oa-inline-editable-block' : ''} ${
+          editing && isMobile ? 'oa-m-cell-selected' : ''
+        }`.trim()}
+        title={
+          disabled
+            ? undefined
+            : isMobile
+              ? 'ចុចដើម្បីកែកថាខណ្ឌ'
+              : 'Double-Click ដើម្បីកែកថាខណ្ឌ (គាំទ្រអក្សរដិត/មូល)'
+        }
+      >
+        <KhmerJustifiedText text={text} noIndent={noIndent} />
+      </div>
+
+      {editing && isMobile && (
+        <MobileBottomSheetEditor
+          isOpen
+          title={label || 'កែខ្លឹមសារកថាខណ្ឌ'}
+          subtitle="គាំទ្រអក្សរដិត (B) និងអក្សរមូល"
+          icon={<Pencil size={16} strokeWidth={2.2} />}
+          onClose={cancel}
+          onSave={commit}
+        >
+          <KhmerRichTextarea
+            label=""
+            value={draft}
+            onChange={updateDraft}
+            disabled={disabled}
+          />
+        </MobileBottomSheetEditor>
+      )}
+    </>
   );
 }
 
@@ -538,7 +565,7 @@ export default function InlinePaperCell({
     }
   };
 
-  if (editing) {
+  if (editing && !isMobile) {
     if (numeric) {
       return (
         <span data-oa-active-edit="true" onBlur={commit}>
@@ -604,23 +631,63 @@ export default function InlinePaperCell({
         };
 
   return (
-    <Tag
-      {...triggerProps}
-      className={`${!disabled ? 'oa-inline-editable-cell' : ''} ${className}`.trim()}
-      title={
-        disabled
-          ? undefined
-          : isMobile
-            ? 'ចុចដើម្បីកែផ្ទាល់'
-            : 'Double-Click ដើម្បីកែផ្ទាល់'
-      }
-      style={style}
-    >
-      {display !== undefined && display !== null && display !== '' ? (
-        display
-      ) : (
-        <span className="oa-inline-empty-placeholder oa-no-print">{placeholder || '\u00A0'}</span>
+    <>
+      <Tag
+        {...triggerProps}
+        className={`${!disabled ? 'oa-inline-editable-cell' : ''} ${
+          editing && isMobile ? 'oa-m-cell-selected' : ''
+        } ${className}`.trim()}
+        title={
+          disabled
+            ? undefined
+            : isMobile
+              ? 'ចុចដើម្បីកែផ្ទាល់'
+              : 'Double-Click ដើម្បីកែផ្ទាល់'
+        }
+        style={style}
+      >
+        {display !== undefined && display !== null && display !== '' ? (
+          display
+        ) : (
+          <span className="oa-inline-empty-placeholder oa-no-print">{placeholder || '\u00A0'}</span>
+        )}
+      </Tag>
+
+      {editing && isMobile && (
+        <MobileBottomSheetEditor
+          isOpen
+          title={placeholder ? `កែ — ${placeholder}` : 'កែខ្លឹមសារ'}
+          icon={<Pencil size={16} strokeWidth={2.2} />}
+          onClose={cancel}
+          onSave={commit}
+        >
+          {numeric ? (
+            <MobileSheetMoneyInput
+              label={placeholder || 'ចំនួន'}
+              value={draft}
+              allowDecimal={allowDecimal}
+              currency=""
+              placeholder={placeholder || '0'}
+              autoFocus
+              onChangeRaw={setDraftSynced}
+              onEnter={commit}
+            />
+          ) : (
+            <MobileSheetTextInput
+              label={placeholder || 'ខ្លឹមសារ'}
+              value={draft}
+              placeholder={placeholder || 'វាយខ្លឹមសារ...'}
+              autoFocus
+              onChange={(val) => {
+                const next = autoCommaText ? formatLiveCurrencyTextCommas(val) : val;
+                setDraftSynced(next);
+                if (onLiveChange) onLiveChange(next);
+              }}
+              onEnter={commit}
+            />
+          )}
+        </MobileBottomSheetEditor>
       )}
-    </Tag>
+    </>
   );
 }

@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import A4SheetScaler, { WatKhemavanHeader } from './A4SheetScaler';
 import InlinePaperCell, { InlinePaperRichBlock } from './InlinePaperCell';
 import {
@@ -22,7 +22,8 @@ export default function AdminLetterViews({
   activeSubTab,
   appState,
   mutateAppState,
-  isMobile = false
+  isMobile = false,
+  mobileCenterActionRef = null
 }) {
   const { adminLetters, isHistoricalLocked, activeYear } = appState;
   const allRecords = Array.isArray(adminLetters?.records) ? adminLetters.records : [];
@@ -86,6 +87,28 @@ export default function AdminLetterViews({
       d.adminLetters[letterType] = JSON.parse(JSON.stringify(blankDoc));
     });
   };
+
+  // Mobile Smart Center Button: Create a new blank sheet directly for the currently opened Admin Letter type
+  const adminMobileActionRef = useRef(null);
+  adminMobileActionRef.current = () => {
+    const targetType =
+      activeSubTab === 'general_request' || activeSubTab === 'monk_disrobe'
+        ? activeSubTab
+        : 'transfer_authority';
+    handleAddNewPaper(targetType);
+  };
+
+  useEffect(() => {
+    if (!mobileCenterActionRef || !isMobile) return undefined;
+    mobileCenterActionRef.current = () => {
+      if (typeof adminMobileActionRef.current === 'function') {
+        adminMobileActionRef.current();
+      }
+    };
+    return () => {
+      if (mobileCenterActionRef.current) mobileCenterActionRef.current = null;
+    };
+  }, [mobileCenterActionRef, isMobile]);
 
   const handleLogSheetToStats = (letterType, sheetDoc) => {
     if (isHistoricalLocked) return;
@@ -171,56 +194,60 @@ export default function AdminLetterViews({
     </svg>
   );
 
-  const renderLeftBookmarks = (letterType, sheets, activeSheet) => (
-    <div className="oa-bm-stack" role="tablist" aria-label="ស្លាក Bookmark ប្តូរក្រដាស">
-      {!isHistoricalLocked && (
-        <div className="oa-bm-ribbon-wrap oa-bm-wrap-new">
-          <button
-            type="button"
-            className="oa-bm-ribbon-btn oa-bm-btn-new"
-            onClick={(e) => {
-              e.stopPropagation();
-              handleAddNewPaper(letterType);
-            }}
-            title="បង្កើតក្រដាសថ្មីទទេ (ក្រដាសចាស់នៅរក្សាទុកក្នុងស្លាក Bookmark ខាងក្រោម)"
-          >
-            {renderBookmarkSvg(true)}
-            <span className="oa-bm-content">
-              <span className="oa-bm-label">+ ក្រដាសថ្មី</span>
-              <span className="oa-bm-eyelet oa-bm-eyelet-new" aria-hidden="true" />
-            </span>
-          </button>
-        </div>
-      )}
-
-      {sheets.map((sheet, idx) => {
-        const sheetId = sheet._sheetId || `sheet-${letterType}-${idx}`;
-        const isActive = sheetId === activeSheet?._sheetId;
-        const label = getAdminSheetDisplayTitle(letterType, sheet);
-        return (
-          <div key={sheetId} className={`oa-bm-ribbon-wrap ${isActive ? 'oa-is-active' : ''}`}>
+  const renderLeftBookmarks = (letterType, sheets, activeSheet) => {
+    // On Mobile, '+ ក្រដាសថ្មី' lives in the Smart Center Hero Button; hide bookmark strip if only 1 sheet exists
+    if (isMobile && sheets.length <= 1) return null;
+    return (
+      <div className="oa-bm-stack" role="tablist" aria-label="ស្លាក Bookmark ប្តូរក្រដាស">
+        {!isMobile && !isHistoricalLocked && (
+          <div className="oa-bm-ribbon-wrap oa-bm-wrap-new">
             <button
               type="button"
-              role="tab"
-              aria-selected={isActive}
-              className={`oa-bm-ribbon-btn ${isActive ? 'oa-is-active' : ''}`}
+              className="oa-bm-ribbon-btn oa-bm-btn-new"
               onClick={(e) => {
                 e.stopPropagation();
-                handleSelectSheet(letterType, sheetId);
+                handleAddNewPaper(letterType);
               }}
-              title={label}
+              title="បង្កើតក្រដាសថ្មីទទេ (ក្រដាសចាស់នៅរក្សាទុកក្នុងស្លាក Bookmark ខាងក្រោម)"
             >
-              {renderBookmarkSvg(false)}
+              {renderBookmarkSvg(true)}
               <span className="oa-bm-content">
-                <span className="oa-bm-label">{label}</span>
-                <span className="oa-bm-eyelet" aria-hidden="true" />
+                <span className="oa-bm-label">+ ក្រដាសថ្មី</span>
+                <span className="oa-bm-eyelet oa-bm-eyelet-new" aria-hidden="true" />
               </span>
             </button>
           </div>
-        );
-      })}
-    </div>
-  );
+        )}
+
+        {sheets.map((sheet, idx) => {
+          const sheetId = sheet._sheetId || `sheet-${letterType}-${idx}`;
+          const isActive = sheetId === activeSheet?._sheetId;
+          const label = getAdminSheetDisplayTitle(letterType, sheet);
+          return (
+            <div key={sheetId} className={`oa-bm-ribbon-wrap ${isActive ? 'oa-is-active' : ''}`}>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={isActive}
+                className={`oa-bm-ribbon-btn ${isActive ? 'oa-is-active' : ''}`}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  handleSelectSheet(letterType, sheetId);
+                }}
+                title={label}
+              >
+                {renderBookmarkSvg(false)}
+                <span className="oa-bm-content">
+                  <span className="oa-bm-label">{label}</span>
+                  <span className="oa-bm-eyelet" aria-hidden="true" />
+                </span>
+              </button>
+            </div>
+          );
+        })}
+      </div>
+    );
+  };
 
   // ==========================================================================
   // 1. [ 🤝 ផ្ទេរសិទ្ធិ ] — លិខិតផ្ទេរសិទ្ធ.docx (Exact XML Match)

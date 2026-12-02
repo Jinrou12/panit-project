@@ -1,7 +1,23 @@
 import React, { useEffect, useRef, useState } from 'react';
+import {
+  ArrowDownLeft,
+  ArrowLeft,
+  ArrowUpRight,
+  FileSpreadsheet,
+  FileText,
+  Landmark,
+  Pencil,
+  PlusCircle,
+  RefreshCw
+} from 'lucide-react';
 import A4SheetScaler, { WatKhemavanHeader } from './A4SheetScaler';
 import QuickCaptureModal from './QuickCaptureModal';
 import RoyalPopoverSelect from './RoyalPopoverSelect';
+import MobileBottomSheetEditor, {
+  MobileSheetMoneyInput,
+  MobileSheetSegment,
+  MobileSheetTextInput
+} from './MobileBottomSheetEditor';
 import InlinePaperCell, {
   InlineCommaInput,
   InlinePaperRichBlock,
@@ -12,6 +28,7 @@ import {
   formatKhmerMonthTitle,
   formatRiel,
   formatRielWord,
+  formatUsd,
   formatUsdExcel,
   formatVoucherNo,
   parseAmountTextToValues,
@@ -94,7 +111,8 @@ export default function BudgetViews({
   mutateAppState,
   isMobile = false,
   showQuickCapture = false,
-  onCloseQuickCapture
+  onCloseQuickCapture,
+  mobileCenterActionRef = null
 }) {
   const { incomeExpense, budgetRequest, isHistoricalLocked } = appState;
   const activeYear = String(appState.activeYear || '2026');
@@ -474,24 +492,48 @@ export default function BudgetViews({
           : expR > 0 || expU > 0
             ? 'expense'
             : draft.type || '';
+      const cleanDesc = draft.description.trim();
+
+      if (target.isNew && !cleanDesc && !incR && !incU && !expR && !expU) {
+        setEditingRowState(null);
+        return false;
+      }
 
       mutateAppState((d) => {
         const m = d.incomeExpense.monthsData[activeMonthKey];
-        const item = (m?.entries || []).find((x) => x.id === id);
+        if (!m) return;
+        if (!Array.isArray(m.entries)) m.entries = [];
+        let item = m.entries.find((x) => x.id === id);
+        if (!item && target.isNew) {
+          item = {
+            id,
+            voucherNo: '',
+            date: draft.date.trim() || getTodayDDMMYYYY(),
+            description: '',
+            type: '',
+            incomeRiel: 0,
+            incomeUsd: 0,
+            expenseRiel: 0,
+            expenseUsd: 0
+          };
+          m.entries.push(item);
+        }
         if (!item) return;
-        const prevSnapshot = {
-          description: item.description,
-          expenseRiel: item.expenseRiel,
-          expenseUsd: item.expenseUsd
-        };
+        const prevSnapshot = target.isNew
+          ? null
+          : {
+              description: item.description,
+              expenseRiel: item.expenseRiel,
+              expenseUsd: item.expenseUsd
+            };
         let finalVoucherNo = draft.voucherNo.trim();
         if (!finalVoucherNo && (incR > 0 || incU > 0 || expR > 0 || expU > 0)) {
-          const otherEntries = (m?.entries || []).filter((x) => x.id !== id);
+          const otherEntries = m.entries.filter((x) => x.id !== id);
           finalVoucherNo = getNextVoucherNo(otherEntries, resolvedType || 'expense');
         }
         item.voucherNo = finalVoucherNo;
         item.date = draft.date.trim() || getTodayDDMMYYYY();
-        item.description = draft.description.trim();
+        item.description = cleanDesc;
         item.type = resolvedType;
         item.incomeRiel = incR;
         item.incomeUsd = incU;
@@ -520,16 +562,39 @@ export default function BudgetViews({
       const amtU = parseLiveCommaNumber(draft.amountUsd, true);
       const remR = draft.statusMode === 'partial' ? parseLiveCommaNumber(draft.remainingRiel, false) : 0;
       const isPaid = draft.statusMode === 'paid' || draft.statusMode === 'partial';
+      const cleanDesc = draft.description.trim();
+
+      if (target.isNew && !cleanDesc && !amtR && !amtU) {
+        setEditingRowState(null);
+        return false;
+      }
+
       mutateAppState((d) => {
         const m = d.incomeExpense.monthsData[activeMonthKey];
-        const item = (m?.withdrawItems || []).find((x) => x.id === id);
+        if (!m) return;
+        if (!Array.isArray(m.withdrawItems)) m.withdrawItems = [];
+        let item = m.withdrawItems.find((x) => x.id === id);
+        if (!item && target.isNew) {
+          item = {
+            id,
+            description: '',
+            amountRiel: 0,
+            amountUsd: 0,
+            note: '',
+            alreadyPaid: false,
+            remainingRiel: 0
+          };
+          m.withdrawItems.push(item);
+        }
         if (!item) return;
-        const prevSnapshot = {
-          description: item.description,
-          amountRiel: item.amountRiel,
-          amountUsd: item.amountUsd
-        };
-        item.description = draft.description.trim();
+        const prevSnapshot = target.isNew
+          ? null
+          : {
+              description: item.description,
+              amountRiel: item.amountRiel,
+              amountUsd: item.amountUsd
+            };
+        item.description = cleanDesc;
         item.amountRiel = amtR;
         item.amountUsd = amtU;
         item.alreadyPaid = isPaid;
@@ -573,7 +638,7 @@ export default function BudgetViews({
         const expU = parseLiveCommaNumber(nextDraft.expenseUsd, true);
         const inferredType =
           incR > 0 || incU > 0 ? 'income' : expR > 0 || expU > 0 ? 'expense' : '';
-        nextDraft.type = inferredType;
+        nextDraft.type = inferredType || patch.type || (isMobile ? prev.draft.type : '') || '';
         if (inferredType) {
           const otherEntries = (currentMonth.entries || []).filter((e) => e.id !== prev.id);
           nextDraft.voucherNo = getNextVoucherNo(otherEntries, inferredType);
@@ -705,6 +770,29 @@ export default function BudgetViews({
     if (editingRow) commitEditingRow(editingRow);
     const newId = `v-${Date.now()}`;
     const todayStr = getTodayDDMMYYYY();
+
+    // Mobile (/m): Open clean Bottom Sheet without pushing an empty ghost row until Save
+    if (isMobile) {
+      setEditingRow({
+        kind: 'voucher',
+        id: newId,
+        isNew: true,
+        focusField: 'description',
+        draft: {
+          voucherNo: '',
+          voucherNoManual: false,
+          date: todayStr,
+          description: '',
+          type: 'expense',
+          incomeRiel: '',
+          incomeUsd: '',
+          expenseRiel: '',
+          expenseUsd: ''
+        }
+      });
+      return;
+    }
+
     const newEntry = {
       id: newId,
       voucherNo: '',
@@ -782,6 +870,26 @@ export default function BudgetViews({
     if (isHistoricalLocked) return;
     if (editingRow) commitEditingRow(editingRow);
     const newId = `eom-${Date.now()}`;
+
+    // Mobile (/m): Open clean Bottom Sheet without pushing an empty ghost row until Save
+    if (isMobile) {
+      setEditingRow({
+        kind: 'withdraw',
+        id: newId,
+        isNew: true,
+        focusField: 'description',
+        draft: {
+          description: '',
+          amountRiel: '',
+          amountUsd: '',
+          statusMode: 'unpaid',
+          remainingRiel: '',
+          note: ''
+        }
+      });
+      return;
+    }
+
     mutateAppState((d) => {
       const m = d.incomeExpense.monthsData[activeMonthKey];
       if (!m.withdrawItems) m.withdrawItems = [];
@@ -1101,6 +1209,177 @@ export default function BudgetViews({
       </div>
     );
 
+  // Mobile-Only Royal Balance Hero Card Summary (Zero impact on PC)
+  const isAnnualMode = viewSubMode === 'annual_2026';
+  const annualTotalIncR = annualRows.reduce((s, r) => s + (Number(r.incomeRiel) || 0), 0);
+  const annualTotalIncU = Number(
+    annualRows.reduce((s, r) => s + (Number(r.incomeUsd) || 0), 0).toFixed(2)
+  );
+  const annualTotalExpR = annualRows.reduce((s, r) => s + (Number(r.expenseRiel) || 0), 0);
+  const annualTotalExpU = Number(
+    annualRows.reduce((s, r) => s + (Number(r.expenseUsd) || 0), 0).toFixed(2)
+  );
+  const annualClosingRiel =
+    annualRows.length > 0
+      ? Number(annualRows[annualRows.length - 1].balanceRiel) || 0
+      : annualOpeningRiel;
+  const annualClosingUsd =
+    annualRows.length > 0
+      ? Number(annualRows[annualRows.length - 1].balanceUsd) || 0
+      : annualOpeningUsd;
+
+  const formatCompactBalancePreview = (rielVal, usdVal) => {
+    const r = Number(rielVal) || 0;
+    const u = Number(usdVal) || 0;
+    const absR = Math.abs(r);
+    const signR = r < 0 ? '-' : '';
+    const rText =
+      absR >= 1_000_000
+        ? `${signR}${(absR / 1_000_000).toFixed(2).replace(/\.?0+$/, '')}M ៛`
+        : absR >= 1_000
+          ? `${signR}${Math.round(absR / 1_000)}K ៛`
+          : `${Math.round(r)} ៛`;
+    if (!u) return rText;
+    const uAbs = Math.abs(u);
+    const uSign = u < 0 ? '-' : '';
+    const uText =
+      uAbs >= 100
+        ? `${uSign}$${Math.round(uAbs).toLocaleString('en-US')}`
+        : `${uSign}$${uAbs.toFixed(2).replace(/\.?0+$/, '')}`;
+    return `${rText} • ${uText}`;
+  };
+
+  const activeMonthCount = countActiveMonthEntries(currentMonth);
+  const mobileHeroSummary = isMobile
+    ? isAnnualMode
+      ? {
+          balanceLabel: `សមតុល្យចុងឆ្នាំ ${activeYearKh}`,
+          balanceRielText: formatRiel(annualClosingRiel),
+          balanceUsdText: formatUsd(annualClosingUsd),
+          compactBalanceText: formatCompactBalancePreview(annualClosingRiel, annualClosingUsd),
+          incomeLabel: 'ចំណូលសរុបឆ្នាំ',
+          incomeRielText: formatRiel(annualTotalIncR),
+          incomeUsdText: annualTotalIncU > 0 ? `+${formatUsd(annualTotalIncU)}` : '',
+          expenseLabel: 'ចំណាយសរុបឆ្នាំ',
+          expenseRielText: formatRiel(annualTotalExpR),
+          expenseUsdText: annualTotalExpU > 0 ? `-${formatUsd(annualTotalExpU)}` : '',
+          entryCountText:
+            totalYearActiveEntries > 0
+              ? `${toKhmerDigits(totalYearActiveEntries)} ប្រតិបត្តិការ`
+              : ''
+        }
+      : {
+          balanceLabel: 'សមតុល្យនៅសល់បច្ចុប្បន្ន',
+          balanceRielText: formatRiel(runningRiel),
+          balanceUsdText: formatUsd(runningUsd),
+          compactBalanceText: formatCompactBalancePreview(runningRiel, runningUsd),
+          incomeLabel: 'ចំណូលខែនេះ',
+          incomeRielText: formatRiel(monthTotals.incomeRiel),
+          incomeUsdText:
+            monthTotals.incomeUsd > 0 ? `+${formatUsd(monthTotals.incomeUsd)}` : '',
+          expenseLabel: 'ចំណាយខែនេះ',
+          expenseRielText: formatRiel(monthTotals.expenseRiel),
+          expenseUsdText:
+            monthTotals.expenseUsd > 0 ? `-${formatUsd(monthTotals.expenseUsd)}` : '',
+          entryCountText:
+            activeMonthCount > 0 ? `${toKhmerDigits(activeMonthCount)} សក្ខីបត្រ` : ''
+        }
+    : null;
+
+  // Mobile-Only Smart Center Hero Button handler: opens clean Bottom Sheet to add a new row directly on active paper
+  const budgetMobileActionRef = useRef(null);
+  budgetMobileActionRef.current = () => {
+    if (isHistoricalLocked) return;
+    if (viewSubMode === 'eom_bank') {
+      handleQuickAddWithdraw();
+    } else if (viewSubMode === 'monthly_ledger') {
+      handleQuickAddVoucher();
+    }
+  };
+
+  useEffect(() => {
+    if (!mobileCenterActionRef || !isMobile) return undefined;
+    mobileCenterActionRef.current = () => {
+      if (typeof budgetMobileActionRef.current === 'function') {
+        budgetMobileActionRef.current();
+      }
+    };
+    return () => {
+      if (mobileCenterActionRef.current) mobileCenterActionRef.current = null;
+    };
+  }, [mobileCenterActionRef, isMobile]);
+
+  const buildMobileSubModeBar = (extraActionNode = null) => {
+    if (!isMobile) return null;
+    if (isAnnualMode) {
+      return (
+        <div className="oa-m-paper-action-row">
+          <button
+            type="button"
+            className="oa-m-back-ledger-btn"
+            onClick={(e) => {
+              e.stopPropagation();
+              switchBudgetViewMode('monthly_ledger');
+            }}
+          >
+            <ArrowLeft size={14} strokeWidth={2.3} />
+            <span>ត្រឡប់បញ្ជីខែ</span>
+          </button>
+        </div>
+      );
+    }
+
+    return (
+      <div className="oa-m-budget-substrip">
+        <div className="oa-m-seg-control" role="tablist" aria-label="ប្ដូរទម្រង់ឯកសារថវិកា">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={viewSubMode === 'monthly_ledger'}
+            className={`oa-m-seg-btn ${viewSubMode === 'monthly_ledger' ? 'oa-is-active' : ''}`}
+            onClick={(e) => {
+              e.stopPropagation();
+              switchBudgetViewMode('monthly_ledger');
+            }}
+          >
+            <FileSpreadsheet size={14} strokeWidth={2.2} />
+            <span>បញ្ជីខែ</span>
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={viewSubMode === 'eom_bank'}
+            className={`oa-m-seg-btn ${viewSubMode === 'eom_bank' ? 'oa-is-active' : ''}`}
+            onClick={(e) => {
+              e.stopPropagation();
+              switchBudgetViewMode('eom_bank');
+            }}
+          >
+            <Landmark size={14} strokeWidth={2.2} />
+            <span>ដំណាច់ខែ</span>
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={viewSubMode === 'budget_request'}
+            className={`oa-m-seg-btn ${viewSubMode === 'budget_request' ? 'oa-is-active' : ''}`}
+            onClick={(e) => {
+              e.stopPropagation();
+              switchBudgetViewMode('budget_request');
+            }}
+          >
+            <FileText size={14} strokeWidth={2.2} />
+            <span>ស្នើសុំថវិកា</span>
+          </button>
+        </div>
+
+        {extraActionNode && (
+          <div className="oa-m-paper-action-row">{extraActionNode}</div>
+        )}
+      </div>
+    );
+  };
+
   // ==========================================================================
   // VIEW 1: [ 📒 ចំណូល-ចំណាយ ] — Pure Paper-First Full-Row Inline Editing
   // ==========================================================================
@@ -1142,8 +1421,8 @@ export default function BudgetViews({
         </div>
       );
 
-    const isOpeningEditing = editingRow?.kind === 'opening';
-    const isEomDepositEditing = editingRow?.kind === 'eom_deposit';
+    const isOpeningEditing = !isMobile && editingRow?.kind === 'opening';
+    const isEomDepositEditing = !isMobile && editingRow?.kind === 'eom_deposit';
     const budgetExportTitle =
       viewSubMode === 'eom_bank'
         ? `ថវិកាសម្រាប់ដំណាច់${monthFullTitle}`
@@ -1151,11 +1430,342 @@ export default function BudgetViews({
           ? `តារាងតាមដានថវិកា ចំណូល-ចំណាយ ប្រចាំឆ្នាំ${activeYearKh}`
           : `បញ្ជីចំណូល-ចំណាយសម្រាប់${monthFullTitle}`;
 
+    const renderBudgetMobileSheet = () => {
+      if (!isMobile || !editingRow) return null;
+      const { kind, id, isNew, draft } = editingRow;
+
+      if (kind === 'voucher') {
+        const hasInc =
+          parseLiveCommaNumber(draft.incomeRiel, false) > 0 ||
+          parseLiveCommaNumber(draft.incomeUsd, true) > 0;
+        const hasExp =
+          parseLiveCommaNumber(draft.expenseRiel, false) > 0 ||
+          parseLiveCommaNumber(draft.expenseUsd, true) > 0;
+        const activeType = hasInc ? 'income' : hasExp ? 'expense' : draft.type === 'income' ? 'income' : 'expense';
+        const activeRielVal = activeType === 'income' ? draft.incomeRiel : draft.expenseRiel;
+        const activeUsdVal = activeType === 'income' ? draft.incomeUsd : draft.expenseUsd;
+
+        const switchType = (nextType) => {
+          if (nextType === activeType) return;
+          if (nextType === 'income') {
+            updateVoucherDraftSmart({
+              type: 'income',
+              incomeRiel: activeRielVal,
+              incomeUsd: activeUsdVal,
+              expenseRiel: '',
+              expenseUsd: ''
+            });
+          } else {
+            updateVoucherDraftSmart({
+              type: 'expense',
+              expenseRiel: activeRielVal,
+              expenseUsd: activeUsdVal,
+              incomeRiel: '',
+              incomeUsd: ''
+            });
+          }
+        };
+
+        return (
+          <MobileBottomSheetEditor
+            isOpen
+            title={isNew ? 'បន្ថែមក្រឡោងថ្មី' : 'កែក្រឡោងចំណូល-ចំណាយ'}
+            subtitle={monthFullTitle}
+            icon={isNew ? <PlusCircle size={18} strokeWidth={2.2} /> : <Pencil size={16} strokeWidth={2.2} />}
+            onClose={cancelEditingRow}
+            onSave={() => commitEditingRow()}
+            onSaveAndContinue={
+              isNew
+                ? () => {
+                    commitEditingRow();
+                    setTimeout(() => handleQuickAddVoucher(), 0);
+                  }
+                : null
+            }
+            onDelete={!isNew ? () => handleDeleteVoucher(id) : null}
+          >
+            <MobileSheetSegment
+              label="ប្រភេទប្រតិបត្តិការ"
+              value={activeType}
+              onChange={switchType}
+              options={[
+                {
+                  value: 'income',
+                  label: 'ចំណូល',
+                  tone: 'income',
+                  icon: <ArrowDownLeft size={15} strokeWidth={2.5} />
+                },
+                {
+                  value: 'expense',
+                  label: 'ចំណាយ',
+                  tone: 'expense',
+                  icon: <ArrowUpRight size={15} strokeWidth={2.5} />
+                }
+              ]}
+            />
+
+            <MobileSheetTextInput
+              label="បរិយាយ"
+              value={draft.description}
+              placeholder="ឧ. ទិញសម្ភារៈសំណង់ ឬ ចំណូលបុណ្យ..."
+              autoFocus={isNew || editingRow.focusField === 'description'}
+              onChange={(val) => {
+                const nextPatch = { description: val };
+                const autoAmt = findAutoFixedAmountRiel(val);
+                if (
+                  autoAmt > 0 &&
+                  !parseLiveCommaNumber(draft.expenseRiel, false) &&
+                  !parseLiveCommaNumber(draft.incomeRiel, false)
+                ) {
+                  nextPatch.expenseRiel = String(autoAmt);
+                  nextPatch.incomeRiel = '';
+                  nextPatch.type = 'expense';
+                  updateVoucherDraftSmart(nextPatch);
+                } else {
+                  updateRowDraft(nextPatch);
+                }
+              }}
+            />
+
+            <div className="oa-mbs-grid-2">
+              <MobileSheetMoneyInput
+                label="ទឹកប្រាក់ (រៀល)"
+                value={activeRielVal}
+                currency="៛"
+                autoFocus={!isNew && (editingRow.focusField === 'incomeRiel' || editingRow.focusField === 'expenseRiel')}
+                onChangeRaw={(raw) =>
+                  updateVoucherDraftSmart(
+                    activeType === 'income'
+                      ? { type: 'income', incomeRiel: raw, expenseRiel: '' }
+                      : { type: 'expense', expenseRiel: raw, incomeRiel: '' }
+                  )
+                }
+              />
+              <MobileSheetMoneyInput
+                label="ទឹកប្រាក់ (ដុល្លារ)"
+                allowDecimal
+                value={activeUsdVal}
+                currency="$"
+                autoFocus={!isNew && (editingRow.focusField === 'incomeUsd' || editingRow.focusField === 'expenseUsd')}
+                onChangeRaw={(raw) =>
+                  updateVoucherDraftSmart(
+                    activeType === 'income'
+                      ? { type: 'income', incomeUsd: raw, expenseUsd: '' }
+                      : { type: 'expense', expenseUsd: raw, incomeUsd: '' }
+                  )
+                }
+              />
+            </div>
+
+            <div className="oa-mbs-grid-2">
+              <MobileSheetTextInput
+                label="លេខសក្ខីបត្រ (ស្វ័យប្រវត្តិ)"
+                value={draft.voucherNo}
+                placeholder="ស្វ័យប្រវត្តិ"
+                inputMode="numeric"
+                autoFocus={!isNew && editingRow.focusField === 'voucherNo'}
+                onChange={(val) =>
+                  updateRowDraft({
+                    voucherNo: val,
+                    voucherNoManual: val.trim() !== ''
+                  })
+                }
+              />
+              <MobileSheetTextInput
+                label="ថ្ងៃ.ខែ.ឆ្នាំ"
+                value={draft.date}
+                placeholder={getTodayDDMMYYYY()}
+                autoFocus={!isNew && editingRow.focusField === 'date'}
+                onChange={(val) => updateRowDraft({ date: val })}
+              />
+            </div>
+          </MobileBottomSheetEditor>
+        );
+      }
+
+      if (kind === 'opening') {
+        return (
+          <MobileBottomSheetEditor
+            isOpen
+            title="កែសមតុល្យដើមគ្រា"
+            subtitle={monthFullTitle}
+            icon={<Pencil size={16} strokeWidth={2.2} />}
+            onClose={cancelEditingRow}
+            onSave={() => commitEditingRow()}
+          >
+            <MobileSheetTextInput
+              label="ថ្ងៃ.ខែ.ឆ្នាំ ដើមគ្រា"
+              value={draft.openingDate}
+              placeholder={autoMonthDates.openingDate}
+              autoFocus={editingRow.focusField === 'openingDate'}
+              onChange={(val) => updateRowDraft({ openingDate: val })}
+            />
+            <div className="oa-mbs-grid-2">
+              <MobileSheetMoneyInput
+                label="សមតុល្យ (រៀល)"
+                value={draft.openingRiel}
+                currency="៛"
+                autoFocus={editingRow.focusField === 'openingRiel'}
+                onChangeRaw={(raw) => updateRowDraft({ openingRiel: raw })}
+              />
+              <MobileSheetMoneyInput
+                label="សមតុល្យ (ដុល្លារ)"
+                allowDecimal
+                value={draft.openingUsd}
+                currency="$"
+                autoFocus={editingRow.focusField === 'openingUsd'}
+                onChangeRaw={(raw) => updateRowDraft({ openingUsd: raw })}
+              />
+            </div>
+          </MobileBottomSheetEditor>
+        );
+      }
+
+      if (kind === 'eom_deposit') {
+        return (
+          <MobileBottomSheetEditor
+            isOpen
+            title="កែសាច់ប្រាក់ផ្ញើធនាគារ"
+            subtitle={`ដំណាច់${monthFullTitle}`}
+            icon={<Pencil size={16} strokeWidth={2.2} />}
+            onClose={cancelEditingRow}
+            onSave={() => commitEditingRow()}
+          >
+            <div className="oa-mbs-grid-2">
+              <MobileSheetMoneyInput
+                label="ប្រាក់រៀល (៛)"
+                value={draft.bankDepositRiel}
+                currency="៛"
+                autoFocus={editingRow.focusField === 'bankDepositRiel'}
+                onChangeRaw={(raw) => updateRowDraft({ bankDepositRiel: raw })}
+              />
+              <MobileSheetMoneyInput
+                label="ប្រាក់ដុល្លារ ($)"
+                allowDecimal
+                value={draft.bankDepositUsd}
+                currency="$"
+                autoFocus={editingRow.focusField === 'bankDepositUsd'}
+                onChangeRaw={(raw) => updateRowDraft({ bankDepositUsd: raw })}
+              />
+            </div>
+          </MobileBottomSheetEditor>
+        );
+      }
+
+      if (kind === 'withdraw') {
+        return (
+          <MobileBottomSheetEditor
+            isOpen
+            title={isNew ? 'បន្ថែមចំណាយដំណាច់ខែ' : 'កែចំណាយដំណាច់ខែ'}
+            subtitle={`ដំណាច់${monthFullTitle}`}
+            icon={isNew ? <PlusCircle size={18} strokeWidth={2.2} /> : <Pencil size={16} strokeWidth={2.2} />}
+            onClose={cancelEditingRow}
+            onSave={() => commitEditingRow()}
+            onSaveAndContinue={
+              isNew
+                ? () => {
+                    commitEditingRow();
+                    setTimeout(() => handleQuickAddWithdraw(), 0);
+                  }
+                : null
+            }
+            onDelete={!isNew ? () => handleDeleteWithdrawItem(id) : null}
+          >
+            <MobileSheetTextInput
+              label="បរិយាយចំណាយ"
+              value={draft.description}
+              placeholder="វាយបរិយាយចំណាយ..."
+              autoFocus={isNew || editingRow.focusField === 'description'}
+              onChange={(val) => {
+                const nextPatch = { description: val };
+                const autoAmt = findAutoFixedAmountRiel(val);
+                if (autoAmt > 0 && !parseLiveCommaNumber(draft.amountRiel, false)) {
+                  nextPatch.amountRiel = String(autoAmt);
+                }
+                updateRowDraft(nextPatch);
+              }}
+            />
+
+            <div className="oa-mbs-grid-2">
+              <MobileSheetMoneyInput
+                label="ទឹកប្រាក់ (រៀល)"
+                value={draft.amountRiel}
+                currency="៛"
+                autoFocus={!isNew && editingRow.focusField === 'amountRiel'}
+                onChangeRaw={(raw) => updateRowDraft({ amountRiel: raw })}
+              />
+              <MobileSheetMoneyInput
+                label="ទឹកប្រាក់ (ដុល្លារ)"
+                allowDecimal
+                value={draft.amountUsd}
+                currency="$"
+                autoFocus={!isNew && editingRow.focusField === 'amountUsd'}
+                onChangeRaw={(raw) => updateRowDraft({ amountUsd: raw })}
+              />
+            </div>
+
+            <MobileSheetSegment
+              label="ស្ថានភាពទូទាត់"
+              value={draft.statusMode}
+              onChange={(mode) => {
+                if (mode === 'unpaid') {
+                  updateRowDraft({
+                    statusMode: 'unpaid',
+                    remainingRiel: '',
+                    note:
+                      draft.note === '(បានទូទាត់)' || draft.note.startsWith('(ទូទាត់ខ្លះ')
+                        ? ''
+                        : draft.note
+                  });
+                } else if (mode === 'paid') {
+                  updateRowDraft({
+                    statusMode: 'paid',
+                    remainingRiel: '',
+                    note: !draft.note || draft.note.startsWith('(ទូទាត់ខ្លះ') ? '(បានទូទាត់)' : draft.note
+                  });
+                } else {
+                  updateRowDraft({
+                    statusMode: 'partial',
+                    note:
+                      !draft.note || draft.note === '(បានទូទាត់)' ? '(ទូទាត់ខ្លះ)' : draft.note
+                  });
+                }
+              }}
+              options={[
+                { value: 'unpaid', label: 'គណៈកម្មការទទួល' },
+                { value: 'partial', label: 'ទូទាត់ខ្លះ' },
+                { value: 'paid', label: 'បានទូទាត់', tone: 'income' }
+              ]}
+            />
+
+            {draft.statusMode === 'partial' && (
+              <MobileSheetMoneyInput
+                label="នៅសល់ត្រូវដកបន្ថែម (រៀល)"
+                value={draft.remainingRiel}
+                currency="៛"
+                onChangeRaw={(raw) => updateRowDraft({ remainingRiel: raw })}
+              />
+            )}
+
+            <MobileSheetTextInput
+              label="ផ្សេងៗ (សម្គាល់)"
+              value={draft.note}
+              placeholder="ផ្សេងៗ..."
+              autoFocus={!isNew && editingRow.focusField === 'note'}
+              onChange={(val) => updateRowDraft({ note: val })}
+            />
+          </MobileBottomSheetEditor>
+        );
+      }
+
+      return null;
+    };
+
     return (
       <div
         className="oa-split-layout oa-paper-only"
         onClick={() => {
-          if (editingRow) commitEditingRow(editingRow);
+          if (!isMobile && editingRow) commitEditingRow(editingRow);
         }}
       >
         <A4SheetScaler
@@ -1166,6 +1776,8 @@ export default function BudgetViews({
           paperLeftControl={paperLeftEdgeTabs}
           paperLeftVariant="tabs"
           paperSideControl={paperRightEdgeTabs}
+          mobileHeroSummary={mobileHeroSummary}
+          mobileSubModeBar={buildMobileSubModeBar()}
           sheetClassName="oa-excel-budget-sheet"
         >
           {viewSubMode === 'eom_bank' ? (
@@ -1329,10 +1941,12 @@ export default function BudgetViews({
                     </td>
                   </tr>
 
-                  {/* Data Rows: Full-Row Inline Edit */}
+                  {/* Data Rows: Full-Row Inline Edit (PC) / Bottom Sheet Editor (Mobile) */}
                   {entriesWithRunning.map((item, idx) => {
                     const isRowEditing =
-                      editingRow?.kind === 'voucher' && editingRow.id === item.id;
+                      !isMobile && editingRow?.kind === 'voucher' && editingRow.id === item.id;
+                    const isMobileSelected =
+                      isMobile && editingRow?.kind === 'voucher' && editingRow.id === item.id;
                     const isExpenseVoucher =
                       item.type === 'expense' ||
                       (!Number(item.incomeRiel) &&
@@ -1464,6 +2078,19 @@ export default function BudgetViews({
                               >
                                 ✕
                               </button>
+                              {isMobile && !isHistoricalLocked && (
+                                <button
+                                  type="button"
+                                  className="oa-row-trash-btn"
+                                  title="លុបជួរនេះ"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    handleDeleteVoucher(item.id);
+                                  }}
+                                >
+                                  🗑️
+                                </button>
+                              )}
                             </div>
                           </td>
                         </tr>
@@ -1471,7 +2098,10 @@ export default function BudgetViews({
                     }
 
                     return (
-                      <tr key={item.id} className="oa-editable-data-row">
+                      <tr
+                        key={item.id}
+                        className={`oa-editable-data-row ${isMobileSelected ? 'oa-m-row-selected' : ''}`}
+                      >
                         <td style={{ textAlign: 'center' }}>{toKhmerDigits(idx + 2)}</td>
                         <td
                           className={`${isExpenseVoucher ? 'oa-voucher-expense' : ''} ${!isHistoricalLocked ? 'oa-inline-editable-cell' : ''}`}
@@ -1877,7 +2507,9 @@ export default function BudgetViews({
 
                   {withdrawList.map((w, idx) => {
                     const isRowEditing =
-                      editingRow?.kind === 'withdraw' && editingRow.id === w.id;
+                      !isMobile && editingRow?.kind === 'withdraw' && editingRow.id === w.id;
+                    const isMobileSelected =
+                      isMobile && editingRow?.kind === 'withdraw' && editingRow.id === w.id;
 
                     if (isRowEditing) {
                       return (
@@ -2040,6 +2672,19 @@ export default function BudgetViews({
                               >
                                 ✕
                               </button>
+                              {isMobile && !isHistoricalLocked && (
+                                <button
+                                  type="button"
+                                  className="oa-row-trash-btn"
+                                  title="លុបជួរនេះ"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    handleDeleteWithdrawItem(w.id);
+                                  }}
+                                >
+                                  🗑️
+                                </button>
+                              )}
                             </div>
                           </td>
                         </tr>
@@ -2047,7 +2692,10 @@ export default function BudgetViews({
                     }
 
                     return (
-                      <tr key={w.id} className="oa-editable-data-row">
+                      <tr
+                        key={w.id}
+                        className={`oa-editable-data-row ${isMobileSelected ? 'oa-m-row-selected' : ''}`}
+                      >
                         <td style={{ textAlign: 'center' }}>{toKhmerDigits(idx + 1)}</td>
                         <td
                           className={!isHistoricalLocked ? 'oa-inline-editable-cell' : ''}
@@ -2442,6 +3090,8 @@ export default function BudgetViews({
           defaultSyncEom={true}
           onCommitBatch={handleCommitQuickCaptureBatch}
         />
+
+        {renderBudgetMobileSheet()}
       </div>
     );
   }
@@ -2597,7 +3247,7 @@ export default function BudgetViews({
     <div className="oa-paper-toolbar-controls">
       {periodComboControl}
 
-      {canResyncAmount && (
+      {!isMobile && canResyncAmount && (
         <button
           type="button"
           className="oa-desk-zoom-btn oa-paper-action-btn"
@@ -2610,6 +3260,22 @@ export default function BudgetViews({
     </div>
   );
 
+  const mobileResyncAction =
+    isMobile && canResyncAmount ? (
+      <button
+        type="button"
+        className="oa-m-add-row-btn oa-m-resync-btn"
+        onClick={(e) => {
+          e.stopPropagation();
+          handleSyncReqFromMonthTotal();
+        }}
+        title={`ទាញសរុបចំណាយប្រចាំ${monthFullTitle} (${liveMonthAmount.amountNumbers})`}
+      >
+        <RefreshCw size={14} strokeWidth={2.3} />
+        <span>ទាញសរុបខែនេះ</span>
+      </button>
+    ) : null;
+
   const budgetReqExportTitle = `លិខិតស្នើសុំថវិកាប្រចាំ${monthFullTitle}`;
 
   return (
@@ -2620,6 +3286,8 @@ export default function BudgetViews({
         orientation="portrait"
         headerControls={budgetReqToolbarControls}
         paperSideControl={paperRightEdgeTabs}
+        mobileHeroSummary={mobileHeroSummary}
+        mobileSubModeBar={buildMobileSubModeBar(mobileResyncAction)}
         sheetClassName="oa-budget-request-sheet"
       >
         {/* Exact XML match: Left centered Moul block + Center Kingdom Motto */}
