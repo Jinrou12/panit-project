@@ -27,7 +27,7 @@ import InlinePaperCell, {
 } from './InlinePaperCell';
 import { formatRiel, formatUsd, toKhmerDigits } from '../utils/khmerUtils';
 import { getTodayDDMMYYYY } from '../utils/khmerCalendar';
-import { getVisibleCeremonyIds } from '../utils/yearDataManager';
+import { buildDefaultKnyYearData, getVisibleCeremonyIds } from '../utils/yearDataManager';
 import { registerInlineEditFlusher } from '../utils/inlineEditGuard';
 
 /**
@@ -2994,28 +2994,1805 @@ export default function CeremonyViews({
   }
 
   // ==========================================================================
-  // 3. [ 🌴 ចូលឆ្នាំខ្មែរ ] (Landscape), 4. [ 🕯️ ឆេងម៉េង ] (Portrait) & Custom Ceremonies
+  // 3. [ 🌴 ចូលឆ្នាំខ្មែរ ] — Modeled after ភ្ជុំបិណ្ឌ, tailored for 3 Days & 3 Sections
+  //    (day_donors [default], bela_summary [3 sections + expense], announcement_card, year_comparison)
+  // ==========================================================================
+  if (resolvedSubTab === 'khmer_new_year') {
+    const kny = ceremonies.khmer_new_year || {};
+    const fallbackKny =
+      !kny.daysData || !Array.isArray(kny.belaRows)
+        ? buildDefaultKnyYearData(activeYear, kny)
+        : null;
+    const daysData = kny.daysData || fallbackKny.daysData;
+    const dayKeys = Object.keys(daysData);
+    const activeDayKey = daysData[kny.activeDayKey] ? kny.activeDayKey : dayKeys[0];
+    const currentDay = daysData[activeDayKey] || {
+      label: activeDayKey,
+      subtitle: activeDayKey,
+      donors: []
+    };
+    const belaRows = Array.isArray(kny.belaRows) ? kny.belaRows : fallbackKny.belaRows;
+    const rawKnyMode = kny.docMode;
+    const docMode =
+      rawKnyMode === 'bela_summary' || rawKnyMode === 'bela_all'
+        ? 'bela_summary'
+        : rawKnyMode === 'announcement_card'
+          ? 'announcement_card'
+          : rawKnyMode === 'year_comparison' || rawKnyMode === 'comparison_24_25'
+            ? 'year_comparison'
+            : 'day_donors';
+
+    const dayIndex = Math.max(0, dayKeys.indexOf(activeDayKey));
+    const currentBelaRow = belaRows[dayIndex] || {
+      dayLabel: activeDayKey,
+      date: '',
+      kasangRiel: 0,
+      kasangUsd: 0,
+      bangsukolRiel: 0,
+      bangsukolUsd: 0,
+      phnomKhsachRiel: 0,
+      phnomKhsachUsd: 0
+    };
+
+    const currentDayDonors = currentDay.donors || [];
+    const allKnyDonors = dayKeys.flatMap((dk) =>
+      (daysData[dk]?.donors || []).map((d) => ({
+        id: d.id,
+        name: d.name || '',
+        note: d.note || '',
+        amountRiel: Number(d.amountRiel) || 0,
+        amountUsd: Number(d.amountUsd) || 0,
+        bucketKey: dk,
+        bucketLabel: dk
+      }))
+    );
+
+    const dayTotals = currentDayDonors.reduce(
+      (acc, d) => {
+        acc.riel += Number(d.amountRiel) || 0;
+        acc.usd = Number((acc.usd + (Number(d.amountUsd) || 0)).toFixed(2));
+        return acc;
+      },
+      { riel: 0, usd: 0 }
+    );
+
+    const belaTotals = belaRows.reduce(
+      (acc, r) => {
+        acc.kasangRiel += Number(r.kasangRiel) || 0;
+        acc.kasangUsd = Number((acc.kasangUsd + (Number(r.kasangUsd) || 0)).toFixed(2));
+        acc.bangsukolRiel += Number(r.bangsukolRiel) || 0;
+        acc.bangsukolUsd = Number((acc.bangsukolUsd + (Number(r.bangsukolUsd) || 0)).toFixed(2));
+        acc.phnomKhsachRiel += Number(r.phnomKhsachRiel) || 0;
+        acc.phnomKhsachUsd = Number(
+          (acc.phnomKhsachUsd + (Number(r.phnomKhsachUsd) || 0)).toFixed(2)
+        );
+        return acc;
+      },
+      {
+        kasangRiel: 0,
+        kasangUsd: 0,
+        bangsukolRiel: 0,
+        bangsukolUsd: 0,
+        phnomKhsachRiel: 0,
+        phnomKhsachUsd: 0
+      }
+    );
+
+    const grandBelaRiel =
+      belaTotals.kasangRiel + belaTotals.bangsukolRiel + belaTotals.phnomKhsachRiel;
+    const grandBelaUsd = Number(
+      (belaTotals.kasangUsd + belaTotals.bangsukolUsd + belaTotals.phnomKhsachUsd).toFixed(2)
+    );
+    const knyExpenseRiel =
+      kny.expenseRiel !== undefined
+        ? Number(kny.expenseRiel) || 0
+        : Number(fallbackKny?.expenseRiel) || 0;
+    const knyExpenseUsd =
+      kny.expenseUsd !== undefined
+        ? Number(kny.expenseUsd) || 0
+        : Number(fallbackKny?.expenseUsd) || 0;
+    const knyExpenseNote =
+      kny.expenseNote || fallbackKny?.expenseNote || `ដកចំណាយក្នុងរដូវបុណ្យចូលឆ្នាំ ${activeYearKh}`;
+    const hasKnyExpense = knyExpenseRiel > 0 || knyExpenseUsd > 0;
+    const netKnyRiel = grandBelaRiel - knyExpenseRiel;
+    const netKnyUsd = Number((grandBelaUsd - knyExpenseUsd).toFixed(2));
+
+    const ensureMutableKny = (draft) => {
+      if (!draft.ceremonies.khmer_new_year) draft.ceremonies.khmer_new_year = {};
+      const target = draft.ceremonies.khmer_new_year;
+      if (!target.daysData || !Array.isArray(target.belaRows)) {
+        const init = buildDefaultKnyYearData(activeYear, target);
+        if (!target.daysData) target.daysData = init.daysData;
+        if (!Array.isArray(target.belaRows)) target.belaRows = init.belaRows;
+        if (!target.activeDayKey) target.activeDayKey = init.activeDayKey;
+        if (target.expenseRiel === undefined) target.expenseRiel = init.expenseRiel;
+        if (target.expenseUsd === undefined) target.expenseUsd = init.expenseUsd;
+        if (!target.expenseNote) target.expenseNote = init.expenseNote;
+      }
+      return target;
+    };
+
+    const syncKnyDayDonorsToBela = (targetKny, targetDayKey) => {
+      const keys = Object.keys(targetKny.daysData || {});
+      const idx = keys.indexOf(targetDayKey);
+      if (idx < 0 || !Array.isArray(targetKny.belaRows) || !targetKny.belaRows[idx]) return;
+      const list = targetKny.daysData[targetDayKey]?.donors || [];
+      const sumR = list.reduce((s, x) => s + (Number(x.amountRiel) || 0), 0);
+      const sumU = Number(list.reduce((s, x) => s + (Number(x.amountUsd) || 0), 0).toFixed(2));
+      targetKny.belaRows[idx].kasangRiel = sumR;
+      targetKny.belaRows[idx].kasangUsd = sumU;
+    };
+
+    const commitKnyRow = (rowState = editingRowRef.current) => {
+      const target = rowState || editingRowRef.current;
+      if (!target || editingRowRef.current !== target) {
+        if (!editingRowRef.current) setEditingRowState(null);
+        return false;
+      }
+      editingRowRef.current = null;
+      if (isHistoricalLocked) {
+        setEditingRowState(null);
+        return false;
+      }
+      const { kind, id, draft } = target;
+      if (kind === 'kny_bela') {
+        mutateAppState((d) => {
+          const targetKny = ensureMutableKny(d);
+          let row = targetKny.belaRows.find((r) => r.id === id);
+          if (!row && target.isNew) {
+            row = {
+              id,
+              dayLabel: '',
+              date: '',
+              kasangRiel: 0,
+              kasangUsd: 0,
+              bangsukolRiel: 0,
+              bangsukolUsd: 0,
+              phnomKhsachRiel: 0,
+              phnomKhsachUsd: 0,
+              isCustomRow: true
+            };
+            targetKny.belaRows.push(row);
+          }
+          if (!row) return;
+          row.dayLabel = draft.dayLabel.trim() || row.dayLabel || 'ថ្ងៃបន្ថែម';
+          row.date = draft.date.trim();
+          row.kasangRiel = parseLiveCommaNumber(draft.kasangRiel, false);
+          row.kasangUsd = parseLiveCommaNumber(draft.kasangUsd, true);
+          row.bangsukolRiel = parseLiveCommaNumber(draft.bangsukolRiel, false);
+          row.bangsukolUsd = parseLiveCommaNumber(draft.bangsukolUsd, true);
+          row.phnomKhsachRiel = parseLiveCommaNumber(draft.phnomKhsachRiel, false);
+          row.phnomKhsachUsd = parseLiveCommaNumber(draft.phnomKhsachUsd, true);
+        });
+      } else if (kind === 'kny_expense') {
+        mutateAppState((d) => {
+          const targetKny = ensureMutableKny(d);
+          targetKny.expenseNote =
+            draft.expenseNote.trim() || `ដកចំណាយក្នុងរដូវបុណ្យចូលឆ្នាំ ${activeYearKh}`;
+          targetKny.expenseRiel = parseLiveCommaNumber(draft.expenseRiel, false);
+          targetKny.expenseUsd = parseLiveCommaNumber(draft.expenseUsd, true);
+        });
+      } else if (kind === 'kny_donor') {
+        mutateAppState((d) => {
+          const targetKny = ensureMutableKny(d);
+          const item = (targetKny.daysData[activeDayKey]?.donors || []).find((x) => x.id === id);
+          if (!item) return;
+          item.name = draft.name.trim();
+          item.amountRiel = parseLiveCommaNumber(draft.amountRiel, false);
+          item.amountUsd = parseLiveCommaNumber(draft.amountUsd, true);
+          item.note = draft.note.trim();
+          syncKnyDayDonorsToBela(targetKny, activeDayKey);
+        });
+      }
+      setEditingRowState(null);
+      return true;
+    };
+    activeCommitRef.current = commitKnyRow;
+
+    const handleKnyKeyDown = (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        commitKnyRow();
+      } else if (e.key === 'Escape') {
+        e.preventDefault();
+        cancelEditingRow();
+      }
+    };
+
+    const startKnyBelaEdit = (r, focusField) => {
+      if (isHistoricalLocked) return;
+      if (editingRow?.kind === 'kny_bela' && editingRow.id === r.id) return;
+      if (editingRow) commitKnyRow(editingRow);
+      setEditingRow({
+        kind: 'kny_bela',
+        id: r.id,
+        isCustomRow: Boolean(r.isCustomRow),
+        focusField,
+        draft: {
+          dayLabel: r.dayLabel || '',
+          date: r.date || '',
+          kasangRiel: r.kasangRiel ? String(r.kasangRiel) : '',
+          kasangUsd: r.kasangUsd ? String(r.kasangUsd) : '',
+          bangsukolRiel: r.bangsukolRiel ? String(r.bangsukolRiel) : '',
+          bangsukolUsd: r.bangsukolUsd ? String(r.bangsukolUsd) : '',
+          phnomKhsachRiel: r.phnomKhsachRiel ? String(r.phnomKhsachRiel) : '',
+          phnomKhsachUsd: r.phnomKhsachUsd ? String(r.phnomKhsachUsd) : ''
+        }
+      });
+    };
+
+    const startKnyExpenseEdit = (focusField) => {
+      if (isHistoricalLocked) return;
+      if (editingRow?.kind === 'kny_expense') return;
+      if (editingRow) commitKnyRow(editingRow);
+      setEditingRow({
+        kind: 'kny_expense',
+        id: 'kny-expense-row',
+        focusField,
+        draft: {
+          expenseNote: knyExpenseNote,
+          expenseRiel: knyExpenseRiel ? String(knyExpenseRiel) : '',
+          expenseUsd: knyExpenseUsd ? String(knyExpenseUsd) : ''
+        }
+      });
+    };
+
+    const startKnyDonorEdit = (donor, focusField) => {
+      if (isHistoricalLocked) return;
+      if (editingRow?.kind === 'kny_donor' && editingRow.id === donor.id) return;
+      if (editingRow) commitKnyRow(editingRow);
+      setEditingRow({
+        kind: 'kny_donor',
+        id: donor.id,
+        focusField,
+        draft: {
+          name: donor.name || '',
+          amountRiel: donor.amountRiel ? String(donor.amountRiel) : '',
+          amountUsd: donor.amountUsd ? String(donor.amountUsd) : '',
+          note: donor.note || ''
+        }
+      });
+    };
+
+    const handleQuickAddKnyBelaRow = () => {
+      if (isHistoricalLocked) return;
+      if (editingRow) commitKnyRow(editingRow);
+      const nextNum = belaRows.length + 1;
+      const newId = `kny-row-${Date.now()}`;
+      const defaultLabel = `ថ្ងៃទី ${toKhmerDigits(nextNum)}`;
+      if (isMobile) {
+        setEditingRow({
+          kind: 'kny_bela',
+          id: newId,
+          isNew: true,
+          isCustomRow: true,
+          focusField: 'dayLabel',
+          draft: {
+            dayLabel: defaultLabel,
+            date: '',
+            kasangRiel: '',
+            kasangUsd: '',
+            bangsukolRiel: '',
+            bangsukolUsd: '',
+            phnomKhsachRiel: '',
+            phnomKhsachUsd: ''
+          }
+        });
+        return;
+      }
+      mutateAppState((d) => {
+        const targetKny = ensureMutableKny(d);
+        targetKny.belaRows.push({
+          id: newId,
+          dayLabel: defaultLabel,
+          date: '',
+          kasangRiel: 0,
+          kasangUsd: 0,
+          bangsukolRiel: 0,
+          bangsukolUsd: 0,
+          phnomKhsachRiel: 0,
+          phnomKhsachUsd: 0,
+          isCustomRow: true
+        });
+      });
+      setEditingRow({
+        kind: 'kny_bela',
+        id: newId,
+        isCustomRow: true,
+        focusField: 'dayLabel',
+        draft: {
+          dayLabel: defaultLabel,
+          date: '',
+          kasangRiel: '',
+          kasangUsd: '',
+          bangsukolRiel: '',
+          bangsukolUsd: '',
+          phnomKhsachRiel: '',
+          phnomKhsachUsd: ''
+        }
+      });
+    };
+
+    const handleDeleteKnyBelaRow = (id) => {
+      if (isHistoricalLocked) return;
+      if (editingRow?.kind === 'kny_bela' && editingRow.id === id) setEditingRow(null);
+      mutateAppState((d) => {
+        const targetKny = ensureMutableKny(d);
+        targetKny.belaRows = (targetKny.belaRows || []).filter((r) => r.id !== id);
+      });
+    };
+
+    const handleSubmitKnyDonorBatch = (donorsList = []) => {
+      if (isHistoricalLocked || !Array.isArray(donorsList) || donorsList.length === 0) return;
+      if (editingRow) commitKnyRow(editingRow);
+      let lastId = '';
+      mutateAppState((d) => {
+        const targetKny = ensureMutableKny(d);
+        if (!targetKny.daysData[activeDayKey]) {
+          targetKny.daysData[activeDayKey] = {
+            label: activeDayKey,
+            subtitle: activeDayKey,
+            donors: []
+          };
+        }
+        if (!Array.isArray(targetKny.daysData[activeDayKey].donors)) {
+          targetKny.daysData[activeDayKey].donors = [];
+        }
+        donorsList.forEach((entry, idx) => {
+          const newId = `kny-${Date.now()}-${idx}-${Math.random().toString(36).slice(2, 6)}`;
+          lastId = newId;
+          targetKny.daysData[activeDayKey].donors.push({
+            id: newId,
+            name: String(entry.name || '').trim(),
+            amountRiel: Number(entry.amountRiel) || 0,
+            amountUsd: Number(entry.amountUsd) || 0,
+            note: String(entry.note || '').trim()
+          });
+        });
+        syncKnyDayDonorsToBela(targetKny, activeDayKey);
+        targetKny.docMode = 'day_donors';
+      });
+      if (lastId) jumpToDonorRow(lastId);
+    };
+
+    const handleDeleteKnyDonor = (id) => {
+      if (isHistoricalLocked) return;
+      if (editingRow?.kind === 'kny_donor' && editingRow.id === id) setEditingRow(null);
+      mutateAppState((d) => {
+        const targetKny = ensureMutableKny(d);
+        const list = targetKny.daysData[activeDayKey]?.donors || [];
+        if (targetKny.daysData[activeDayKey]) {
+          targetKny.daysData[activeDayKey].donors = list.filter((x) => x.id !== id);
+          syncKnyDayDonorsToBela(targetKny, activeDayKey);
+        }
+      });
+    };
+
+    const updateCurrentKnyBelaField = (field, num) => {
+      if (isHistoricalLocked) return;
+      mutateAppState((d) => {
+        const targetKny = ensureMutableKny(d);
+        const row = targetKny.belaRows?.[dayIndex];
+        if (row) row[field] = num;
+      });
+    };
+
+    const knyOrientation = docMode === 'announcement_card' ? 'portrait' : 'landscape';
+    const KNY_SUMMARY_VALUE = '__KNY_SUMMARY_3DAYS__';
+    const isKnySummaryScope = docMode === 'bela_summary' || docMode === 'year_comparison';
+    const totalKnyDonorsCount = allKnyDonors.length;
+
+    const switchKnyDocMode = (targetMode) => {
+      if (editingRow) commitKnyRow(editingRow);
+      mutateAppState((d) => {
+        const targetKny = ensureMutableKny(d);
+        targetKny.docMode = targetMode;
+      });
+    };
+
+    const knyRightEdgeTabs = (
+      <div className="oa-paper-edge-stack">
+        {docMode === 'day_donors' && (
+          <>
+            <button
+              type="button"
+              className="oa-paper-edge-toggle-btn oa-edge-mode-request"
+              onClick={(e) => {
+                e.stopPropagation();
+                switchKnyDocMode('bela_summary');
+              }}
+              title="មើលតារាងសង្ខេបបុណ្យចូលឆ្នាំ ៣ ថ្ងៃ (៣ ផ្នែក)"
+            >
+              <span className="oa-edge-btn-icon" aria-hidden="true">📊</span>
+              <span className="oa-edge-btn-label">បញ្ជីសង្ខេប</span>
+            </button>
+            <button
+              type="button"
+              className="oa-paper-edge-toggle-btn oa-edge-mode-eom"
+              onClick={(e) => {
+                e.stopPropagation();
+                switchKnyDocMode('announcement_card');
+              }}
+              title={`បើកក្រដាសទឹកប្រាក់ប្រកាស (${activeDayKey})`}
+            >
+              <span className="oa-edge-btn-icon" aria-hidden="true">📢</span>
+              <span className="oa-edge-btn-label">ប្រាក់ប្រកាស</span>
+            </button>
+          </>
+        )}
+
+        {docMode === 'announcement_card' && (
+          <>
+            <button
+              type="button"
+              className="oa-paper-edge-toggle-btn oa-edge-mode-back"
+              onClick={(e) => {
+                e.stopPropagation();
+                switchKnyDocMode('day_donors');
+              }}
+              title={`ត្រឡប់ទៅបញ្ជីសប្បុរសជន (${activeDayKey})`}
+            >
+              <span className="oa-edge-btn-icon" aria-hidden="true">↩️</span>
+              <span className="oa-edge-btn-label">ត្រឡប់</span>
+            </button>
+            <button
+              type="button"
+              className="oa-paper-edge-toggle-btn oa-edge-mode-request"
+              onClick={(e) => {
+                e.stopPropagation();
+                switchKnyDocMode('bela_summary');
+              }}
+              title="មើលតារាងសង្ខេបបុណ្យចូលឆ្នាំ ៣ ថ្ងៃ (៣ ផ្នែក)"
+            >
+              <span className="oa-edge-btn-icon" aria-hidden="true">📊</span>
+              <span className="oa-edge-btn-label">បញ្ជីសង្ខេប</span>
+            </button>
+          </>
+        )}
+
+        {docMode === 'bela_summary' && (
+          <>
+            <button
+              type="button"
+              className="oa-paper-edge-toggle-btn oa-edge-mode-back"
+              onClick={(e) => {
+                e.stopPropagation();
+                switchKnyDocMode('day_donors');
+              }}
+              title={`ត្រឡប់ទៅបញ្ជីឈ្មោះសប្បុរសជន (${activeDayKey})`}
+            >
+              <span className="oa-edge-btn-icon" aria-hidden="true">↩️</span>
+              <span className="oa-edge-btn-label">ត្រឡប់</span>
+            </button>
+            <button
+              type="button"
+              className="oa-paper-edge-toggle-btn oa-edge-mode-eom"
+              onClick={(e) => {
+                e.stopPropagation();
+                switchKnyDocMode('year_comparison');
+              }}
+              title="មើលរបាយការណ៍ប្រៀបធៀបកើន/ថយ (២៤-២៥)"
+            >
+              <span className="oa-edge-btn-icon" aria-hidden="true">📈</span>
+              <span className="oa-edge-btn-label">កើន/ថយ</span>
+            </button>
+          </>
+        )}
+
+        {docMode === 'year_comparison' && (
+          <>
+            <button
+              type="button"
+              className="oa-paper-edge-toggle-btn oa-edge-mode-back"
+              onClick={(e) => {
+                e.stopPropagation();
+                switchKnyDocMode('bela_summary');
+              }}
+              title="ត្រឡប់ទៅតារាងសង្ខេប ៣ ថ្ងៃ"
+            >
+              <span className="oa-edge-btn-icon" aria-hidden="true">↩️</span>
+              <span className="oa-edge-btn-label">ត្រឡប់</span>
+            </button>
+            <button
+              type="button"
+              className="oa-paper-edge-toggle-btn oa-edge-mode-request"
+              onClick={(e) => {
+                e.stopPropagation();
+                switchKnyDocMode('day_donors');
+              }}
+              title={`បើកបញ្ជីឈ្មោះសប្បុរសជន (${activeDayKey})`}
+            >
+              <span className="oa-edge-btn-icon" aria-hidden="true">👥</span>
+              <span className="oa-edge-btn-label">សប្បុរសជន</span>
+            </button>
+          </>
+        )}
+      </div>
+    );
+
+    mobileCenterHandlerRef.current = () => {
+      if (isHistoricalLocked) return;
+      if (docMode === 'bela_summary') {
+        handleQuickAddKnyBelaRow();
+        return;
+      }
+      if (editingRow) commitKnyRow(editingRow);
+      if (docMode !== 'day_donors') {
+        switchKnyDocMode('day_donors');
+      }
+      setAddDonorModal({ ceremony: 'khmer_new_year', initialName: '' });
+    };
+
+    const knyLeftEdgeTabs =
+      isMobile ||
+      isHistoricalLocked ||
+      docMode === 'announcement_card' ||
+      docMode === 'year_comparison' ? null : (
+        <div className="oa-paper-edge-stack">
+          {docMode === 'day_donors' ? (
+            <button
+              type="button"
+              className="oa-paper-edge-toggle-btn oa-edge-mode-add-row"
+              onClick={(e) => {
+                e.stopPropagation();
+                if (editingRow) commitKnyRow(editingRow);
+                setAddDonorModal({ ceremony: 'khmer_new_year', initialName: '' });
+              }}
+              title={`បញ្ចូលសប្បុរសជនថ្មី (${activeDayKey})`}
+            >
+              <span className="oa-edge-btn-plus" aria-hidden="true">+</span>
+              <span className="oa-edge-btn-label">សប្បុរសជន</span>
+            </button>
+          ) : (
+            <button
+              type="button"
+              className="oa-paper-edge-toggle-btn oa-edge-mode-add-row"
+              onClick={(e) => {
+                e.stopPropagation();
+                handleQuickAddKnyBelaRow();
+              }}
+              title="បន្ថែមថ្ងៃ ឬជួរថ្មីក្នុងតារាងសង្ខេប"
+            >
+              <span className="oa-edge-btn-plus" aria-hidden="true">+</span>
+              <span className="oa-edge-btn-label">បន្ថែមថ្ងៃ</span>
+            </button>
+          )}
+        </div>
+      );
+
+    const knyTopSearchBar = (
+      <CeremonyDonorSearchBar
+        query={searchQuery}
+        onQueryChange={setSearchQuery}
+        allDonors={allKnyDonors}
+        activeBucketKey={activeDayKey}
+        bucketIcon="🌴"
+        bucketUnitLabel="ថ្ងៃ"
+        totalBucketsCount={dayKeys.length}
+        placeholder={
+          isMobile
+            ? 'ស្វែងរកឈ្មោះសប្បុរសជនចូលឆ្នាំ...'
+            : 'ស្វែងរកឈ្មោះសប្បុរសជនចូលឆ្នាំគ្រប់ថ្ងៃ (ស្គាល់សំឡេង ភ/ផ/ព/ប, ន/ណ, ល/ឡ...)'
+        }
+        onSelectResult={(item) => {
+          if (editingRow) commitKnyRow(editingRow);
+          mutateAppState((d) => {
+            const targetKny = ensureMutableKny(d);
+            targetKny.activeDayKey = item.bucketKey;
+            targetKny.docMode = 'day_donors';
+          });
+          jumpToDonorRow(item.id);
+        }}
+        canQuickAdd={!isHistoricalLocked}
+        onQuickAddFromSearch={(typedName) => {
+          if (editingRow) commitKnyRow(editingRow);
+          setAddDonorModal({ ceremony: 'khmer_new_year', initialName: typedName });
+        }}
+      />
+    );
+
+    const knyHeaderControls = (
+      <div className="oa-paper-toolbar-controls">
+        {ceremonySwitcherEl}
+        <RoyalPopoverSelect
+          variant="toolbar"
+          tone="royal"
+          columns={1}
+          menuWidth={310}
+          value={isKnySummaryScope ? KNY_SUMMARY_VALUE : activeDayKey}
+          triggerIcon={isKnySummaryScope ? '📊' : '🌴'}
+          triggerLabel={
+            isKnySummaryScope
+              ? 'បញ្ជីសង្ខេប ៣ ថ្ងៃ'
+              : `${activeDayKey} (${toKhmerDigits((daysData[activeDayKey]?.donors || []).length)})`
+          }
+          triggerTitle="ជ្រើសថ្ងៃបុណ្យចូលឆ្នាំខ្មែរ ឬបញ្ជីសង្ខេប ៣ ថ្ងៃ"
+          featuredOption={{
+            value: KNY_SUMMARY_VALUE,
+            icon: '📊',
+            label: 'បញ្ជីសង្ខេប ៣ ថ្ងៃ (៣ ផ្នែក)',
+            badge:
+              totalKnyDonorsCount > 0
+                ? `${toKhmerDigits(totalKnyDonorsCount)} នាក់`
+                : `${toKhmerDigits(dayKeys.length)} ថ្ងៃ`
+          }}
+          sectionLabel={`ជ្រើសថ្ងៃបុណ្យចូលឆ្នាំ — ឈ្មោះសប្បុរសជន (${toKhmerDigits(dayKeys.length)} ថ្ងៃ)`}
+          options={dayKeys.map((k) => {
+            const cnt = (daysData[k]?.donors || []).length;
+            return {
+              value: k,
+              label: daysData[k]?.subtitle || k,
+              hasData: cnt > 0,
+              badge: cnt > 0 ? `${toKhmerDigits(cnt)} នាក់` : ''
+            };
+          })}
+          onChange={(nextVal) => {
+            if (editingRow) commitKnyRow(editingRow);
+            mutateAppState((d) => {
+              const targetKny = ensureMutableKny(d);
+              if (nextVal === KNY_SUMMARY_VALUE) {
+                targetKny.docMode = 'bela_summary';
+              } else {
+                targetKny.activeDayKey = nextVal;
+                targetKny.docMode = 'day_donors';
+              }
+            });
+          }}
+        />
+      </div>
+    );
+
+    const knyExportTitle =
+      docMode === 'bela_summary'
+        ? `បញ្ជីបេឡាបច្ច័យបុណ្យចូលឆ្នាំខ្មែរ ទាំង ៣ ផ្នែក ឆ្នាំ${activeYearKh}`
+        : docMode === 'announcement_card'
+          ? `ទឹកប្រាក់ប្រកាសសម្រាប់${activeDayKey} បុណ្យចូលឆ្នាំខ្មែរ ឆ្នាំ${activeYearKh}`
+          : docMode === 'year_comparison'
+            ? `របាយការណ៍សង្ខេបប្រាក់ចំណូលបុណ្យចូលឆ្នាំប្រពៃណីជាតិខ្មែរ ឆ្នាំ${activeYearKh}`
+            : `បញ្ជីឈ្មោះសប្បុរសជនបុណ្យចូលឆ្នាំខ្មែរ ${activeDayKey} ឆ្នាំ${activeYearKh}`;
+
+    const knyMobileSubModeBar = !isMobile ? null : (
+      <div className="oa-m-seg-control" role="tablist" aria-label="ប្ដូរទម្រង់បុណ្យចូលឆ្នាំខ្មែរ">
+        {isKnySummaryScope ? (
+          <>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={false}
+              className="oa-m-seg-btn"
+              onClick={(e) => {
+                e.stopPropagation();
+                switchKnyDocMode('day_donors');
+              }}
+            >
+              <Users size={14} strokeWidth={2.2} />
+              <span>សប្បុរសជន</span>
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={docMode === 'bela_summary'}
+              className={`oa-m-seg-btn ${docMode === 'bela_summary' ? 'oa-is-active' : ''}`}
+              onClick={(e) => {
+                e.stopPropagation();
+                switchKnyDocMode('bela_summary');
+              }}
+            >
+              <ClipboardList size={14} strokeWidth={2.2} />
+              <span>សង្ខេប ៣ ថ្ងៃ</span>
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={docMode === 'year_comparison'}
+              className={`oa-m-seg-btn ${docMode === 'year_comparison' ? 'oa-is-active' : ''}`}
+              onClick={(e) => {
+                e.stopPropagation();
+                switchKnyDocMode('year_comparison');
+              }}
+            >
+              <TrendingUp size={14} strokeWidth={2.2} />
+              <span>កើន/ថយ</span>
+            </button>
+          </>
+        ) : (
+          <>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={docMode === 'day_donors'}
+              className={`oa-m-seg-btn ${docMode === 'day_donors' ? 'oa-is-active' : ''}`}
+              onClick={(e) => {
+                e.stopPropagation();
+                switchKnyDocMode('day_donors');
+              }}
+            >
+              <Users size={14} strokeWidth={2.2} />
+              <span>សប្បុរសជន</span>
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={docMode === 'announcement_card'}
+              className={`oa-m-seg-btn ${docMode === 'announcement_card' ? 'oa-is-active' : ''}`}
+              onClick={(e) => {
+                e.stopPropagation();
+                switchKnyDocMode('announcement_card');
+              }}
+            >
+              <Megaphone size={14} strokeWidth={2.2} />
+              <span>ប្រាក់ប្រកាស</span>
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={false}
+              className="oa-m-seg-btn"
+              onClick={(e) => {
+                e.stopPropagation();
+                switchKnyDocMode('bela_summary');
+              }}
+            >
+              <ClipboardList size={14} strokeWidth={2.2} />
+              <span>សង្ខេប</span>
+            </button>
+          </>
+        )}
+      </div>
+    );
+
+    const annKasangR =
+      currentDayDonors.length > 0 ? dayTotals.riel : Number(currentBelaRow.kasangRiel) || 0;
+    const annKasangU =
+      currentDayDonors.length > 0 ? dayTotals.usd : Number(currentBelaRow.kasangUsd) || 0;
+
+    return (
+      <div
+        className="oa-split-layout oa-paper-only"
+        onClick={() => {
+          if (!isMobile && editingRow) commitKnyRow(editingRow);
+        }}
+      >
+        <A4SheetScaler
+          title={knyExportTitle}
+          pdfFileName={`${knyExportTitle}.pdf`}
+          orientation={knyOrientation}
+          headerControls={knyHeaderControls}
+          paperTopBar={knyTopSearchBar}
+          paperLeftControl={knyLeftEdgeTabs}
+          paperLeftVariant="tabs"
+          paperSideControl={knyRightEdgeTabs}
+          mobileSubModeBar={knyMobileSubModeBar}
+        >
+          <WatKhemavanHeader
+            leftLines={['វត្តខេមវ័ន បឹងស្នាយ', 'សង្កាត់សំបួរមាស ក្រុងកំពង់ចាម ខេត្តកំពង់ចាម']}
+            leftCentered={true}
+            leftIsMoulFirst={true}
+          />
+
+          {docMode === 'bela_summary' && (
+            <>
+              <h1 className="oa-a4-doc-title" style={{ marginTop: '2px' }}>
+                បញ្ជីបេឡាបច្ច័យពិធីបុណ្យចូលឆ្នាំថ្មីប្រពៃណីជាតិខ្មែរ (៣ ផ្នែក) ឆ្នាំ{activeYearKh}
+              </h1>
+
+              <table className="oa-cer-table oa-cer-dense">
+                <thead>
+                  <tr>
+                    <th rowSpan={2} style={{ width: '40px' }}>
+                      ល.រ
+                    </th>
+                    <th rowSpan={2} style={{ width: '165px' }}>
+                      ថ្ងៃបុណ្យ / ថ្ងៃទី
+                    </th>
+                    <th colSpan={2} className="oa-col-inc-head">បច្ច័យកសាង</th>
+                    <th colSpan={2} className="oa-col-inc-head">បច្ច័យបង្សុកូល</th>
+                    <th colSpan={2} className="oa-col-inc-head">រាប់បាត្រ+ភ្នំខ្សាច់</th>
+                    <th colSpan={2} className="oa-col-bal-head">សរុបតាមថ្ងៃ</th>
+                  </tr>
+                  <tr>
+                    <th className="oa-col-inc-head">រៀល</th>
+                    <th className="oa-col-inc-head">$</th>
+                    <th className="oa-col-inc-head">រៀល</th>
+                    <th className="oa-col-inc-head">$</th>
+                    <th className="oa-col-inc-head">រៀល</th>
+                    <th className="oa-col-inc-head">$</th>
+                    <th className="oa-col-bal-head">រៀល</th>
+                    <th className="oa-col-bal-head">$</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {belaRows.map((r, i) => {
+                    const isEditing =
+                      !isMobile && editingRow?.kind === 'kny_bela' && editingRow.id === r.id;
+                    const rowR =
+                      (Number(r.kasangRiel) || 0) +
+                      (Number(r.bangsukolRiel) || 0) +
+                      (Number(r.phnomKhsachRiel) || 0);
+                    const rowU = Number(
+                      (
+                        (Number(r.kasangUsd) || 0) +
+                        (Number(r.bangsukolUsd) || 0) +
+                        (Number(r.phnomKhsachUsd) || 0)
+                      ).toFixed(2)
+                    );
+
+                    if (isEditing) {
+                      return (
+                        <tr
+                          key={r.id}
+                          className="oa-editing-active-row"
+                          onClick={(e) => e.stopPropagation()}
+                        >
+                          <td style={{ textAlign: 'center' }}>{toKhmerDigits(i + 1)}</td>
+                          <td>
+                            <div style={{ display: 'flex', gap: '4px' }}>
+                              <InlineTextInput
+                                value={editingRow.draft.dayLabel}
+                                placeholder="ថ្ងៃទី..."
+                                autoFocus={editingRow.focusField === 'dayLabel'}
+                                onChange={(val) => updateRowDraft({ dayLabel: val })}
+                                onKeyDown={handleKnyKeyDown}
+                              />
+                              <InlineTextInput
+                                value={editingRow.draft.date}
+                                placeholder="ថ្ងៃទី..."
+                                autoFocus={editingRow.focusField === 'date'}
+                                onChange={(val) => updateRowDraft({ date: val })}
+                                onKeyDown={handleKnyKeyDown}
+                              />
+                            </div>
+                          </td>
+                          <td>
+                            <InlineCommaInput
+                              value={editingRow.draft.kasangRiel}
+                              autoFocus={editingRow.focusField === 'kasangRiel'}
+                              onChangeRaw={(raw) => updateRowDraft({ kasangRiel: raw })}
+                              onKeyDown={handleKnyKeyDown}
+                            />
+                          </td>
+                          <td>
+                            <InlineCommaInput
+                              allowDecimal
+                              value={editingRow.draft.kasangUsd}
+                              autoFocus={editingRow.focusField === 'kasangUsd'}
+                              onChangeRaw={(raw) => updateRowDraft({ kasangUsd: raw })}
+                              onKeyDown={handleKnyKeyDown}
+                            />
+                          </td>
+                          <td>
+                            <InlineCommaInput
+                              value={editingRow.draft.bangsukolRiel}
+                              autoFocus={editingRow.focusField === 'bangsukolRiel'}
+                              onChangeRaw={(raw) => updateRowDraft({ bangsukolRiel: raw })}
+                              onKeyDown={handleKnyKeyDown}
+                            />
+                          </td>
+                          <td>
+                            <InlineCommaInput
+                              allowDecimal
+                              value={editingRow.draft.bangsukolUsd}
+                              autoFocus={editingRow.focusField === 'bangsukolUsd'}
+                              onChangeRaw={(raw) => updateRowDraft({ bangsukolUsd: raw })}
+                              onKeyDown={handleKnyKeyDown}
+                            />
+                          </td>
+                          <td>
+                            <InlineCommaInput
+                              value={editingRow.draft.phnomKhsachRiel}
+                              autoFocus={editingRow.focusField === 'phnomKhsachRiel'}
+                              onChangeRaw={(raw) => updateRowDraft({ phnomKhsachRiel: raw })}
+                              onKeyDown={handleKnyKeyDown}
+                            />
+                          </td>
+                          <td>
+                            <InlineCommaInput
+                              allowDecimal
+                              value={editingRow.draft.phnomKhsachUsd}
+                              autoFocus={editingRow.focusField === 'phnomKhsachUsd'}
+                              onChangeRaw={(raw) => updateRowDraft({ phnomKhsachUsd: raw })}
+                              onKeyDown={handleKnyKeyDown}
+                            />
+                          </td>
+                          <td className="oa-cer-num" style={{ textAlign: 'right', color: '#6b7280' }}>
+                            {formatRiel(rowR)}
+                          </td>
+                          <td
+                            className="oa-row-action-cell oa-cer-num"
+                            style={{ textAlign: 'right', color: '#6b7280' }}
+                          >
+                            <span>{formatUsd(rowU)}</span>
+                            {renderRowSaveCancel(
+                              () => commitKnyRow(),
+                              r.isCustomRow ? () => handleDeleteKnyBelaRow(r.id) : null
+                            )}
+                          </td>
+                        </tr>
+                      );
+                    }
+
+                    return (
+                      <tr key={r.id} className="oa-editable-data-row">
+                        <td style={{ textAlign: 'center' }}>{toKhmerDigits(i + 1)}</td>
+                        <td
+                          className={`oa-cer-date ${!isHistoricalLocked ? 'oa-inline-editable-cell' : ''}`}
+                          style={{ fontWeight: 700 }}
+                          {...getCellTriggerProps(() => startKnyBelaEdit(r, 'dayLabel'))}
+                        >
+                          {r.dayLabel}
+                          {r.date ? ` (${r.date})` : ''}
+                        </td>
+                        <td
+                          className={`oa-cer-num oa-col-inc ${!isHistoricalLocked ? 'oa-inline-editable-cell' : ''}`}
+                          style={{ textAlign: 'right' }}
+                          {...getCellTriggerProps(() => startKnyBelaEdit(r, 'kasangRiel'))}
+                        >
+                          {(r.kasangRiel || 0).toLocaleString()}
+                        </td>
+                        <td
+                          className={`oa-cer-num oa-col-inc ${!isHistoricalLocked ? 'oa-inline-editable-cell' : ''}`}
+                          style={{ textAlign: 'right' }}
+                          {...getCellTriggerProps(() => startKnyBelaEdit(r, 'kasangUsd'))}
+                        >
+                          {r.kasangUsd ? formatUsd(r.kasangUsd) : '$0'}
+                        </td>
+                        <td
+                          className={`oa-cer-num oa-col-inc ${!isHistoricalLocked ? 'oa-inline-editable-cell' : ''}`}
+                          style={{ textAlign: 'right' }}
+                          {...getCellTriggerProps(() => startKnyBelaEdit(r, 'bangsukolRiel'))}
+                        >
+                          {(r.bangsukolRiel || 0).toLocaleString()}
+                        </td>
+                        <td
+                          className={`oa-cer-num oa-col-inc ${!isHistoricalLocked ? 'oa-inline-editable-cell' : ''}`}
+                          style={{ textAlign: 'right' }}
+                          {...getCellTriggerProps(() => startKnyBelaEdit(r, 'bangsukolUsd'))}
+                        >
+                          {r.bangsukolUsd ? formatUsd(r.bangsukolUsd) : '$0'}
+                        </td>
+                        <td
+                          className={`oa-cer-num oa-col-inc ${!isHistoricalLocked ? 'oa-inline-editable-cell' : ''}`}
+                          style={{ textAlign: 'right' }}
+                          {...getCellTriggerProps(() => startKnyBelaEdit(r, 'phnomKhsachRiel'))}
+                        >
+                          {(r.phnomKhsachRiel || 0).toLocaleString()}
+                        </td>
+                        <td
+                          className={`oa-cer-num oa-col-inc ${!isHistoricalLocked ? 'oa-inline-editable-cell' : ''}`}
+                          style={{ textAlign: 'right' }}
+                          {...getCellTriggerProps(() => startKnyBelaEdit(r, 'phnomKhsachUsd'))}
+                        >
+                          {r.phnomKhsachUsd ? formatUsd(r.phnomKhsachUsd) : '$0'}
+                        </td>
+                        <td
+                          className="oa-cer-num oa-col-bal"
+                          style={{ textAlign: 'right', fontWeight: 700 }}
+                        >
+                          {formatRiel(rowR)}
+                        </td>
+                        <td
+                          className="oa-row-action-cell oa-cer-num oa-col-bal"
+                          style={{ textAlign: 'right', fontWeight: 700 }}
+                        >
+                          <span>{formatUsd(rowU)}</span>
+                          {!isHistoricalLocked && r.isCustomRow && (
+                            <button
+                              type="button"
+                              className="oa-row-delete-btn oa-no-print"
+                              title="លុបជួរនេះ"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                handleDeleteKnyBelaRow(r.id);
+                              }}
+                            >
+                              ×
+                            </button>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })}
+
+                  <tr>
+                    <td colSpan={2} style={{ textAlign: 'center', fontWeight: 700 }}>
+                      សរុបចំណូលទាំង ៣ ផ្នែក
+                    </td>
+                    <td
+                      className="oa-cer-num oa-col-inc-total"
+                      style={{ textAlign: 'right', fontWeight: 700 }}
+                    >
+                      {formatRiel(belaTotals.kasangRiel)}
+                    </td>
+                    <td
+                      className="oa-cer-num oa-col-inc-total"
+                      style={{ textAlign: 'right', fontWeight: 700 }}
+                    >
+                      {formatUsd(belaTotals.kasangUsd)}
+                    </td>
+                    <td
+                      className="oa-cer-num oa-col-inc-total"
+                      style={{ textAlign: 'right', fontWeight: 700 }}
+                    >
+                      {formatRiel(belaTotals.bangsukolRiel)}
+                    </td>
+                    <td
+                      className="oa-cer-num oa-col-inc-total"
+                      style={{ textAlign: 'right', fontWeight: 700 }}
+                    >
+                      {formatUsd(belaTotals.bangsukolUsd)}
+                    </td>
+                    <td
+                      className="oa-cer-num oa-col-inc-total"
+                      style={{ textAlign: 'right', fontWeight: 700 }}
+                    >
+                      {formatRiel(belaTotals.phnomKhsachRiel)}
+                    </td>
+                    <td
+                      className="oa-cer-num oa-col-inc-total"
+                      style={{ textAlign: 'right', fontWeight: 700 }}
+                    >
+                      {formatUsd(belaTotals.phnomKhsachUsd)}
+                    </td>
+                    <td
+                      className="oa-cer-num oa-col-bal-total"
+                      style={{ textAlign: 'right', fontWeight: 700 }}
+                    >
+                      {formatRiel(grandBelaRiel)}
+                    </td>
+                    <td
+                      className="oa-cer-num oa-col-bal-total"
+                      style={{ textAlign: 'right', fontWeight: 700 }}
+                    >
+                      {formatUsd(grandBelaUsd)}
+                    </td>
+                  </tr>
+
+                  {(hasKnyExpense || !isHistoricalLocked) &&
+                    (!isMobile && editingRow?.kind === 'kny_expense' ? (
+                      <tr
+                        className="oa-editing-active-row"
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        <td colSpan={8}>
+                          <InlineTextInput
+                            value={editingRow.draft.expenseNote}
+                            placeholder="បរិយាយចំណាយបុណ្យចូលឆ្នាំ..."
+                            autoFocus={editingRow.focusField === 'expenseNote'}
+                            onChange={(val) => updateRowDraft({ expenseNote: val })}
+                            onKeyDown={handleKnyKeyDown}
+                          />
+                        </td>
+                        <td>
+                          <InlineCommaInput
+                            value={editingRow.draft.expenseRiel}
+                            placeholder="0"
+                            autoFocus={editingRow.focusField === 'expenseRiel'}
+                            onChangeRaw={(raw) => updateRowDraft({ expenseRiel: raw })}
+                            onKeyDown={handleKnyKeyDown}
+                          />
+                        </td>
+                        <td className="oa-row-action-cell">
+                          <InlineCommaInput
+                            allowDecimal
+                            value={editingRow.draft.expenseUsd}
+                            placeholder="0"
+                            autoFocus={editingRow.focusField === 'expenseUsd'}
+                            onChangeRaw={(raw) => updateRowDraft({ expenseUsd: raw })}
+                            onKeyDown={handleKnyKeyDown}
+                          />
+                          {renderRowSaveCancel(() => commitKnyRow())}
+                        </td>
+                      </tr>
+                    ) : (
+                      <>
+                        <tr className={!hasKnyExpense ? 'oa-no-print' : ''}>
+                          <td
+                            colSpan={8}
+                            className={!isHistoricalLocked ? 'oa-inline-editable-cell' : ''}
+                            style={{ textAlign: 'right', fontWeight: 700 }}
+                            {...getCellTriggerProps(() => startKnyExpenseEdit('expenseNote'))}
+                          >
+                            {knyExpenseNote}
+                          </td>
+                          <td
+                            className={`oa-cer-num oa-col-exp-total ${!isHistoricalLocked ? 'oa-inline-editable-cell' : ''}`}
+                            style={{ textAlign: 'right', fontWeight: 700 }}
+                            {...getCellTriggerProps(() => startKnyExpenseEdit('expenseRiel'))}
+                          >
+                            {knyExpenseRiel > 0 ? `-${formatRiel(knyExpenseRiel)}` : formatRiel(0)}
+                          </td>
+                          <td
+                            className={`oa-cer-num oa-col-exp-total ${!isHistoricalLocked ? 'oa-inline-editable-cell' : ''}`}
+                            style={{ textAlign: 'right', fontWeight: 700 }}
+                            {...getCellTriggerProps(() => startKnyExpenseEdit('expenseUsd'))}
+                          >
+                            {knyExpenseUsd > 0 ? `-${formatUsd(knyExpenseUsd)}` : formatUsd(0)}
+                          </td>
+                        </tr>
+                        {hasKnyExpense && (
+                          <tr>
+                            <td colSpan={8} style={{ textAlign: 'right', fontWeight: 700 }}>
+                              សមតុល្យនៅសល់សុទ្ធ (ចំណូល ដក ចំណាយ)
+                            </td>
+                            <td
+                              className="oa-cer-num oa-col-bal-total"
+                              style={{ textAlign: 'right', fontWeight: 700 }}
+                            >
+                              {formatRiel(netKnyRiel)}
+                            </td>
+                            <td
+                              className="oa-cer-num oa-col-bal-total"
+                              style={{ textAlign: 'right', fontWeight: 700 }}
+                            >
+                              {formatUsd(netKnyUsd)}
+                            </td>
+                          </tr>
+                        )}
+                      </>
+                    ))}
+                </tbody>
+              </table>
+            </>
+          )}
+
+          {docMode === 'day_donors' && (
+            <>
+              <h1 className="oa-a4-doc-title" style={{ marginTop: '2px' }}>
+                បញ្ជីបេឡា ឈ្មោះសប្បុរសជនពិធីបុណ្យចូលឆ្នាំថ្មីប្រពៃណីជាតិខ្មែរ —{' '}
+                {currentDay.subtitle || activeDayKey}
+              </h1>
+
+              <table className="oa-cer-table">
+                <thead>
+                  <tr>
+                    <th rowSpan={2} style={{ width: '46px' }}>
+                      ល.រ
+                    </th>
+                    <th rowSpan={2}>បរិយាយ (គោត្តនាម-នាម)</th>
+                    <th colSpan={2} className="oa-col-inc-head">ចំណូល</th>
+                    <th colSpan={2} className="oa-col-exp-head">ចំណាយ</th>
+                    <th colSpan={2} className="oa-col-bal-head">នៅសល់ / សម្គាល់</th>
+                  </tr>
+                  <tr>
+                    <th className="oa-col-inc-head" style={{ width: '122px' }}>រៀល</th>
+                    <th className="oa-col-inc-head" style={{ width: '85px' }}>ដុល្លារ $</th>
+                    <th className="oa-col-exp-head" style={{ width: '95px' }}>រៀល</th>
+                    <th className="oa-col-exp-head" style={{ width: '75px' }}>ដុល្លារ $</th>
+                    <th className="oa-col-bal-head" style={{ width: '122px' }}>រៀល</th>
+                    <th style={{ width: '135px' }}>សម្គាល់</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {currentDayDonors.map((d, idx) => {
+                    const isEditing =
+                      !isMobile && editingRow?.kind === 'kny_donor' && editingRow.id === d.id;
+                    const isHighlighted = highlightedDonorId === d.id;
+                    if (isEditing) {
+                      return (
+                        <tr
+                          key={d.id}
+                          data-donor-row-id={d.id}
+                          className="oa-editing-active-row"
+                          onClick={(e) => e.stopPropagation()}
+                        >
+                          <td style={{ textAlign: 'center' }}>{toKhmerDigits(idx + 1)}</td>
+                          <td>
+                            <InlineTextInput
+                              value={editingRow.draft.name}
+                              placeholder="គោត្តនាម-នាម..."
+                              autoFocus={editingRow.focusField === 'name'}
+                              onChange={(val) => updateRowDraft({ name: val })}
+                              onKeyDown={handleKnyKeyDown}
+                            />
+                          </td>
+                          <td>
+                            <InlineCommaInput
+                              value={editingRow.draft.amountRiel}
+                              placeholder="0"
+                              autoFocus={editingRow.focusField === 'amountRiel'}
+                              onChangeRaw={(raw) => updateRowDraft({ amountRiel: raw })}
+                              onKeyDown={handleKnyKeyDown}
+                            />
+                          </td>
+                          <td>
+                            <InlineCommaInput
+                              allowDecimal
+                              value={editingRow.draft.amountUsd}
+                              placeholder="0"
+                              autoFocus={editingRow.focusField === 'amountUsd'}
+                              onChangeRaw={(raw) => updateRowDraft({ amountUsd: raw })}
+                              onKeyDown={handleKnyKeyDown}
+                            />
+                          </td>
+                          <td />
+                          <td />
+                          <td className="oa-cer-num" style={{ textAlign: 'right', color: '#6b7280' }}>
+                            {d.amountRiel ? formatRiel(d.amountRiel) : ''}
+                          </td>
+                          <td className="oa-row-action-cell">
+                            <InlineTextInput
+                              value={editingRow.draft.note}
+                              placeholder="សម្គាល់..."
+                              autoFocus={editingRow.focusField === 'note'}
+                              onChange={(val) => updateRowDraft({ note: val })}
+                              onKeyDown={handleKnyKeyDown}
+                            />
+                            {renderRowSaveCancel(
+                              () => commitKnyRow(),
+                              () => handleDeleteKnyDonor(d.id)
+                            )}
+                          </td>
+                        </tr>
+                      );
+                    }
+
+                    return (
+                      <tr
+                        key={d.id}
+                        data-donor-row-id={d.id}
+                        className={`oa-editable-data-row ${isHighlighted ? 'oa-donor-jump-highlight' : ''}`}
+                      >
+                        <td style={{ textAlign: 'center' }}>{toKhmerDigits(idx + 1)}</td>
+                        <td
+                          className={!isHistoricalLocked ? 'oa-inline-editable-cell' : ''}
+                          {...getCellTriggerProps(() => startKnyDonorEdit(d, 'name'))}
+                        >
+                          {d.name || (
+                            <span className="oa-inline-empty-placeholder oa-no-print">
+                              វាយឈ្មោះសប្បុរសជន...
+                            </span>
+                          )}
+                        </td>
+                        <td
+                          className={`oa-cer-num oa-col-inc ${!isHistoricalLocked ? 'oa-inline-editable-cell' : ''}`}
+                          style={{ textAlign: 'right' }}
+                          {...getCellTriggerProps(() => startKnyDonorEdit(d, 'amountRiel'))}
+                        >
+                          {d.amountRiel ? formatRiel(d.amountRiel) : ''}
+                        </td>
+                        <td
+                          className={`oa-cer-num oa-col-inc ${!isHistoricalLocked ? 'oa-inline-editable-cell' : ''}`}
+                          style={{ textAlign: 'right' }}
+                          {...getCellTriggerProps(() => startKnyDonorEdit(d, 'amountUsd'))}
+                        >
+                          {d.amountUsd ? formatUsd(d.amountUsd) : ''}
+                        </td>
+                        <td className="oa-cer-num oa-col-exp" />
+                        <td className="oa-cer-num oa-col-exp" />
+                        <td className="oa-cer-num oa-col-bal" style={{ textAlign: 'right' }}>
+                          {d.amountRiel ? formatRiel(d.amountRiel) : ''}
+                        </td>
+                        <td
+                          className={`oa-row-action-cell ${!isHistoricalLocked ? 'oa-inline-editable-cell' : ''}`}
+                          {...getCellTriggerProps(() => startKnyDonorEdit(d, 'note'))}
+                        >
+                          <span>{d.note}</span>
+                          {!isHistoricalLocked && (
+                            <button
+                              type="button"
+                              className="oa-row-delete-btn oa-no-print"
+                              title="លុបជួរនេះ"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                handleDeleteKnyDonor(d.id);
+                              }}
+                            >
+                              ×
+                            </button>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                  {currentDayDonors.length === 0 && (
+                    <tr className="oa-no-print">
+                      <td
+                        colSpan={8}
+                        style={{
+                          textAlign: 'center',
+                          padding: '18px 12px',
+                          color: '#64748b',
+                          fontStyle: 'italic'
+                        }}
+                      >
+                        មិនទាន់មានឈ្មោះសប្បុរសជនសម្រាប់ {activeDayKey} នៅឡើយទេ — ចុចប៊ូតុង «+ សប្បុរសជន» ឬស្កេនបញ្ជី ដើម្បីចាប់ផ្ដើមបញ្ចូល
+                      </td>
+                    </tr>
+                  )}
+                  <tr>
+                    <td colSpan={2} style={{ textAlign: 'right', fontWeight: 700 }}>
+                      សរុបរួម ({activeDayKey})
+                    </td>
+                    <td
+                      className="oa-cer-num oa-col-inc-total"
+                      style={{ textAlign: 'right', fontWeight: 700 }}
+                    >
+                      {formatRiel(dayTotals.riel)}
+                    </td>
+                    <td
+                      className="oa-cer-num oa-col-inc-total"
+                      style={{ textAlign: 'right', fontWeight: 700 }}
+                    >
+                      {formatUsd(dayTotals.usd)}
+                    </td>
+                    <td className="oa-cer-num oa-col-exp-total" />
+                    <td className="oa-cer-num oa-col-exp-total" />
+                    <td
+                      className="oa-cer-num oa-col-bal-total"
+                      style={{ textAlign: 'right', fontWeight: 700 }}
+                    >
+                      {formatRiel(dayTotals.riel)}
+                    </td>
+                    <td
+                      className="oa-cer-num oa-col-bal-total"
+                      style={{ textAlign: 'right', fontWeight: 700 }}
+                    >
+                      {formatUsd(dayTotals.usd)}
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </>
+          )}
+
+          {docMode === 'announcement_card' && (
+            <>
+              <h1 className="oa-a4-doc-title" style={{ marginTop: '4px' }}>
+                ទឹកប្រាក់ប្រកាសសម្រាប់{activeDayKey}
+                <br />
+                ({currentDay.subtitle || currentBelaRow.date})
+              </h1>
+
+              <table className="oa-cer-table">
+                <thead>
+                  <tr>
+                    <th style={{ width: '48px' }}>ល.រ</th>
+                    <th>បរិយាយបច្ច័យប្រចាំថ្ងៃ (៣ ផ្នែក)</th>
+                    <th className="oa-col-inc-head" style={{ width: '150px' }}>ប្រាក់រៀល (៛)</th>
+                    <th style={{ width: '42px' }}>និង</th>
+                    <th className="oa-col-inc-head" style={{ width: '110px' }}>ប្រាក់ដុល្លារ ($)</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td style={{ textAlign: 'center' }}>១</td>
+                    <td style={{ fontWeight: 700 }}>បច្ច័យកសាងមានចំនួន</td>
+                    <td className="oa-cer-num oa-col-inc" style={{ textAlign: 'right', fontWeight: 700 }}>
+                      {currentDayDonors.length > 0 ? (
+                        formatRiel(annKasangR)
+                      ) : (
+                        <InlinePaperCell
+                          numeric
+                          value={currentBelaRow.kasangRiel}
+                          display={formatRiel(currentBelaRow.kasangRiel)}
+                          align="right"
+                          disabled={isHistoricalLocked}
+                          isMobile={isMobile}
+                          onCommit={(num) => updateCurrentKnyBelaField('kasangRiel', num)}
+                        />
+                      )}
+                    </td>
+                    <td style={{ textAlign: 'center' }}>និង</td>
+                    <td className="oa-cer-num oa-col-inc" style={{ textAlign: 'right', fontWeight: 700 }}>
+                      {currentDayDonors.length > 0 ? (
+                        formatUsd(annKasangU)
+                      ) : (
+                        <InlinePaperCell
+                          numeric
+                          allowDecimal
+                          value={currentBelaRow.kasangUsd}
+                          display={formatUsd(currentBelaRow.kasangUsd)}
+                          align="right"
+                          disabled={isHistoricalLocked}
+                          isMobile={isMobile}
+                          onCommit={(num) => updateCurrentKnyBelaField('kasangUsd', num)}
+                        />
+                      )}
+                    </td>
+                  </tr>
+                  <tr>
+                    <td style={{ textAlign: 'center' }}>២</td>
+                    <td>បច្ច័យបង្សុកូលមានចំនួន</td>
+                    <td className="oa-cer-num oa-col-inc" style={{ textAlign: 'right' }}>
+                      <InlinePaperCell
+                        numeric
+                        value={currentBelaRow.bangsukolRiel}
+                        display={formatRiel(currentBelaRow.bangsukolRiel)}
+                        align="right"
+                        disabled={isHistoricalLocked}
+                        isMobile={isMobile}
+                        onCommit={(num) => updateCurrentKnyBelaField('bangsukolRiel', num)}
+                      />
+                    </td>
+                    <td style={{ textAlign: 'center' }}>និង</td>
+                    <td className="oa-cer-num oa-col-inc" style={{ textAlign: 'right' }}>
+                      <InlinePaperCell
+                        numeric
+                        allowDecimal
+                        value={currentBelaRow.bangsukolUsd}
+                        display={formatUsd(currentBelaRow.bangsukolUsd)}
+                        align="right"
+                        disabled={isHistoricalLocked}
+                        isMobile={isMobile}
+                        onCommit={(num) => updateCurrentKnyBelaField('bangsukolUsd', num)}
+                      />
+                    </td>
+                  </tr>
+                  <tr>
+                    <td style={{ textAlign: 'center' }}>៣</td>
+                    <td>បច្ច័យរាប់បាត្រ + ភ្នំខ្សាច់ មានចំនួន</td>
+                    <td className="oa-cer-num oa-col-inc" style={{ textAlign: 'right' }}>
+                      <InlinePaperCell
+                        numeric
+                        value={currentBelaRow.phnomKhsachRiel}
+                        display={formatRiel(currentBelaRow.phnomKhsachRiel)}
+                        align="right"
+                        disabled={isHistoricalLocked}
+                        isMobile={isMobile}
+                        onCommit={(num) => updateCurrentKnyBelaField('phnomKhsachRiel', num)}
+                      />
+                    </td>
+                    <td style={{ textAlign: 'center' }}>និង</td>
+                    <td className="oa-cer-num oa-col-inc" style={{ textAlign: 'right' }}>
+                      <InlinePaperCell
+                        numeric
+                        allowDecimal
+                        value={currentBelaRow.phnomKhsachUsd}
+                        display={formatUsd(currentBelaRow.phnomKhsachUsd)}
+                        align="right"
+                        disabled={isHistoricalLocked}
+                        isMobile={isMobile}
+                        onCommit={(num) => updateCurrentKnyBelaField('phnomKhsachUsd', num)}
+                      />
+                    </td>
+                  </tr>
+                  <tr>
+                    <td colSpan={2} style={{ textAlign: 'right', fontWeight: 700 }}>
+                      សរុបទាំងអស់មានចំនួន
+                    </td>
+                    <td
+                      className="oa-cer-num oa-col-bal-total"
+                      style={{ textAlign: 'right', fontWeight: 700 }}
+                    >
+                      {formatRiel(
+                        annKasangR +
+                          (Number(currentBelaRow.bangsukolRiel) || 0) +
+                          (Number(currentBelaRow.phnomKhsachRiel) || 0)
+                      )}
+                    </td>
+                    <td style={{ textAlign: 'center', fontWeight: 700 }}>និង</td>
+                    <td
+                      className="oa-cer-num oa-col-bal-total"
+                      style={{ textAlign: 'right', fontWeight: 700 }}
+                    >
+                      {formatUsd(
+                        Number(
+                          (
+                            annKasangU +
+                            (Number(currentBelaRow.bangsukolUsd) || 0) +
+                            (Number(currentBelaRow.phnomKhsachUsd) || 0)
+                          ).toFixed(2)
+                        )
+                      )}
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </>
+          )}
+
+          {docMode === 'year_comparison' && (
+            <>
+              <h1 className="oa-a4-doc-title" style={{ marginTop: '2px' }}>
+                របាយការណ៍សង្ខេប ស្ដីពី ប្រាក់ចំណូលបុណ្យចូលឆ្នាំប្រពៃណីជាតិខ្មែរ (២០២៤–២០២៥)
+              </h1>
+
+              <table className="oa-cer-table oa-cer-dense">
+                <thead>
+                  <tr>
+                    <th rowSpan={2}>ឆ្នាំ</th>
+                    <th colSpan={2} className="oa-col-inc-head">បច្ច័យកសាង</th>
+                    <th colSpan={2} className="oa-col-inc-head">ភ្នំខ្សាច់+រាប់បាត្រ</th>
+                    <th colSpan={2} className="oa-col-inc-head">បង្សុកូល</th>
+                    <th colSpan={2} className="oa-col-bal-head">សរុបប្រចាំឆ្នាំ</th>
+                  </tr>
+                  <tr>
+                    <th className="oa-col-inc-head">រៀល</th>
+                    <th className="oa-col-inc-head">ដុល្លារ</th>
+                    <th className="oa-col-inc-head">រៀល</th>
+                    <th className="oa-col-inc-head">ដុល្លារ</th>
+                    <th className="oa-col-inc-head">រៀល</th>
+                    <th className="oa-col-inc-head">ដុល្លារ</th>
+                    <th className="oa-col-bal-head">រៀល</th>
+                    <th className="oa-col-bal-head">ដុល្លារ</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {(kny.comparisonRows || []).map((r, i) => (
+                    <tr key={i}>
+                      <td className="oa-cer-date" style={{ textAlign: 'center', fontWeight: 700 }}>
+                        {r.year}
+                      </td>
+                      <td className="oa-cer-num oa-col-inc" style={{ textAlign: 'right' }}>
+                        {formatRiel(r.kasangRiel)}
+                      </td>
+                      <td className="oa-cer-num oa-col-inc" style={{ textAlign: 'right' }}>
+                        {formatUsd(r.kasangUsd)}
+                      </td>
+                      <td className="oa-cer-num oa-col-inc" style={{ textAlign: 'right' }}>
+                        {formatRiel(r.phnomKhsachRiel)}
+                      </td>
+                      <td className="oa-cer-num oa-col-inc" style={{ textAlign: 'right' }}>
+                        {formatUsd(r.phnomKhsachUsd)}
+                      </td>
+                      <td className="oa-cer-num oa-col-inc" style={{ textAlign: 'right' }}>
+                        {formatRiel(r.bangsukolRiel)}
+                      </td>
+                      <td className="oa-cer-num oa-col-inc" style={{ textAlign: 'right' }}>
+                        {formatUsd(r.bangsukolUsd)}
+                      </td>
+                      <td
+                        className="oa-cer-num oa-col-bal-total"
+                        style={{ textAlign: 'right', fontWeight: 700 }}
+                      >
+                        {formatRiel(r.totalRiel)}
+                      </td>
+                      <td
+                        className="oa-cer-num oa-col-bal-total"
+                        style={{ textAlign: 'right', fontWeight: 700 }}
+                      >
+                        {formatUsd(r.totalUsd)}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </>
+          )}
+
+          <div
+            style={{
+              display: 'grid',
+              gridTemplateColumns: '1fr 1fr 1fr',
+              gap: '14px',
+              marginTop: '20px',
+              textAlign: 'center',
+              fontSize: '12.5px'
+            }}
+          >
+            <div>
+              <div>បានឃើញ និងឯកភាព</div>
+              <div className="oa-moul-heading" style={{ fontSize: '13px', marginTop: '4px' }}>
+                ព្រះគ្រូចៅអធិការ
+              </div>
+            </div>
+            <div>
+              <div>បានឃើញ និង.................</div>
+              <div className="oa-moul-heading" style={{ fontSize: '13px', marginTop: '4px' }}>
+                គណៈកម្មការវត្ត
+              </div>
+            </div>
+            <div>
+              <div>
+                <InlinePaperCell
+                  value={
+                    kny.solarDate ||
+                    (activeYear === '2025'
+                      ? 'វត្តខេមវ័ន, ថ្ងៃទី១៨ ខែមេសា ឆ្នាំ២០២៥'
+                      : `វត្តខេមវ័ន, ថ្ងៃទី...... ខែមេសា ឆ្នាំ${activeYearKh}`)
+                  }
+                  display={
+                    kny.solarDate ||
+                    (activeYear === '2025'
+                      ? 'វត្តខេមវ័ន, ថ្ងៃទី១៨ ខែមេសា ឆ្នាំ២០២៥'
+                      : `វត្តខេមវ័ន, ថ្ងៃទី...... ខែមេសា ឆ្នាំ${activeYearKh}`)
+                  }
+                  align="center"
+                  disabled={isHistoricalLocked}
+                  isMobile={isMobile}
+                  onCommit={(val) =>
+                    mutateAppState((d) => {
+                      const targetKny = ensureMutableKny(d);
+                      targetKny.solarDate = val;
+                    })
+                  }
+                />
+              </div>
+              <div className="oa-moul-heading" style={{ fontSize: '13px', marginTop: '4px' }}>
+                អ្នកធ្វើរបាយការណ៍
+              </div>
+              <div style={{ marginTop: '40px', fontWeight: 700 }}>ភិក្ខុ យូ ផានិត</div>
+            </div>
+          </div>
+        </A4SheetScaler>
+
+        <QuickAddDonorModal
+          isOpen={addDonorModal?.ceremony === 'khmer_new_year'}
+          onClose={() => setAddDonorModal(null)}
+          contextLabel={`ចូលឆ្នាំខ្មែរ • ${activeDayKey}`}
+          initialName={addDonorModal?.initialName || ''}
+          supportQr={false}
+          onSubmitDonorBatch={handleSubmitKnyDonorBatch}
+        />
+
+        {isMobile && editingRow?.kind === 'kny_donor' && (
+          <MobileBottomSheetEditor
+            isOpen
+            title="កែឈ្មោះសប្បុរសជន"
+            subtitle={`បុណ្យចូលឆ្នាំខ្មែរ • ${activeDayKey}`}
+            icon={<Pencil size={16} strokeWidth={2.2} />}
+            onClose={cancelEditingRow}
+            onSave={() => commitKnyRow()}
+            onDelete={() => handleDeleteKnyDonor(editingRow.id)}
+          >
+            <MobileSheetTextInput
+              label="ឈ្មោះសប្បុរសជន"
+              value={editingRow.draft.name}
+              placeholder="ឈ្មោះសប្បុរសជន..."
+              autoFocus={editingRow.focusField === 'name'}
+              onChange={(val) => updateRowDraft({ name: val })}
+            />
+            <div className="oa-mbs-grid-2">
+              <MobileSheetMoneyInput
+                label="ប្រាក់រៀល (៛)"
+                value={editingRow.draft.amountRiel}
+                currency="៛"
+                autoFocus={editingRow.focusField === 'amountRiel'}
+                onChangeRaw={(raw) => updateRowDraft({ amountRiel: raw })}
+              />
+              <MobileSheetMoneyInput
+                label="ប្រាក់ដុល្លារ ($)"
+                allowDecimal
+                value={editingRow.draft.amountUsd}
+                currency="$"
+                autoFocus={editingRow.focusField === 'amountUsd'}
+                onChangeRaw={(raw) => updateRowDraft({ amountUsd: raw })}
+              />
+            </div>
+            <MobileSheetTextInput
+              label="សម្គាល់"
+              value={editingRow.draft.note}
+              placeholder="សម្គាល់..."
+              autoFocus={editingRow.focusField === 'note'}
+              onChange={(val) => updateRowDraft({ note: val })}
+            />
+          </MobileBottomSheetEditor>
+        )}
+
+        {isMobile && editingRow?.kind === 'kny_bela' && (
+          <MobileBottomSheetEditor
+            isOpen
+            title={editingRow.isNew ? 'បន្ថែមថ្ងៃបុណ្យចូលឆ្នាំ' : 'កែបញ្ជីសង្ខេបចូលឆ្នាំខ្មែរ'}
+            subtitle={editingRow.draft.dayLabel || 'បញ្ជី ៣ ផ្នែក'}
+            icon={
+              editingRow.isNew ? (
+                <PlusCircle size={18} strokeWidth={2.2} />
+              ) : (
+                <Pencil size={16} strokeWidth={2.2} />
+              )
+            }
+            onClose={cancelEditingRow}
+            onSave={() => commitKnyRow()}
+            onDelete={
+              !editingRow.isNew && editingRow.isCustomRow
+                ? () => handleDeleteKnyBelaRow(editingRow.id)
+                : null
+            }
+          >
+            <div className="oa-mbs-grid-2">
+              <MobileSheetTextInput
+                label="ឈ្មោះថ្ងៃ / ផ្នែក"
+                value={editingRow.draft.dayLabel}
+                placeholder="ឧ. ថ្ងៃទី ១"
+                onChange={(val) => updateRowDraft({ dayLabel: val })}
+              />
+              <MobileSheetTextInput
+                label="ថ្ងៃ ខែ ឆ្នាំ"
+                value={editingRow.draft.date}
+                placeholder="ឧ. ១៤ មេសា ២០២៦"
+                onChange={(val) => updateRowDraft({ date: val })}
+              />
+            </div>
+            <div className="oa-mbs-grid-2">
+              <MobileSheetMoneyInput
+                label="កសាង (រៀល)"
+                value={editingRow.draft.kasangRiel}
+                currency="៛"
+                onChangeRaw={(raw) => updateRowDraft({ kasangRiel: raw })}
+              />
+              <MobileSheetMoneyInput
+                label="កសាង ($)"
+                allowDecimal
+                value={editingRow.draft.kasangUsd}
+                currency="$"
+                onChangeRaw={(raw) => updateRowDraft({ kasangUsd: raw })}
+              />
+            </div>
+            <div className="oa-mbs-grid-2">
+              <MobileSheetMoneyInput
+                label="បង្សុកូល (រៀល)"
+                value={editingRow.draft.bangsukolRiel}
+                currency="៛"
+                onChangeRaw={(raw) => updateRowDraft({ bangsukolRiel: raw })}
+              />
+              <MobileSheetMoneyInput
+                label="បង្សុកូល ($)"
+                allowDecimal
+                value={editingRow.draft.bangsukolUsd}
+                currency="$"
+                onChangeRaw={(raw) => updateRowDraft({ bangsukolUsd: raw })}
+              />
+            </div>
+            <div className="oa-mbs-grid-2">
+              <MobileSheetMoneyInput
+                label="រាប់បាត្រ+ភ្នំខ្សាច់ (រៀល)"
+                value={editingRow.draft.phnomKhsachRiel}
+                currency="៛"
+                onChangeRaw={(raw) => updateRowDraft({ phnomKhsachRiel: raw })}
+              />
+              <MobileSheetMoneyInput
+                label="រាប់បាត្រ+ភ្នំខ្សាច់ ($)"
+                allowDecimal
+                value={editingRow.draft.phnomKhsachUsd}
+                currency="$"
+                onChangeRaw={(raw) => updateRowDraft({ phnomKhsachUsd: raw })}
+              />
+            </div>
+          </MobileBottomSheetEditor>
+        )}
+
+        {isMobile && editingRow?.kind === 'kny_expense' && (
+          <MobileBottomSheetEditor
+            isOpen
+            title="កែចំណាយបុណ្យចូលឆ្នាំខ្មែរ"
+            subtitle={`ឆ្នាំ ${activeYearKh}`}
+            icon={<Pencil size={16} strokeWidth={2.2} />}
+            onClose={cancelEditingRow}
+            onSave={() => commitKnyRow()}
+          >
+            <MobileSheetTextInput
+              label="បរិយាយចំណាយ"
+              value={editingRow.draft.expenseNote}
+              onChange={(val) => updateRowDraft({ expenseNote: val })}
+            />
+            <div className="oa-mbs-grid-2">
+              <MobileSheetMoneyInput
+                label="ចំណាយ (រៀល)"
+                value={editingRow.draft.expenseRiel}
+                currency="៛"
+                onChangeRaw={(raw) => updateRowDraft({ expenseRiel: raw })}
+              />
+              <MobileSheetMoneyInput
+                label="ចំណាយ ($)"
+                allowDecimal
+                value={editingRow.draft.expenseUsd}
+                currency="$"
+                onChangeRaw={(raw) => updateRowDraft({ expenseUsd: raw })}
+              />
+            </div>
+          </MobileBottomSheetEditor>
+        )}
+      </div>
+    );
+  }
+
+  // ==========================================================================
+  // 4. [ 🕯️ ឆេងម៉េង ] (Portrait) & Custom Ceremonies
   // ==========================================================================
   const customList = Array.isArray(ceremonies?.customList) ? ceremonies.customList : [];
   const customCeremony = customList.find((c) => c.id === resolvedSubTab) || null;
   const isCustomCeremony = Boolean(customCeremony);
-  const ceremonyKey = isCustomCeremony
-    ? customCeremony.id
-    : resolvedSubTab === 'khmer_new_year'
-      ? 'khmer_new_year'
-      : 'cheng_meng';
+  const ceremonyKey = isCustomCeremony ? customCeremony.id : 'cheng_meng';
   const ceremony = isCustomCeremony ? customCeremony : ceremonies[ceremonyKey];
-  const isKny = !isCustomCeremony && ceremonyKey === 'khmer_new_year';
-  const ceremonyIcon = isCustomCeremony ? ceremony.icon || '🪷' : isKny ? '🌴' : '🕯️';
+  const isKny = false;
+  const ceremonyIcon = isCustomCeremony ? ceremony.icon || '🪷' : '🕯️';
   const ceremonyShortTitle =
-    ceremony?.shortTitle || (isKny ? 'ចូលឆ្នាំខ្មែរ' : isCustomCeremony ? 'ពិធីបុណ្យ' : 'ឆេងម៉េង');
+    ceremony?.shortTitle || (isCustomCeremony ? 'ពិធីបុណ្យ' : 'ឆេងម៉េង');
   const ceremonyOrientation = isCustomCeremony
     ? ceremony.orientation === 'landscape'
       ? 'landscape'
       : 'portrait'
-    : isKny
-      ? 'landscape'
-      : 'portrait';
+    : 'portrait';
 
   const simpleDocMode =
     ceremony?.docMode === 'bela_all'

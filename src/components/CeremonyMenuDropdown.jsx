@@ -11,7 +11,7 @@ import {
 export const BUILTIN_CEREMONY_TABS = [
   { id: 'pchum_ben', label: 'ភ្ជុំបិណ្ឌ', subtitle: 'បញ្ជី ១៥ វេន', icon: '🌾' },
   { id: 'cheng_meng', label: 'ឆេងម៉េង', subtitle: 'បញ្ជីចំណូល-ចំណាយ (បញ្ឈរ)', icon: '🕯️' },
-  { id: 'khmer_new_year', label: 'ចូលឆ្នាំខ្មែរ', subtitle: 'បញ្ជីចំណូល-ចំណាយ (ផ្ដេក)', icon: '🌴' },
+  { id: 'khmer_new_year', label: 'ចូលឆ្នាំខ្មែរ', subtitle: 'បញ្ជី ៣ ថ្ងៃ (៣ ផ្នែក)', icon: '🌴' },
   { id: 'kathin', label: 'កឋិនទាន', subtitle: 'សប្បុរសជន និង QR', icon: '☸️' }
 ];
 
@@ -34,6 +34,21 @@ function getCeremonyItemCount(ceremonies, id, customObj) {
     return Object.values(groups).reduce((s, g) => s + (g?.donors?.length || 0), 0);
   }
   if (id === 'khmer_new_year') {
+    const days = ceremonies.khmer_new_year?.daysData;
+    if (days && typeof days === 'object') {
+      const dayDonors = Object.values(days).reduce((s, d) => s + (d?.donors?.length || 0), 0);
+      if (dayDonors > 0) return dayDonors;
+      const nonZeroRows = (ceremonies.khmer_new_year?.belaRows || []).filter(
+        (r) =>
+          (Number(r.kasangRiel) || 0) > 0 ||
+          (Number(r.kasangUsd) || 0) > 0 ||
+          (Number(r.bangsukolRiel) || 0) > 0 ||
+          (Number(r.bangsukolUsd) || 0) > 0 ||
+          (Number(r.phnomKhsachRiel) || 0) > 0 ||
+          (Number(r.phnomKhsachUsd) || 0) > 0
+      ).length;
+      return nonZeroRows;
+    }
     return (
       (ceremonies.khmer_new_year?.items || []).length +
       (ceremonies.khmer_new_year?.donors || []).length

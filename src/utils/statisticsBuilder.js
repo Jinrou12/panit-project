@@ -573,46 +573,174 @@ export function buildDetailedSummary(
   const ktBalanceRiel = ktIncomeRiel - ktExpenseRiel;
   const ktBalanceUsd = Number((ktIncomeUsd - ktExpenseUsd).toFixed(2));
 
-  // 3c. Khmer New Year
-  const knyItems = cer.khmer_new_year?.items || [];
+  // 3c. Khmer New Year (3-day / 3-section Pchum-Ben-modeled structure with legacy items fallback)
+  const knyObj = cer.khmer_new_year || {};
+  const knyBela = Array.isArray(knyObj.belaRows) ? knyObj.belaRows : null;
+  const knyDays = knyObj.daysData || {};
+  const knyItems = knyObj.items || [];
   let knyIncomeRiel = 0;
   let knyIncomeUsd = 0;
   let knyIncomeCount = 0;
   let knyExpenseRiel = 0;
   let knyExpenseUsd = 0;
   let knyExpenseCount = 0;
-  knyItems.forEach((it, idx) => {
-    const isExp = it.type === 'expense';
-    const amtR = Number(it.amountRiel) || 0;
-    const amtU = Number(it.amountUsd) || 0;
-    if (isExp) {
-      knyExpenseRiel += amtR;
-      knyExpenseUsd = Number((knyExpenseUsd + amtU).toFixed(2));
-      knyExpenseCount += 1;
-    } else {
-      knyIncomeRiel += amtR;
-      knyIncomeUsd = Number((knyIncomeUsd + amtU).toFixed(2));
-      knyIncomeCount += 1;
-    }
-    allCeremonyRecords.push({
-      id: `${activeYear}::kny::${idx}::${it.id || ''}`,
-      ceremonyId: 'khmer_new_year',
-      ceremonyLabel: 'បុណ្យចូលឆ្នាំខ្មែរ',
-      ceremonyIcon: '🌴',
-      ceremonyColor: '#d97706',
-      groupLabel: String(it.category || 'បុណ្យចូលឆ្នាំ'),
-      name: String(it.description || '').trim() || '—',
-      note: isExp ? 'ចំណាយ' : 'ចំណូល',
-      date: String(it.date || '').trim(),
-      riel: amtR,
-      usd: amtU,
-      incomeRiel: isExp ? 0 : amtR,
-      incomeUsd: isExp ? 0 : amtU,
-      expenseRiel: isExp ? amtR : 0,
-      expenseUsd: isExp ? amtU : 0,
-      entryType: isExp ? 'expense' : 'income'
+  let knyDonorCount = 0;
+  let knyRecordCount = 0;
+  let knyGroupCount = 1;
+
+  if (knyBela) {
+    const knyBelaIncR = knyBela.reduce(
+      (s, r) =>
+        s +
+        (Number(r.kasangRiel) || 0) +
+        (Number(r.bangsukolRiel) || 0) +
+        (Number(r.phnomKhsachRiel) || 0),
+      0
+    );
+    const knyBelaIncU = Number(
+      knyBela
+        .reduce(
+          (s, r) =>
+            s +
+            (Number(r.kasangUsd) || 0) +
+            (Number(r.bangsukolUsd) || 0) +
+            (Number(r.phnomKhsachUsd) || 0),
+          0
+        )
+        .toFixed(2)
+    );
+    let knyDayIncR = 0;
+    let knyDayIncU = 0;
+    Object.entries(knyDays).forEach(([dayKey, dayObj]) => {
+      const label = dayObj?.label || dayKey;
+      (dayObj?.donors || []).forEach((d, idx) => {
+        const incR = Number(d.amountRiel) || 0;
+        const incU = Number(d.amountUsd) || 0;
+        knyDayIncR += incR;
+        knyDayIncU = Number((knyDayIncU + incU).toFixed(2));
+        knyDonorCount += 1;
+        allCeremonyRecords.push({
+          id: `${activeYear}::kny-donor::${dayKey}::${idx}::${d.id || ''}`,
+          ceremonyId: 'khmer_new_year',
+          ceremonyLabel: 'បុណ្យចូលឆ្នាំខ្មែរ',
+          ceremonyIcon: '🌴',
+          ceremonyColor: '#d97706',
+          groupLabel: label,
+          name: String(d.name || '').trim() || '—',
+          note: String(d.note || '').trim(),
+          date: '',
+          riel: incR,
+          usd: incU,
+          incomeRiel: incR,
+          incomeUsd: incU,
+          expenseRiel: 0,
+          expenseUsd: 0,
+          entryType: 'income'
+        });
+      });
     });
-  });
+
+    if (knyDonorCount === 0) {
+      knyBela.forEach((r, idx) => {
+        const rowR =
+          (Number(r.kasangRiel) || 0) +
+          (Number(r.bangsukolRiel) || 0) +
+          (Number(r.phnomKhsachRiel) || 0);
+        const rowU = Number(
+          (
+            (Number(r.kasangUsd) || 0) +
+            (Number(r.bangsukolUsd) || 0) +
+            (Number(r.phnomKhsachUsd) || 0)
+          ).toFixed(2)
+        );
+        if (rowR > 0 || rowU > 0) {
+          knyIncomeCount += 1;
+          allCeremonyRecords.push({
+            id: `${activeYear}::kny-bela::${idx}::${r.id || ''}`,
+            ceremonyId: 'khmer_new_year',
+            ceremonyLabel: 'បុណ្យចូលឆ្នាំខ្មែរ',
+            ceremonyIcon: '🌴',
+            ceremonyColor: '#d97706',
+            groupLabel: String(r.dayLabel || `ថ្ងៃទី ${idx + 1}`),
+            name: `${r.dayLabel || ''}${r.date ? ` (${r.date})` : ''}`.trim() || 'បញ្ជីចូលឆ្នាំ',
+            note: 'ចំណូល ៣ ផ្នែក',
+            date: String(r.date || '').trim(),
+            riel: rowR,
+            usd: rowU,
+            incomeRiel: rowR,
+            incomeUsd: rowU,
+            expenseRiel: 0,
+            expenseUsd: 0,
+            entryType: 'income'
+          });
+        }
+      });
+    } else {
+      knyIncomeCount = knyDonorCount;
+    }
+
+    knyIncomeRiel = knyBelaIncR > 0 || knyBelaIncU > 0 ? knyBelaIncR : knyDayIncR;
+    knyIncomeUsd = knyBelaIncR > 0 || knyBelaIncU > 0 ? knyBelaIncU : knyDayIncU;
+    knyExpenseRiel = Number(knyObj.expenseRiel) || 0;
+    knyExpenseUsd = Number((Number(knyObj.expenseUsd) || 0).toFixed(2));
+    if (knyExpenseRiel > 0 || knyExpenseUsd > 0) {
+      knyExpenseCount = 1;
+      allCeremonyRecords.push({
+        id: `${activeYear}::kny-exp::0`,
+        ceremonyId: 'khmer_new_year',
+        ceremonyLabel: 'បុណ្យចូលឆ្នាំខ្មែរ',
+        ceremonyIcon: '🌴',
+        ceremonyColor: '#d97706',
+        groupLabel: 'ចំណាយចូលឆ្នាំ',
+        name: String(knyObj.expenseNote || 'ចំណាយបុណ្យចូលឆ្នាំខ្មែរ').trim(),
+        note: 'ចំណាយ',
+        date: '',
+        riel: knyExpenseRiel,
+        usd: knyExpenseUsd,
+        incomeRiel: 0,
+        incomeUsd: 0,
+        expenseRiel: knyExpenseRiel,
+        expenseUsd: knyExpenseUsd,
+        entryType: 'expense'
+      });
+    }
+    knyGroupCount = Math.max(Object.keys(knyDays).length, 3);
+    knyRecordCount = knyDonorCount > 0 ? knyDonorCount + knyExpenseCount : knyIncomeCount + knyExpenseCount;
+  } else {
+    knyItems.forEach((it, idx) => {
+      const isExp = it.type === 'expense';
+      const amtR = Number(it.amountRiel) || 0;
+      const amtU = Number(it.amountUsd) || 0;
+      if (isExp) {
+        knyExpenseRiel += amtR;
+        knyExpenseUsd = Number((knyExpenseUsd + amtU).toFixed(2));
+        knyExpenseCount += 1;
+      } else {
+        knyIncomeRiel += amtR;
+        knyIncomeUsd = Number((knyIncomeUsd + amtU).toFixed(2));
+        knyIncomeCount += 1;
+      }
+      allCeremonyRecords.push({
+        id: `${activeYear}::kny::${idx}::${it.id || ''}`,
+        ceremonyId: 'khmer_new_year',
+        ceremonyLabel: 'បុណ្យចូលឆ្នាំខ្មែរ',
+        ceremonyIcon: '🌴',
+        ceremonyColor: '#d97706',
+        groupLabel: String(it.category || 'បុណ្យចូលឆ្នាំ'),
+        name: String(it.description || '').trim() || '—',
+        note: isExp ? 'ចំណាយ' : 'ចំណូល',
+        date: String(it.date || '').trim(),
+        riel: amtR,
+        usd: amtU,
+        incomeRiel: isExp ? 0 : amtR,
+        incomeUsd: isExp ? 0 : amtU,
+        expenseRiel: isExp ? amtR : 0,
+        expenseUsd: isExp ? amtU : 0,
+        entryType: isExp ? 'expense' : 'income'
+      });
+    });
+    knyRecordCount = knyItems.length;
+  }
   const knyBalanceRiel = knyIncomeRiel - knyExpenseRiel;
   const knyBalanceUsd = Number((knyIncomeUsd - knyExpenseUsd).toFixed(2));
 
@@ -720,9 +848,12 @@ export function buildDetailedSummary(
       isDeficit: knyBalanceRiel < 0 || (knyBalanceRiel === 0 && knyBalanceUsd < 0),
       totalRiel: knyIncomeRiel,
       totalUsd: knyIncomeUsd,
-      recordCount: knyItems.length,
-      groupCount: 1,
-      metaText: `${toKhmerDigits(knyItems.length)} ខ្ទង់`
+      recordCount: knyRecordCount,
+      groupCount: knyGroupCount,
+      metaText:
+        knyDonorCount > 0
+          ? `${toKhmerDigits(knyDonorCount)} សប្បុរសជន`
+          : `${toKhmerDigits(knyGroupCount)} ថ្ងៃ`
     },
     {
       id: 'cheng_meng',

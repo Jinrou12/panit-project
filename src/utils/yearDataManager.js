@@ -202,7 +202,7 @@ function enrichExcel2026Parity(yearsArchive) {
     }
 
     // Ensure dedicated Pchum-Ben-style donor lists exist on simple ceremonies across all years
-    // and run a 1-time non-destructive default switch so donors sheet opens first
+    // and upgrade Khmer New Year to its tailored 3-day / 3-section Pchum-Ben-modeled structure
     if (bundle.ceremonies) {
       const migrateDonorsFirst = !bundle.ceremonies._simpleCeremonyDonorsFirstV1;
       if (bundle.ceremonies.cheng_meng) {
@@ -217,8 +217,8 @@ function enrichExcel2026Parity(yearsArchive) {
         if (!Array.isArray(bundle.ceremonies.khmer_new_year.donors)) {
           bundle.ceremonies.khmer_new_year.donors = [];
         }
-        if (migrateDonorsFirst) {
-          bundle.ceremonies.khmer_new_year.docMode = 'donors';
+        if (!bundle.ceremonies._knyPchumBenModelV1) {
+          upgradeKnyToPchumBenModel(bundle.ceremonies.khmer_new_year, yr);
         }
       }
       if (Array.isArray(bundle.ceremonies.customList)) {
@@ -232,6 +232,9 @@ function enrichExcel2026Parity(yearsArchive) {
       }
       if (migrateDonorsFirst) {
         bundle.ceremonies._simpleCeremonyDonorsFirstV1 = true;
+      }
+      if (bundle.ceremonies.khmer_new_year && !bundle.ceremonies._knyPchumBenModelV1) {
+        bundle.ceremonies._knyPchumBenModelV1 = true;
       }
     }
 
@@ -1493,6 +1496,219 @@ export function createYearBundle(newYearStr, templateBundle) {
 export const BUILTIN_CEREMONY_IDS = ['pchum_ben', 'cheng_meng', 'khmer_new_year', 'kathin'];
 
 /**
+ * Build a clean 3-day / 3-section Khmer New Year structure modeled after Pchum Ben,
+ * strictly tailored to KNY's real sections (កសាង, បង្សុកូល, រាប់បាត្រ+ភ្នំខ្សាច់) + KNY expense row,
+ * cleanly separated per year (2025 vs 2026 vs 2027+).
+ */
+export function buildDefaultKnyYearData(yr, existingKny = null) {
+  const yearStr = String(yr || '2026');
+  const khYear = toKhmerDigits(yearStr);
+  const migratedFlatDonors = Array.isArray(existingKny?.donors)
+    ? deepClone(existingKny.donors)
+    : [];
+
+  const daysData = {
+    'ថ្ងៃទី ១': {
+      label: 'ថ្ងៃទី ១',
+      subtitle: `ថ្ងៃទី ១ (១៤ មេសា ${khYear})`,
+      donors: migratedFlatDonors
+    },
+    'ថ្ងៃទី ២': {
+      label: 'ថ្ងៃទី ២',
+      subtitle: `ថ្ងៃទី ២ (១៥ មេសា ${khYear})`,
+      donors: []
+    },
+    'ថ្ងៃទី ៣': {
+      label: 'ថ្ងៃទី ៣',
+      subtitle: `ថ្ងៃទី ៣ (១៦ មេសា ${khYear})`,
+      donors: []
+    }
+  };
+
+  let belaRows;
+  let expenseRiel = 0;
+  let expenseUsd = 0;
+  let expenseNote = `ដកចំណាយក្នុងរដូវបុណ្យចូលឆ្នាំ ${khYear}`;
+
+  if (yearStr === '2025') {
+    belaRows = [
+      {
+        id: 'kny-2025-d1',
+        dayLabel: 'ថ្ងៃទី ១',
+        date: '១៤ មេសា ២០២៥',
+        kasangRiel: 1402500,
+        kasangUsd: 200,
+        bangsukolRiel: 1788000,
+        bangsukolUsd: 0,
+        phnomKhsachRiel: 1370000,
+        phnomKhsachUsd: 0
+      },
+      {
+        id: 'kny-2025-d2',
+        dayLabel: 'ថ្ងៃទី ២',
+        date: '១៥ មេសា ២០២៥',
+        kasangRiel: 1970000,
+        kasangUsd: 0,
+        bangsukolRiel: 2228500,
+        bangsukolUsd: 0,
+        phnomKhsachRiel: 1700000,
+        phnomKhsachUsd: 0
+      },
+      {
+        id: 'kny-2025-d3',
+        dayLabel: 'ថ្ងៃទី ៣',
+        date: '១៦ មេសា ២០២៥',
+        kasangRiel: 803500,
+        kasangUsd: 0,
+        bangsukolRiel: 1274000,
+        bangsukolUsd: 0,
+        phnomKhsachRiel: 830000,
+        phnomKhsachUsd: 0
+      }
+    ];
+  } else if (yearStr === '2026') {
+    belaRows = [
+      {
+        id: 'kny-2026-d1',
+        dayLabel: 'ថ្ងៃទី ១',
+        date: '១៤ មេសា ២០២៦',
+        kasangRiel: 0,
+        kasangUsd: 0,
+        bangsukolRiel: 0,
+        bangsukolUsd: 0,
+        phnomKhsachRiel: 0,
+        phnomKhsachUsd: 0
+      },
+      {
+        id: 'kny-2026-d2',
+        dayLabel: 'ថ្ងៃទី ២',
+        date: '១៥ មេសា ២០២៦',
+        kasangRiel: 0,
+        kasangUsd: 0,
+        bangsukolRiel: 0,
+        bangsukolUsd: 0,
+        phnomKhsachRiel: 0,
+        phnomKhsachUsd: 0
+      },
+      {
+        id: 'kny-2026-d3',
+        dayLabel: 'ថ្ងៃទី ៣',
+        date: '១៦ មេសា ២០២៦',
+        kasangRiel: 0,
+        kasangUsd: 0,
+        bangsukolRiel: 0,
+        bangsukolUsd: 0,
+        phnomKhsachRiel: 0,
+        phnomKhsachUsd: 0
+      },
+      {
+        id: 'kny-2026-sum',
+        dayLabel: 'សរុបកសាង ២០២៦',
+        date: '៣០ មេសា ២០២៦',
+        kasangRiel: 4467000,
+        kasangUsd: 51,
+        bangsukolRiel: 0,
+        bangsukolUsd: 0,
+        phnomKhsachRiel: 0,
+        phnomKhsachUsd: 0,
+        isCustomRow: true
+      }
+    ];
+    expenseRiel = 669500;
+    expenseUsd = 0;
+    expenseNote = 'ដកចំណាយក្នុងរដូវបុណ្យចូលឆ្នាំ ២០២៦';
+  } else {
+    belaRows = [
+      {
+        id: `kny-${yearStr}-d1`,
+        dayLabel: 'ថ្ងៃទី ១',
+        date: `១៤ មេសា ${khYear}`,
+        kasangRiel: 0,
+        kasangUsd: 0,
+        bangsukolRiel: 0,
+        bangsukolUsd: 0,
+        phnomKhsachRiel: 0,
+        phnomKhsachUsd: 0
+      },
+      {
+        id: `kny-${yearStr}-d2`,
+        dayLabel: 'ថ្ងៃទី ២',
+        date: `១៥ មេសា ${khYear}`,
+        kasangRiel: 0,
+        kasangUsd: 0,
+        bangsukolRiel: 0,
+        bangsukolUsd: 0,
+        phnomKhsachRiel: 0,
+        phnomKhsachUsd: 0
+      },
+      {
+        id: `kny-${yearStr}-d3`,
+        dayLabel: 'ថ្ងៃទី ៣',
+        date: `១៦ មេសា ${khYear}`,
+        kasangRiel: 0,
+        kasangUsd: 0,
+        bangsukolRiel: 0,
+        bangsukolUsd: 0,
+        phnomKhsachRiel: 0,
+        phnomKhsachUsd: 0
+      }
+    ];
+  }
+
+  // Non-destructively preserve any user-added custom items from legacy `items`
+  const legacyItems = Array.isArray(existingKny?.items) ? existingKny.items : [];
+  const customLegacyItems = legacyItems.filter((it) => it && !/^kny-(1[01]|[1-9])$/.test(String(it.id || '')));
+  customLegacyItems.forEach((it, idx) => {
+    const r = Number(it.amountRiel) || 0;
+    const u = Number(it.amountUsd) || 0;
+    if (it.type === 'expense') {
+      expenseRiel += r;
+      expenseUsd = Number((expenseUsd + u).toFixed(2));
+    } else if (r > 0 || u > 0 || String(it.description || '').trim()) {
+      belaRows.push({
+        id: it.id || `kny-legacy-${idx}`,
+        dayLabel: String(it.description || 'ចំណូលបន្ថែម').trim(),
+        date: String(it.date || '').trim(),
+        kasangRiel: r,
+        kasangUsd: u,
+        bangsukolRiel: 0,
+        bangsukolUsd: 0,
+        phnomKhsachRiel: 0,
+        phnomKhsachUsd: 0,
+        isCustomRow: true
+      });
+    }
+  });
+
+  return {
+    activeDayKey: 'ថ្ងៃទី ១',
+    docMode: 'day_donors',
+    daysData,
+    belaRows,
+    expenseRiel,
+    expenseUsd,
+    expenseNote
+  };
+}
+
+/**
+ * One-time non-destructive upgrade of `khmer_new_year` onto the 3-day / 3-section model.
+ */
+export function upgradeKnyToPchumBenModel(kny, yr) {
+  if (!kny || typeof kny !== 'object') return;
+  if (Array.isArray(kny.belaRows) && kny.belaRows.length > 0 && kny.daysData) return;
+  const fresh = buildDefaultKnyYearData(yr, kny);
+  kny.activeDayKey = fresh.activeDayKey;
+  kny.docMode = fresh.docMode;
+  kny.daysData = fresh.daysData;
+  kny.belaRows = fresh.belaRows;
+  kny.expenseRiel = fresh.expenseRiel;
+  kny.expenseUsd = fresh.expenseUsd;
+  kny.expenseNote = fresh.expenseNote;
+  kny.dateRange = `ថ្ងៃទី១៤-១៥-១៦ ខែមេសា ឆ្នាំ${toKhmerDigits(String(yr || '2026'))}`;
+}
+
+/**
  * Strictly isolate a new year's (2027+) ceremonies from historical 2024/2025/2026 labels, groups, and amounts.
  * When `preserveUserDonors: true`, migrates any donors/items already entered by the user into the clean year groups.
  */
@@ -1565,13 +1781,10 @@ export function sanitizeNewYearCeremonies(ceremonies, yr, { preserveUserDonors =
     }
   }
 
-  // 3. Khmer New Year
+  // 3. Khmer New Year (3-day / 3-section Pchum-Ben-modeled structure)
   if (ceremonies.khmer_new_year) {
     const kny = ceremonies.khmer_new_year;
-    kny.dateRange = `ឆ្នាំ${khYear}`;
-    if (!preserveUserDonors) {
-      kny.docMode = 'donors';
-    }
+    kny.dateRange = `ថ្ងៃទី១៤-១៥-១៦ ខែមេសា ឆ្នាំ${khYear}`;
     if (!preserveUserDonors || !kny.solarDate || /២០២[៤៥៦]|202[456]/.test(kny.solarDate)) {
       kny.solarDate = blankSigDate;
     }
@@ -1580,10 +1793,21 @@ export function sanitizeNewYearCeremonies(ceremonies, yr, { preserveUserDonors =
     }
     kny.comparisonRows = [];
     if (!preserveUserDonors) {
+      const cleanKny = buildDefaultKnyYearData(yr, null);
+      kny.activeDayKey = cleanKny.activeDayKey;
+      kny.docMode = cleanKny.docMode;
+      kny.daysData = cleanKny.daysData;
+      kny.belaRows = cleanKny.belaRows;
+      kny.expenseRiel = 0;
+      kny.expenseUsd = 0;
+      kny.expenseNote = cleanKny.expenseNote;
       kny.items = [];
       kny.donors = [];
-    } else if (!Array.isArray(kny.donors)) {
-      kny.donors = [];
+    } else {
+      if (!Array.isArray(kny.donors)) kny.donors = [];
+      if (!Array.isArray(kny.belaRows) || !kny.daysData) {
+        upgradeKnyToPchumBenModel(kny, yr);
+      }
     }
   }
 
@@ -1739,6 +1963,28 @@ export function hasBuiltinCeremonyData(ceremonies, id) {
         (Number(r.qrUsd) || 0) > 0
     );
     return hasGroupDonors || hasSummaryAmounts || (c.expenses?.length || 0) > 0;
+  }
+  if (id === 'khmer_new_year') {
+    const hasDayDonors = Object.values(c.daysData || {}).some(
+      (day) => Array.isArray(day?.donors) && day.donors.length > 0
+    );
+    const hasBelaAmounts = (c.belaRows || []).some(
+      (r) =>
+        (Number(r.kasangRiel) || 0) > 0 ||
+        (Number(r.kasangUsd) || 0) > 0 ||
+        (Number(r.bangsukolRiel) || 0) > 0 ||
+        (Number(r.bangsukolUsd) || 0) > 0 ||
+        (Number(r.phnomKhsachRiel) || 0) > 0 ||
+        (Number(r.phnomKhsachUsd) || 0) > 0
+    );
+    const hasExp = (Number(c.expenseRiel) || 0) > 0 || (Number(c.expenseUsd) || 0) > 0;
+    return (
+      hasDayDonors ||
+      hasBelaAmounts ||
+      hasExp ||
+      (Array.isArray(c.donors) && c.donors.length > 0) ||
+      (Array.isArray(c.items) && c.items.length > 0)
+    );
   }
   return (
     (Array.isArray(c.items) && c.items.length > 0) ||
