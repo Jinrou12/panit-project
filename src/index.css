@@ -8519,6 +8519,84 @@ body {
   cursor: pointer;
 }
 
+/* ============================================================================
+   PWA Single Install Icon & Compact On-Click Guide Popover (/mp, Light + Eye-Care)
+   ============================================================================ */
+#ocean-admin-app .oa-pwa-install-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+#ocean-admin-app .oa-pwa-install-btn.oa-pwa-ready {
+  border-color: rgba(167, 243, 208, 0.55);
+  box-shadow: 0 0 0 1px rgba(167, 243, 208, 0.25);
+}
+
+#ocean-admin-app .oa-pwa-hint-popover {
+  position: fixed;
+  top: 62px;
+  right: 14px;
+  z-index: 1630;
+  max-width: min(340px, calc(100vw - 24px));
+  padding: 10px 12px;
+  border-radius: 13px;
+  background: #ffffff;
+  color: #0c095c;
+  border: 1px solid #cbc5fa;
+  box-shadow: 0 14px 30px rgba(13, 10, 110, 0.22);
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  font-family: 'Khmer OS Siemreap', 'Battambang', sans-serif;
+}
+
+#ocean-admin-app .oa-pwa-hint-text {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+#ocean-admin-app .oa-pwa-hint-text strong {
+  font-size: 13px;
+  color: #0d0a6e;
+}
+
+#ocean-admin-app .oa-pwa-hint-close {
+  flex-shrink: 0;
+  width: 26px;
+  height: 26px;
+  border-radius: 999px;
+  border: 1px solid #d5d0fb;
+  background: #f5f4ff;
+  color: #0d0a6e;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  padding: 0;
+}
+
+#ocean-admin-app.oa-theme-eyecare .oa-pwa-hint-popover {
+  background: #282754;
+  color: #e4e1ff;
+  border-color: #4b498c;
+  box-shadow: 0 14px 32px rgba(5, 4, 30, 0.5);
+}
+
+#ocean-admin-app.oa-theme-eyecare .oa-pwa-hint-text strong {
+  color: #f4f3ff;
+}
+
+#ocean-admin-app.oa-theme-eyecare .oa-pwa-hint-close {
+  background: #1f1e44;
+  border-color: #4b498c;
+  color: #e4e1ff;
+}
+
 /* Real-Time Telegram Upload Progress Card (0% -> 100%, PC & Mobile /mp) */
 #ocean-admin-app .oa-tg-progress-card {
   position: fixed;

@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   BarChart3,
+  Download,
   FilePlus2,
   FileText,
   Lock,
@@ -11,7 +12,8 @@ import {
   ScanLine,
   Sun,
   Undo2,
-  Wallet
+  Wallet,
+  X
 } from 'lucide-react';
 import { INITIAL_APP_STATE } from './data/initialData';
 import BudgetViews from './components/BudgetViews';
@@ -104,6 +106,70 @@ export default function App() {
   const [isMobile, setIsMobile] = useState(() =>
     typeof window !== 'undefined' ? window.innerWidth <= 1080 : false
   );
+
+  // PWA 1-Icon Install State (auto-hides once installed & opened as standalone App)
+  const [deferredPwaPrompt, setDeferredPwaPrompt] = useState(null);
+  const [isPwaInstalled, setIsPwaInstalled] = useState(() => {
+    if (typeof window === 'undefined') return false;
+    return Boolean(
+      window.matchMedia?.('(display-mode: standalone)').matches ||
+        window.navigator?.standalone === true
+    );
+  });
+  const [showPwaHint, setShowPwaHint] = useState(false);
+
+  const isIosDevice = useMemo(() => {
+    if (typeof navigator === 'undefined') return false;
+    return (
+      /iPad|iPhone|iPod/.test(navigator.userAgent || '') ||
+      (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
+    );
+  }, []);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return undefined;
+    const onBeforeInstall = (e) => {
+      e.preventDefault();
+      setDeferredPwaPrompt(e);
+    };
+    const onAppInstalled = () => {
+      setDeferredPwaPrompt(null);
+      setIsPwaInstalled(true);
+      setShowPwaHint(false);
+    };
+    const mq = window.matchMedia?.('(display-mode: standalone)');
+    const onDisplayModeChange = (ev) => {
+      if (ev.matches) {
+        setIsPwaInstalled(true);
+        setShowPwaHint(false);
+      }
+    };
+    window.addEventListener('beforeinstallprompt', onBeforeInstall);
+    window.addEventListener('appinstalled', onAppInstalled);
+    mq?.addEventListener?.('change', onDisplayModeChange);
+    return () => {
+      window.removeEventListener('beforeinstallprompt', onBeforeInstall);
+      window.removeEventListener('appinstalled', onAppInstalled);
+      mq?.removeEventListener?.('change', onDisplayModeChange);
+    };
+  }, []);
+
+  const handlePwaInstallClick = async () => {
+    if (deferredPwaPrompt) {
+      try {
+        deferredPwaPrompt.prompt();
+        const choice = await deferredPwaPrompt.userChoice;
+        if (choice?.outcome === 'accepted') {
+          setDeferredPwaPrompt(null);
+          setShowPwaHint(false);
+        }
+      } catch {
+        setShowPwaHint((v) => !v);
+      }
+      return;
+    }
+    setShowPwaHint((v) => !v);
+  };
 
   useEffect(() => {
     const onResize = () => setIsMobile(window.innerWidth <= 1080);
@@ -680,6 +746,17 @@ export default function App() {
                   <Redo2 size={16} strokeWidth={2.2} />
                 </button>
               )}
+              {!isPwaInstalled && (
+                <button
+                  type="button"
+                  className={`oa-m-icon-btn oa-pwa-install-btn ${deferredPwaPrompt ? 'oa-pwa-ready' : ''}`}
+                  onClick={handlePwaInstallClick}
+                  aria-label="ដំឡើងជា App"
+                  title="ដំឡើង App វត្តខេមវ័ន លើអេក្រង់ដើម"
+                >
+                  <Download size={16} strokeWidth={2.3} />
+                </button>
+              )}
               <button
                 type="button"
                 className={`oa-m-icon-btn ${appState.isHistoricalLocked ? 'oa-m-icon-locked' : ''}`}
@@ -744,6 +821,18 @@ export default function App() {
                 {appState.isHistoricalLocked ? '🔓 បើកសិទ្ធិកែ' : '🔒 ចាក់សោ'}
               </button>
 
+              {!isPwaInstalled && (
+                <button
+                  type="button"
+                  className={`oa-util-btn oa-util-icon-btn oa-pwa-install-btn ${deferredPwaPrompt ? 'oa-pwa-ready' : ''}`}
+                  onClick={handlePwaInstallClick}
+                  aria-label="ដំឡើងជា App"
+                  title="ដំឡើង App វត្តខេមវ័ន លើកុំព្យូទ័រ"
+                >
+                  <Download size={15} strokeWidth={2.3} />
+                </button>
+              )}
+
               <button
                 type="button"
                 className="oa-util-btn"
@@ -757,6 +846,27 @@ export default function App() {
             </div>
           )}
         </div>
+
+        {showPwaHint && !isPwaInstalled && (
+          <div className="oa-pwa-hint-popover oa-no-print" role="dialog" aria-label="របៀបដំឡើង App">
+            <div className="oa-pwa-hint-text">
+              <strong>📲 ដំឡើង App វត្តខេមវ័ន</strong>
+              {isIosDevice ? (
+                <span>ចុចសញ្ញា Share (⬆️) ខាងក្រោម → ជ្រើស «Add to Home Screen»</span>
+              ) : (
+                <span>ចុចម៉ឺនុយ Browser (⋮) → ជ្រើស «Install app / Add to Home screen»</span>
+              )}
+            </div>
+            <button
+              type="button"
+              className="oa-pwa-hint-close"
+              onClick={() => setShowPwaHint(false)}
+              aria-label="បិទ"
+            >
+              <X size={15} strokeWidth={2.4} />
+            </button>
+          </div>
+        )}
       </header>
 
       {/* TIER 2: Clean White/Lavender Sub-Navigation Bar (Shown only for multi-tab sections) */}
