@@ -1006,6 +1006,111 @@ body {
 }
 
 /* ============================================================================
+   Ceremony Table Typography, No-Wrap Numbers & Balanced Column Geometry (/mp)
+   Guarantees Riel/USD numbers, dates & headers stay crisp on 1 line across
+   Portrait (794px) and Landscape (1123px) A4 sheets (Screen === PDF/Print)
+   ============================================================================ */
+.printable-document table.oa-cer-table,
+.admin-a4-page-sheet table.oa-cer-table {
+  width: 100%;
+}
+
+.printable-document table.oa-cer-table th,
+.admin-a4-page-sheet table.oa-cer-table th {
+  font-size: 12.5px;
+  line-height: 1.35;
+  padding: 5px 6px;
+}
+
+.printable-document table.oa-cer-table td,
+.admin-a4-page-sheet table.oa-cer-table td {
+  font-size: 12.5px;
+  line-height: 1.42;
+  padding: 5px 6px;
+}
+
+.printable-document .oa-cer-num,
+.admin-a4-page-sheet .oa-cer-num {
+  white-space: nowrap !important;
+  font-variant-numeric: tabular-nums;
+}
+
+.printable-document .oa-cer-date,
+.admin-a4-page-sheet .oa-cer-date {
+  white-space: nowrap !important;
+}
+
+.printable-document .oa-nowrap-chunk,
+.admin-a4-page-sheet .oa-nowrap-chunk {
+  white-space: nowrap;
+}
+
+/* Dense multi-column ceremony tables (Pchum Ben 15-shift 12-col, Comparisons, Requisites) */
+.printable-document table.oa-cer-dense th,
+.admin-a4-page-sheet table.oa-cer-dense th {
+  font-size: 11.5px;
+  line-height: 1.3;
+  padding: 4px 4px;
+}
+
+.printable-document table.oa-cer-dense td,
+.admin-a4-page-sheet table.oa-cer-dense td {
+  font-size: 11.5px;
+  line-height: 1.38;
+  padding: 4px 4px;
+}
+
+/* 9-column Portrait summary tables (Cheng Meng & Portrait Custom Ceremonies on 794px A4) */
+.printable-document.oa-portrait table.oa-cer-simple-bela,
+.admin-a4-page-sheet.oa-portrait table.oa-cer-simple-bela {
+  table-layout: fixed;
+  width: 100%;
+}
+
+.printable-document.oa-portrait table.oa-cer-simple-bela th,
+.admin-a4-page-sheet.oa-portrait table.oa-cer-simple-bela th {
+  font-size: 11.5px;
+  line-height: 1.3;
+  padding: 4px 3px;
+}
+
+.printable-document.oa-portrait table.oa-cer-simple-bela td,
+.admin-a4-page-sheet.oa-portrait table.oa-cer-simple-bela td {
+  font-size: 11.2px;
+  line-height: 1.38;
+  padding: 4px 4px;
+}
+
+.printable-document.oa-portrait table.oa-cer-simple-bela td.oa-cer-num,
+.admin-a4-page-sheet.oa-portrait table.oa-cer-simple-bela td.oa-cer-num,
+.printable-document.oa-portrait table.oa-cer-simple-bela td.oa-cer-date,
+.admin-a4-page-sheet.oa-portrait table.oa-cer-simple-bela td.oa-cer-date {
+  font-size: 11px;
+  padding: 4px 3px;
+}
+
+/* 9-column Landscape summary tables (Khmer New Year & Landscape Custom Ceremonies on 1123px A4) */
+.printable-document.oa-landscape table.oa-cer-simple-bela,
+.admin-a4-page-sheet.oa-landscape table.oa-cer-simple-bela {
+  table-layout: fixed;
+  width: 100%;
+}
+
+.printable-document.oa-landscape table.oa-cer-simple-bela th,
+.admin-a4-page-sheet.oa-landscape table.oa-cer-simple-bela th {
+  font-size: 12.5px;
+  line-height: 1.35;
+  padding: 5px 5px;
+}
+
+.printable-document.oa-landscape table.oa-cer-simple-bela td,
+.admin-a4-page-sheet.oa-landscape table.oa-cer-simple-bela td {
+  font-size: 12.5px;
+  line-height: 1.42;
+  padding: 5px 5px;
+}
+
+/* ============================================================================
    Authentic Excel 2026 Budget Sheet Geometry (Scoped strictly to .oa-excel-budget-sheet)
    Matches measured margins (0.25in L/R), font sizes (11pt/12pt/9.5pt), row heights (22-28px),
    and Rule 11 single-sided 0.55px hairlines so Screen === PDF 100%.

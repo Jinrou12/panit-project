@@ -787,13 +787,13 @@ export default function CeremonyViews({
                 បញ្ជីបេឡាបច្ច័យកាន់បិណ្ឌ និងភ្ជុំបិណ្ឌទាំង ១៥ វេន (៥ ផ្នែក)
               </h1>
 
-              <table>
+              <table className="oa-cer-table oa-cer-dense">
                 <thead>
                   <tr>
-                    <th rowSpan={2} style={{ width: '44px' }}>
+                    <th rowSpan={2} style={{ width: '36px' }}>
                       ល.រ
                     </th>
-                    <th rowSpan={2} style={{ width: '105px' }}>
+                    <th rowSpan={2} style={{ width: '100px' }}>
                       វេនបិណ្ឌ / ថ្ងៃទី
                     </th>
                     <th colSpan={2} className="oa-col-inc-head">បច្ច័យកសាង</th>
@@ -925,70 +925,70 @@ export default function CeremonyViews({
                       <tr key={r.id} className="oa-editable-data-row">
                         <td style={{ textAlign: 'center' }}>{toKhmerDigits(i + 1)}</td>
                         <td
-                          className={!isHistoricalLocked ? 'oa-inline-editable-cell' : ''}
+                          className={`oa-cer-date ${!isHistoricalLocked ? 'oa-inline-editable-cell' : ''}`}
                           style={{ fontWeight: 700 }}
                           {...getCellTriggerProps(() => startPbBelaEdit(r, 'shiftLabel'))}
                         >
                           {r.shiftLabel}
                         </td>
                         <td
-                          className={`oa-col-inc ${!isHistoricalLocked ? 'oa-inline-editable-cell' : ''}`}
+                          className={`oa-cer-num oa-col-inc ${!isHistoricalLocked ? 'oa-inline-editable-cell' : ''}`}
                           style={{ textAlign: 'right' }}
                           {...getCellTriggerProps(() => startPbBelaEdit(r, 'kasangRiel'))}
                         >
                           {(r.kasangRiel || 0).toLocaleString()}
                         </td>
                         <td
-                          className={`oa-col-inc ${!isHistoricalLocked ? 'oa-inline-editable-cell' : ''}`}
+                          className={`oa-cer-num oa-col-inc ${!isHistoricalLocked ? 'oa-inline-editable-cell' : ''}`}
                           style={{ textAlign: 'right' }}
                           {...getCellTriggerProps(() => startPbBelaEdit(r, 'kasangUsd'))}
                         >
                           {r.kasangUsd || 0}
                         </td>
                         <td
-                          className={`oa-col-inc ${!isHistoricalLocked ? 'oa-inline-editable-cell' : ''}`}
+                          className={`oa-cer-num oa-col-inc ${!isHistoricalLocked ? 'oa-inline-editable-cell' : ''}`}
                           style={{ textAlign: 'right' }}
                           {...getCellTriggerProps(() => startPbBelaEdit(r, 'bangsukolRiel'))}
                         >
                           {(r.bangsukolRiel || 0).toLocaleString()}
                         </td>
                         <td
-                          className={`oa-col-inc ${!isHistoricalLocked ? 'oa-inline-editable-cell' : ''}`}
+                          className={`oa-cer-num oa-col-inc ${!isHistoricalLocked ? 'oa-inline-editable-cell' : ''}`}
                           style={{ textAlign: 'right' }}
                           {...getCellTriggerProps(() => startPbBelaEdit(r, 'bangsukolUsd'))}
                         >
                           {r.bangsukolUsd || 0}
                         </td>
                         <td
-                          className={`oa-col-inc ${!isHistoricalLocked ? 'oa-inline-editable-cell' : ''}`}
+                          className={`oa-cer-num oa-col-inc ${!isHistoricalLocked ? 'oa-inline-editable-cell' : ''}`}
                           style={{ textAlign: 'right' }}
                           {...getCellTriggerProps(() => startPbBelaEdit(r, 'phnomKhsachRiel'))}
                         >
                           {(r.phnomKhsachRiel || 0).toLocaleString()}
                         </td>
                         <td
-                          className={`oa-col-inc ${!isHistoricalLocked ? 'oa-inline-editable-cell' : ''}`}
+                          className={`oa-cer-num oa-col-inc ${!isHistoricalLocked ? 'oa-inline-editable-cell' : ''}`}
                           style={{ textAlign: 'right' }}
                           {...getCellTriggerProps(() => startPbBelaEdit(r, 'phnomKhsachUsd'))}
                         >
                           {r.phnomKhsachUsd || 0}
                         </td>
                         <td
-                          className={`oa-col-inc ${!isHistoricalLocked ? 'oa-inline-editable-cell' : ''}`}
+                          className={`oa-cer-num oa-col-inc ${!isHistoricalLocked ? 'oa-inline-editable-cell' : ''}`}
                           style={{ textAlign: 'right' }}
                           {...getCellTriggerProps(() => startPbBelaEdit(r, 'radioRiel'))}
                         >
                           {(r.radioRiel || 0).toLocaleString()}
                         </td>
                         <td
-                          className={`oa-col-inc ${!isHistoricalLocked ? 'oa-inline-editable-cell' : ''}`}
+                          className={`oa-cer-num oa-col-inc ${!isHistoricalLocked ? 'oa-inline-editable-cell' : ''}`}
                           style={{ textAlign: 'right' }}
                           {...getCellTriggerProps(() => startPbBelaEdit(r, 'bayBattaboRiel'))}
                         >
                           {(r.bayBattaboRiel || 0).toLocaleString()}
                         </td>
-                        <td className="oa-col-bal" style={{ textAlign: 'right', fontWeight: 700 }}>{rowR.toLocaleString()}</td>
-                        <td className="oa-col-bal" style={{ textAlign: 'right', fontWeight: 700 }}>${rowU}</td>
+                        <td className="oa-cer-num oa-col-bal" style={{ textAlign: 'right', fontWeight: 700 }}>{rowR.toLocaleString()}</td>
+                        <td className="oa-cer-num oa-col-bal" style={{ textAlign: 'right', fontWeight: 700 }}>${rowU}</td>
                       </tr>
                     );
                   })}
@@ -996,16 +996,16 @@ export default function CeremonyViews({
                     <td colSpan={2} style={{ textAlign: 'center', fontWeight: 700 }}>
                       សរុបរួមទាំង ១៥ វេន
                     </td>
-                    <td className="oa-col-inc-total" style={{ textAlign: 'right', fontWeight: 700 }}>{belaTotals.kasangRiel.toLocaleString()}</td>
-                    <td className="oa-col-inc-total" style={{ textAlign: 'right', fontWeight: 700 }}>${belaTotals.kasangUsd}</td>
-                    <td className="oa-col-inc-total" style={{ textAlign: 'right', fontWeight: 700 }}>{belaTotals.bangsukolRiel.toLocaleString()}</td>
-                    <td className="oa-col-inc-total" style={{ textAlign: 'right', fontWeight: 700 }}>${belaTotals.bangsukolUsd}</td>
-                    <td className="oa-col-inc-total" style={{ textAlign: 'right', fontWeight: 700 }}>{belaTotals.phnomKhsachRiel.toLocaleString()}</td>
-                    <td className="oa-col-inc-total" style={{ textAlign: 'right', fontWeight: 700 }}>${belaTotals.phnomKhsachUsd}</td>
-                    <td className="oa-col-inc-total" style={{ textAlign: 'right', fontWeight: 700 }}>{belaTotals.radioRiel.toLocaleString()}</td>
-                    <td className="oa-col-inc-total" style={{ textAlign: 'right', fontWeight: 700 }}>{belaTotals.bayBattaboRiel.toLocaleString()}</td>
-                    <td className="oa-col-bal-total" style={{ textAlign: 'right', fontWeight: 700 }}>{grandBelaRiel.toLocaleString()} ៛</td>
-                    <td className="oa-col-bal-total" style={{ textAlign: 'right', fontWeight: 700 }}>${grandBelaUsd}</td>
+                    <td className="oa-cer-num oa-col-inc-total" style={{ textAlign: 'right', fontWeight: 700 }}>{belaTotals.kasangRiel.toLocaleString()}</td>
+                    <td className="oa-cer-num oa-col-inc-total" style={{ textAlign: 'right', fontWeight: 700 }}>${belaTotals.kasangUsd}</td>
+                    <td className="oa-cer-num oa-col-inc-total" style={{ textAlign: 'right', fontWeight: 700 }}>{belaTotals.bangsukolRiel.toLocaleString()}</td>
+                    <td className="oa-cer-num oa-col-inc-total" style={{ textAlign: 'right', fontWeight: 700 }}>${belaTotals.bangsukolUsd}</td>
+                    <td className="oa-cer-num oa-col-inc-total" style={{ textAlign: 'right', fontWeight: 700 }}>{belaTotals.phnomKhsachRiel.toLocaleString()}</td>
+                    <td className="oa-cer-num oa-col-inc-total" style={{ textAlign: 'right', fontWeight: 700 }}>${belaTotals.phnomKhsachUsd}</td>
+                    <td className="oa-cer-num oa-col-inc-total" style={{ textAlign: 'right', fontWeight: 700 }}>{belaTotals.radioRiel.toLocaleString()}</td>
+                    <td className="oa-cer-num oa-col-inc-total" style={{ textAlign: 'right', fontWeight: 700 }}>{belaTotals.bayBattaboRiel.toLocaleString()}</td>
+                    <td className="oa-cer-num oa-col-bal-total" style={{ textAlign: 'right', fontWeight: 700 }}>{`${grandBelaRiel.toLocaleString()}\u00A0៛`}</td>
+                    <td className="oa-cer-num oa-col-bal-total" style={{ textAlign: 'right', fontWeight: 700 }}>${grandBelaUsd}</td>
                   </tr>
                 </tbody>
               </table>
@@ -1019,10 +1019,10 @@ export default function CeremonyViews({
                 {currentShift.subtitle || activeShiftKey}
               </h1>
 
-              <table>
+              <table className="oa-cer-table">
                 <thead>
                   <tr>
-                    <th rowSpan={2} style={{ width: '48px' }}>
+                    <th rowSpan={2} style={{ width: '46px' }}>
                       ល.រ
                     </th>
                     <th rowSpan={2}>បរិយាយ (គោត្តនាម-នាម)</th>
@@ -1031,12 +1031,12 @@ export default function CeremonyViews({
                     <th colSpan={2} className="oa-col-bal-head">នៅសល់ / សម្គាល់</th>
                   </tr>
                   <tr>
-                    <th className="oa-col-inc-head" style={{ width: '115px' }}>រៀល</th>
+                    <th className="oa-col-inc-head" style={{ width: '122px' }}>រៀល</th>
                     <th className="oa-col-inc-head" style={{ width: '85px' }}>ដុល្លារ $</th>
-                    <th className="oa-col-exp-head" style={{ width: '90px' }}>រៀល</th>
+                    <th className="oa-col-exp-head" style={{ width: '95px' }}>រៀល</th>
                     <th className="oa-col-exp-head" style={{ width: '75px' }}>ដុល្លារ $</th>
-                    <th className="oa-col-bal-head" style={{ width: '110px' }}>រៀល</th>
-                    <th style={{ width: '130px' }}>សម្គាល់</th>
+                    <th className="oa-col-bal-head" style={{ width: '122px' }}>រៀល</th>
+                    <th style={{ width: '135px' }}>សម្គាល់</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -1125,22 +1125,22 @@ export default function CeremonyViews({
                           )}
                         </td>
                         <td
-                          className={`oa-col-inc ${!isHistoricalLocked ? 'oa-inline-editable-cell' : ''}`}
+                          className={`oa-cer-num oa-col-inc ${!isHistoricalLocked ? 'oa-inline-editable-cell' : ''}`}
                           style={{ textAlign: 'right' }}
                           {...getCellTriggerProps(() => startPbDonorEdit(d, 'amountRiel'))}
                         >
                           {d.amountRiel ? formatRiel(d.amountRiel) : ''}
                         </td>
                         <td
-                          className={`oa-col-inc ${!isHistoricalLocked ? 'oa-inline-editable-cell' : ''}`}
+                          className={`oa-cer-num oa-col-inc ${!isHistoricalLocked ? 'oa-inline-editable-cell' : ''}`}
                           style={{ textAlign: 'right' }}
                           {...getCellTriggerProps(() => startPbDonorEdit(d, 'amountUsd'))}
                         >
                           {d.amountUsd ? formatUsd(d.amountUsd) : ''}
                         </td>
-                        <td className="oa-col-exp" />
-                        <td className="oa-col-exp" />
-                        <td className="oa-col-bal" style={{ textAlign: 'right' }}>
+                        <td className="oa-cer-num oa-col-exp" />
+                        <td className="oa-cer-num oa-col-exp" />
+                        <td className="oa-cer-num oa-col-bal" style={{ textAlign: 'right' }}>
                           {d.amountRiel ? formatRiel(d.amountRiel) : ''}
                         </td>
                         <td
@@ -1169,18 +1169,18 @@ export default function CeremonyViews({
                     <td colSpan={2} style={{ textAlign: 'right', fontWeight: 700 }}>
                       សរុបរួម ({activeShiftKey})
                     </td>
-                    <td className="oa-col-inc-total" style={{ textAlign: 'right', fontWeight: 700 }}>
+                    <td className="oa-cer-num oa-col-inc-total" style={{ textAlign: 'right', fontWeight: 700 }}>
                       {formatRiel(shiftTotals.riel)}
                     </td>
-                    <td className="oa-col-inc-total" style={{ textAlign: 'right', fontWeight: 700 }}>
+                    <td className="oa-cer-num oa-col-inc-total" style={{ textAlign: 'right', fontWeight: 700 }}>
                       {formatUsd(shiftTotals.usd)}
                     </td>
-                    <td className="oa-col-exp-total" />
-                    <td className="oa-col-exp-total" />
-                    <td className="oa-col-bal-total" style={{ textAlign: 'right', fontWeight: 700 }}>
+                    <td className="oa-cer-num oa-col-exp-total" />
+                    <td className="oa-cer-num oa-col-exp-total" />
+                    <td className="oa-cer-num oa-col-bal-total" style={{ textAlign: 'right', fontWeight: 700 }}>
                       {formatRiel(shiftTotals.riel)}
                     </td>
-                    <td className="oa-col-bal-total" style={{ textAlign: 'right', fontWeight: 700 }}>
+                    <td className="oa-cer-num oa-col-bal-total" style={{ textAlign: 'right', fontWeight: 700 }}>
                       {formatUsd(shiftTotals.usd)}
                     </td>
                   </tr>
@@ -1197,7 +1197,7 @@ export default function CeremonyViews({
                 ({currentShift.subtitle || currentBelaRow.date})
               </h1>
 
-              <table>
+              <table className="oa-cer-table">
                 <thead>
                   <tr>
                     <th style={{ width: '48px' }}>ល.រ</th>
@@ -1211,14 +1211,14 @@ export default function CeremonyViews({
                   <tr>
                     <td style={{ textAlign: 'center' }}>១</td>
                     <td style={{ fontWeight: 700 }}>បច្ច័យកសាងមានចំនួន</td>
-                    <td className="oa-col-inc" style={{ textAlign: 'right', fontWeight: 700 }}>{formatRiel(shiftTotals.riel)}</td>
+                    <td className="oa-cer-num oa-col-inc" style={{ textAlign: 'right', fontWeight: 700 }}>{formatRiel(shiftTotals.riel)}</td>
                     <td style={{ textAlign: 'center' }}>និង</td>
-                    <td className="oa-col-inc" style={{ textAlign: 'right', fontWeight: 700 }}>{formatUsd(shiftTotals.usd)}</td>
+                    <td className="oa-cer-num oa-col-inc" style={{ textAlign: 'right', fontWeight: 700 }}>{formatUsd(shiftTotals.usd)}</td>
                   </tr>
                   <tr>
                     <td style={{ textAlign: 'center' }}>២</td>
                     <td>បច្ច័យបង្សុកូលមានចំនួន</td>
-                    <td className="oa-col-inc" style={{ textAlign: 'right' }}>
+                    <td className="oa-cer-num oa-col-inc" style={{ textAlign: 'right' }}>
                       <InlinePaperCell
                         numeric
                         value={currentBelaRow.bangsukolRiel}
@@ -1230,7 +1230,7 @@ export default function CeremonyViews({
                       />
                     </td>
                     <td style={{ textAlign: 'center' }}>និង</td>
-                    <td className="oa-col-inc" style={{ textAlign: 'right' }}>
+                    <td className="oa-cer-num oa-col-inc" style={{ textAlign: 'right' }}>
                       <InlinePaperCell
                         numeric
                         allowDecimal
@@ -1246,7 +1246,7 @@ export default function CeremonyViews({
                   <tr>
                     <td style={{ textAlign: 'center' }}>៣</td>
                     <td>បច្ច័យរាប់បាត្រ + ភ្នំខ្សាច់ មានចំនួន</td>
-                    <td className="oa-col-inc" style={{ textAlign: 'right' }}>
+                    <td className="oa-cer-num oa-col-inc" style={{ textAlign: 'right' }}>
                       <InlinePaperCell
                         numeric
                         value={currentBelaRow.phnomKhsachRiel}
@@ -1258,7 +1258,7 @@ export default function CeremonyViews({
                       />
                     </td>
                     <td style={{ textAlign: 'center' }}>និង</td>
-                    <td className="oa-col-inc" style={{ textAlign: 'right' }}>
+                    <td className="oa-cer-num oa-col-inc" style={{ textAlign: 'right' }}>
                       <InlinePaperCell
                         numeric
                         allowDecimal
@@ -1274,7 +1274,7 @@ export default function CeremonyViews({
                   <tr>
                     <td style={{ textAlign: 'center' }}>៤</td>
                     <td>បច្ច័យប៉ុស្ដិ៍វិទ្យុមានចំនួន</td>
-                    <td className="oa-col-inc" style={{ textAlign: 'right' }}>
+                    <td className="oa-cer-num oa-col-inc" style={{ textAlign: 'right' }}>
                       <InlinePaperCell
                         numeric
                         value={currentBelaRow.radioRiel}
@@ -1286,12 +1286,12 @@ export default function CeremonyViews({
                       />
                     </td>
                     <td style={{ textAlign: 'center' }}>និង</td>
-                    <td className="oa-col-inc" style={{ textAlign: 'right' }}>$0</td>
+                    <td className="oa-cer-num oa-col-inc" style={{ textAlign: 'right' }}>$0</td>
                   </tr>
                   <tr>
                     <td style={{ textAlign: 'center' }}>៥</td>
                     <td>បច្ច័យបាយបត្តបូរ មានចំនួន</td>
-                    <td className="oa-col-inc" style={{ textAlign: 'right' }}>
+                    <td className="oa-cer-num oa-col-inc" style={{ textAlign: 'right' }}>
                       <InlinePaperCell
                         numeric
                         value={currentBelaRow.bayBattaboRiel}
@@ -1303,13 +1303,13 @@ export default function CeremonyViews({
                       />
                     </td>
                     <td style={{ textAlign: 'center' }}>និង</td>
-                    <td className="oa-col-inc" style={{ textAlign: 'right' }}>$0</td>
+                    <td className="oa-cer-num oa-col-inc" style={{ textAlign: 'right' }}>$0</td>
                   </tr>
                   <tr>
                     <td colSpan={2} style={{ textAlign: 'right', fontWeight: 700 }}>
                       សរុបទាំងអស់មានចំនួន
                     </td>
-                    <td className="oa-col-bal-total" style={{ textAlign: 'right', fontWeight: 700 }}>
+                    <td className="oa-cer-num oa-col-bal-total" style={{ textAlign: 'right', fontWeight: 700 }}>
                       {formatRiel(
                         shiftTotals.riel +
                           (Number(currentBelaRow.bangsukolRiel) || 0) +
@@ -1319,7 +1319,7 @@ export default function CeremonyViews({
                       )}
                     </td>
                     <td style={{ textAlign: 'center', fontWeight: 700 }}>និង</td>
-                    <td className="oa-col-bal-total" style={{ textAlign: 'right', fontWeight: 700 }}>
+                    <td className="oa-cer-num oa-col-bal-total" style={{ textAlign: 'right', fontWeight: 700 }}>
                       {formatUsd(
                         shiftTotals.usd +
                           (Number(currentBelaRow.bangsukolUsd) || 0) +
@@ -1338,7 +1338,7 @@ export default function CeremonyViews({
                 របាយការណ៍សង្ខេប ស្ដីពី ប្រាក់ចំណូលបុណ្យកាន់បិណ្ឌ និងភ្ជុំបិណ្ឌ (ឆ្នាំ២០២៤–២០២៦)
               </h1>
 
-              <table>
+              <table className="oa-cer-table oa-cer-dense">
                 <thead>
                   <tr>
                     <th>ឆ្នាំ</th>
@@ -1353,31 +1353,43 @@ export default function CeremonyViews({
                 <tbody>
                   {(pb.comparisonRows || []).map((r, i) => (
                     <tr key={i}>
-                      <td style={{ textAlign: 'center', fontWeight: 700 }}>{r.year}</td>
+                      <td className="oa-cer-date" style={{ textAlign: 'center', fontWeight: 700 }}>{r.year}</td>
                       <td className="oa-col-inc" style={{ textAlign: 'right' }}>
-                        {formatRiel(r.kasangRiel)} / {formatUsd(r.kasangUsd)}
+                        <span className="oa-nowrap-chunk">{formatRiel(r.kasangRiel)}</span> /{' '}
+                        <span className="oa-nowrap-chunk">{formatUsd(r.kasangUsd)}</span>
                       </td>
                       <td className="oa-col-inc" style={{ textAlign: 'right' }}>
-                        {formatRiel(r.phnomKhsachRiel)} / {formatUsd(r.phnomKhsachUsd)}
+                        <span className="oa-nowrap-chunk">{formatRiel(r.phnomKhsachRiel)}</span> /{' '}
+                        <span className="oa-nowrap-chunk">{formatUsd(r.phnomKhsachUsd)}</span>
                       </td>
                       <td className="oa-col-inc" style={{ textAlign: 'right' }}>
-                        {formatRiel(r.bangsukolRiel)} / {formatUsd(r.bangsukolUsd)}
+                        <span className="oa-nowrap-chunk">{formatRiel(r.bangsukolRiel)}</span> /{' '}
+                        <span className="oa-nowrap-chunk">{formatUsd(r.bangsukolUsd)}</span>
                       </td>
-                      <td className="oa-col-inc" style={{ textAlign: 'right' }}>{formatRiel(r.radioRiel)}</td>
-                      <td className="oa-col-inc" style={{ textAlign: 'right' }}>{formatRiel(r.bayBattaboRiel)}</td>
+                      <td className="oa-cer-num oa-col-inc" style={{ textAlign: 'right' }}>{formatRiel(r.radioRiel)}</td>
+                      <td className="oa-cer-num oa-col-inc" style={{ textAlign: 'right' }}>{formatRiel(r.bayBattaboRiel)}</td>
                       <td className="oa-col-bal" style={{ textAlign: 'right', fontWeight: 700 }}>
-                        {formatRiel(r.totalRiel)} / {formatUsd(r.totalUsd)}
+                        <span className="oa-nowrap-chunk">{formatRiel(r.totalRiel)}</span> /{' '}
+                        <span className="oa-nowrap-chunk">{formatUsd(r.totalUsd)}</span>
                       </td>
                     </tr>
                   ))}
                   <tr>
-                    <td style={{ textAlign: 'center', fontWeight: 700 }}>កើន/ថយ (២៥-&gt;២៦)</td>
-                    <td className="oa-col-inc-total" style={{ textAlign: 'right', fontWeight: 700 }}>+15,505,100 ៛ / +$9,900</td>
-                    <td className="oa-col-inc-total" style={{ textAlign: 'right', fontWeight: 700 }}>+512,000 ៛ / +$5</td>
-                    <td className="oa-col-exp-total" style={{ textAlign: 'right' }}>-4,055,500 ៛ / -$85</td>
-                    <td className="oa-col-exp-total" style={{ textAlign: 'right' }}>-1,242,500 ៛</td>
-                    <td className="oa-col-inc-total" style={{ textAlign: 'right' }}>+766,600 ៛</td>
-                    <td className="oa-col-bal-total" style={{ textAlign: 'right', fontWeight: 700 }}>+11,485,700 ៛ / +$9,820</td>
+                    <td className="oa-cer-date" style={{ textAlign: 'center', fontWeight: 700 }}>កើន/ថយ (២៥-&gt;២៦)</td>
+                    <td className="oa-col-inc-total" style={{ textAlign: 'right', fontWeight: 700 }}>
+                      <span className="oa-nowrap-chunk">{'+15,505,100\u00A0៛'}</span> / <span className="oa-nowrap-chunk">+$9,900</span>
+                    </td>
+                    <td className="oa-col-inc-total" style={{ textAlign: 'right', fontWeight: 700 }}>
+                      <span className="oa-nowrap-chunk">{'+512,000\u00A0៛'}</span> / <span className="oa-nowrap-chunk">+$5</span>
+                    </td>
+                    <td className="oa-col-exp-total" style={{ textAlign: 'right' }}>
+                      <span className="oa-nowrap-chunk">{'-4,055,500\u00A0៛'}</span> / <span className="oa-nowrap-chunk">-$85</span>
+                    </td>
+                    <td className="oa-cer-num oa-col-exp-total" style={{ textAlign: 'right' }}>{'-1,242,500\u00A0៛'}</td>
+                    <td className="oa-cer-num oa-col-inc-total" style={{ textAlign: 'right' }}>{'+766,600\u00A0៛'}</td>
+                    <td className="oa-col-bal-total" style={{ textAlign: 'right', fontWeight: 700 }}>
+                      <span className="oa-nowrap-chunk">{'+11,485,700\u00A0៛'}</span> / <span className="oa-nowrap-chunk">+$9,820</span>
+                    </td>
                   </tr>
                 </tbody>
               </table>
@@ -2161,7 +2173,7 @@ export default function CeremonyViews({
                   : kt.dateRange || `ឆ្នាំ${activeYearKh}`}
               </h1>
 
-              <table>
+              <table className="oa-cer-table">
                 <thead>
                   <tr>
                     <th rowSpan={2} style={{ width: '44px' }}>
@@ -2173,12 +2185,12 @@ export default function CeremonyViews({
                     <th colSpan={2} className="oa-col-bal-head">សរុប</th>
                   </tr>
                   <tr>
-                    <th className="oa-col-inc-head">រៀល</th>
-                    <th className="oa-col-inc-head">ដុល្លា</th>
-                    <th className="oa-col-inc-head">រៀល</th>
-                    <th className="oa-col-inc-head">ដុល្លា</th>
-                    <th className="oa-col-bal-head">រៀល</th>
-                    <th className="oa-col-bal-head">ដុល្លា</th>
+                    <th className="oa-col-inc-head" style={{ width: '118px' }}>រៀល</th>
+                    <th className="oa-col-inc-head" style={{ width: '78px' }}>ដុល្លា</th>
+                    <th className="oa-col-inc-head" style={{ width: '115px' }}>រៀល</th>
+                    <th className="oa-col-inc-head" style={{ width: '78px' }}>ដុល្លា</th>
+                    <th className="oa-col-bal-head" style={{ width: '122px' }}>រៀល</th>
+                    <th className="oa-col-bal-head" style={{ width: '82px' }}>ដុល្លា</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -2259,35 +2271,35 @@ export default function CeremonyViews({
                           {row.title}
                         </td>
                         <td
-                          className={`oa-col-inc ${!isHistoricalLocked ? 'oa-inline-editable-cell' : ''}`}
+                          className={`oa-cer-num oa-col-inc ${!isHistoricalLocked ? 'oa-inline-editable-cell' : ''}`}
                           style={{ textAlign: 'right' }}
                           {...getCellTriggerProps(() => startKtSummaryEdit(row, 'cashRiel'))}
                         >
                           {formatRiel(row.cashRiel)}
                         </td>
                         <td
-                          className={`oa-col-inc ${!isHistoricalLocked ? 'oa-inline-editable-cell' : ''}`}
+                          className={`oa-cer-num oa-col-inc ${!isHistoricalLocked ? 'oa-inline-editable-cell' : ''}`}
                           style={{ textAlign: 'right' }}
                           {...getCellTriggerProps(() => startKtSummaryEdit(row, 'cashUsd'))}
                         >
                           {formatUsd(row.cashUsd)}
                         </td>
                         <td
-                          className={`oa-col-inc ${!isHistoricalLocked ? 'oa-inline-editable-cell' : ''}`}
+                          className={`oa-cer-num oa-col-inc ${!isHistoricalLocked ? 'oa-inline-editable-cell' : ''}`}
                           style={{ textAlign: 'right' }}
                           {...getCellTriggerProps(() => startKtSummaryEdit(row, 'qrRiel'))}
                         >
                           {formatRiel(row.qrRiel)}
                         </td>
                         <td
-                          className={`oa-col-inc ${!isHistoricalLocked ? 'oa-inline-editable-cell' : ''}`}
+                          className={`oa-cer-num oa-col-inc ${!isHistoricalLocked ? 'oa-inline-editable-cell' : ''}`}
                           style={{ textAlign: 'right' }}
                           {...getCellTriggerProps(() => startKtSummaryEdit(row, 'qrUsd'))}
                         >
                           {formatUsd(row.qrUsd)}
                         </td>
-                        <td className="oa-col-bal" style={{ textAlign: 'right', fontWeight: 700 }}>{formatRiel(liveTotR)}</td>
-                        <td className="oa-col-bal" style={{ textAlign: 'right', fontWeight: 700 }}>{formatUsd(liveTotU)}</td>
+                        <td className="oa-cer-num oa-col-bal" style={{ textAlign: 'right', fontWeight: 700 }}>{formatRiel(liveTotR)}</td>
+                        <td className="oa-cer-num oa-col-bal" style={{ textAlign: 'right', fontWeight: 700 }}>{formatUsd(liveTotU)}</td>
                       </tr>
                     );
                   })}
@@ -2295,12 +2307,12 @@ export default function CeremonyViews({
                     <td colSpan={2} style={{ textAlign: 'right', fontWeight: 700 }}>
                       សរុបរួមបុណ្យកឋិនទាន ឆ្នាំ{activeYearKh}
                     </td>
-                    <td className="oa-col-inc-total" style={{ textAlign: 'right', fontWeight: 700 }}>{formatRiel(summaryTotals.cashRiel)}</td>
-                    <td className="oa-col-inc-total" style={{ textAlign: 'right', fontWeight: 700 }}>{formatUsd(summaryTotals.cashUsd)}</td>
-                    <td className="oa-col-inc-total" style={{ textAlign: 'right', fontWeight: 700 }}>{formatRiel(summaryTotals.qrRiel)}</td>
-                    <td className="oa-col-inc-total" style={{ textAlign: 'right', fontWeight: 700 }}>{formatUsd(summaryTotals.qrUsd)}</td>
-                    <td className="oa-col-bal-total" style={{ textAlign: 'right', fontWeight: 700 }}>{formatRiel(summaryTotals.totalRiel)}</td>
-                    <td className="oa-col-bal-total" style={{ textAlign: 'right', fontWeight: 700 }}>{formatUsd(summaryTotals.totalUsd)}</td>
+                    <td className="oa-cer-num oa-col-inc-total" style={{ textAlign: 'right', fontWeight: 700 }}>{formatRiel(summaryTotals.cashRiel)}</td>
+                    <td className="oa-cer-num oa-col-inc-total" style={{ textAlign: 'right', fontWeight: 700 }}>{formatUsd(summaryTotals.cashUsd)}</td>
+                    <td className="oa-cer-num oa-col-inc-total" style={{ textAlign: 'right', fontWeight: 700 }}>{formatRiel(summaryTotals.qrRiel)}</td>
+                    <td className="oa-cer-num oa-col-inc-total" style={{ textAlign: 'right', fontWeight: 700 }}>{formatUsd(summaryTotals.qrUsd)}</td>
+                    <td className="oa-cer-num oa-col-bal-total" style={{ textAlign: 'right', fontWeight: 700 }}>{formatRiel(summaryTotals.totalRiel)}</td>
+                    <td className="oa-cer-num oa-col-bal-total" style={{ textAlign: 'right', fontWeight: 700 }}>{formatUsd(summaryTotals.totalUsd)}</td>
                   </tr>
                 </tbody>
               </table>
@@ -2373,7 +2385,7 @@ export default function CeremonyViews({
                 {currentGroup.title || activeGroupKey}
               </h1>
 
-              <table>
+              <table className="oa-cer-table">
                 <thead>
                   <tr>
                     <th rowSpan={2} style={{ width: '44px' }}>
@@ -2382,15 +2394,15 @@ export default function CeremonyViews({
                     <th rowSpan={2}>គោត្តនាម-នាម</th>
                     <th colSpan={2} className="oa-col-inc-head">ចំនួនបច្ច័យ</th>
                     <th colSpan={2} className="oa-col-inc-head">តាមរយៈ QR</th>
-                    <th rowSpan={2} style={{ width: '130px' }}>
+                    <th rowSpan={2} style={{ width: '145px' }}>
                       ផ្សេងៗ
                     </th>
                   </tr>
                   <tr>
+                    <th className="oa-col-inc-head" style={{ width: '122px' }}>រៀល</th>
+                    <th className="oa-col-inc-head" style={{ width: '82px' }}>ដុល្លា</th>
                     <th className="oa-col-inc-head" style={{ width: '115px' }}>រៀល</th>
                     <th className="oa-col-inc-head" style={{ width: '80px' }}>ដុល្លា</th>
-                    <th className="oa-col-inc-head" style={{ width: '105px' }}>រៀល</th>
-                    <th className="oa-col-inc-head" style={{ width: '75px' }}>ដុល្លា</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -2493,28 +2505,28 @@ export default function CeremonyViews({
                           )}
                         </td>
                         <td
-                          className={`oa-col-inc ${!isHistoricalLocked ? 'oa-inline-editable-cell' : ''}`}
+                          className={`oa-cer-num oa-col-inc ${!isHistoricalLocked ? 'oa-inline-editable-cell' : ''}`}
                           style={{ textAlign: 'right' }}
                           {...getCellTriggerProps(() => startKtDonorEdit(d, 'cashRiel'))}
                         >
                           {d.cashRiel ? formatRiel(d.cashRiel) : ''}
                         </td>
                         <td
-                          className={`oa-col-inc ${!isHistoricalLocked ? 'oa-inline-editable-cell' : ''}`}
+                          className={`oa-cer-num oa-col-inc ${!isHistoricalLocked ? 'oa-inline-editable-cell' : ''}`}
                           style={{ textAlign: 'right' }}
                           {...getCellTriggerProps(() => startKtDonorEdit(d, 'cashUsd'))}
                         >
                           {d.cashUsd ? formatUsd(d.cashUsd) : ''}
                         </td>
                         <td
-                          className={`oa-col-inc ${!isHistoricalLocked ? 'oa-inline-editable-cell' : ''}`}
+                          className={`oa-cer-num oa-col-inc ${!isHistoricalLocked ? 'oa-inline-editable-cell' : ''}`}
                           style={{ textAlign: 'right' }}
                           {...getCellTriggerProps(() => startKtDonorEdit(d, 'qrRiel'))}
                         >
                           {d.qrRiel ? formatRiel(d.qrRiel) : ''}
                         </td>
                         <td
-                          className={`oa-col-inc ${!isHistoricalLocked ? 'oa-inline-editable-cell' : ''}`}
+                          className={`oa-cer-num oa-col-inc ${!isHistoricalLocked ? 'oa-inline-editable-cell' : ''}`}
                           style={{ textAlign: 'right' }}
                           {...getCellTriggerProps(() => startKtDonorEdit(d, 'qrUsd'))}
                         >
@@ -2546,19 +2558,19 @@ export default function CeremonyViews({
                     <td colSpan={2} style={{ textAlign: 'right', fontWeight: 700 }}>
                       សរុបបញ្ជី «{activeGroupKey}»
                     </td>
-                    <td className="oa-col-inc-total" style={{ textAlign: 'right', fontWeight: 700 }}>
+                    <td className="oa-cer-num oa-col-inc-total" style={{ textAlign: 'right', fontWeight: 700 }}>
                       {formatRiel(groupTotals.cashRiel)}
                     </td>
-                    <td className="oa-col-inc-total" style={{ textAlign: 'right', fontWeight: 700 }}>
+                    <td className="oa-cer-num oa-col-inc-total" style={{ textAlign: 'right', fontWeight: 700 }}>
                       {formatUsd(groupTotals.cashUsd)}
                     </td>
-                    <td className="oa-col-inc-total" style={{ textAlign: 'right', fontWeight: 700 }}>
+                    <td className="oa-cer-num oa-col-inc-total" style={{ textAlign: 'right', fontWeight: 700 }}>
                       {formatRiel(groupTotals.qrRiel)}
                     </td>
-                    <td className="oa-col-inc-total" style={{ textAlign: 'right', fontWeight: 700 }}>
+                    <td className="oa-cer-num oa-col-inc-total" style={{ textAlign: 'right', fontWeight: 700 }}>
                       {formatUsd(groupTotals.qrUsd)}
                     </td>
-                    <td className="oa-col-bal-total" style={{ textAlign: 'right', fontWeight: 700, fontSize: '11.5px' }}>
+                    <td className="oa-cer-num oa-col-bal-total" style={{ textAlign: 'right', fontWeight: 700, fontSize: '11.5px' }}>
                       <div>សរុប៖ {formatRiel(groupTotals.cashRiel + groupTotals.qrRiel)}</div>
                       {groupTotals.cashUsd + groupTotals.qrUsd > 0 && (
                         <div>
@@ -2587,7 +2599,7 @@ export default function CeremonyViews({
                   ? '១. ចំណូលគ្រប់ផ្នែក (ថ្ងៃទី០១-០២ ខែវិច្ឆិកា ឆ្នាំ២០២៥)'
                   : `១. ចំណូលគ្រប់ផ្នែក (ឆ្នាំ${activeYearKh})`}
               </div>
-              <table>
+              <table className="oa-cer-table oa-cer-dense">
                 <thead>
                   <tr>
                     <th>ផ្នែកបច្ច័យ</th>
@@ -2601,13 +2613,16 @@ export default function CeremonyViews({
                     <tr key={idx}>
                       <td style={{ fontWeight: 700 }}>{s.section}</td>
                       <td className="oa-col-inc" style={{ textAlign: 'right' }}>
-                        {formatRiel(s.day1Riel)} / {formatUsd(s.day1Usd)}
+                        <span className="oa-nowrap-chunk">{formatRiel(s.day1Riel)}</span> /{' '}
+                        <span className="oa-nowrap-chunk">{formatUsd(s.day1Usd)}</span>
                       </td>
                       <td className="oa-col-inc" style={{ textAlign: 'right' }}>
-                        {formatRiel(s.day2Riel)} / {formatUsd(s.day2Usd)}
+                        <span className="oa-nowrap-chunk">{formatRiel(s.day2Riel)}</span> /{' '}
+                        <span className="oa-nowrap-chunk">{formatUsd(s.day2Usd)}</span>
                       </td>
                       <td className="oa-col-bal" style={{ textAlign: 'right', fontWeight: 700 }}>
-                        {formatRiel(s.totalRiel)} / {formatUsd(s.totalUsd)}
+                        <span className="oa-nowrap-chunk">{formatRiel(s.totalRiel)}</span> /{' '}
+                        <span className="oa-nowrap-chunk">{formatUsd(s.totalUsd)}</span>
                       </td>
                     </tr>
                   ))}
@@ -2625,7 +2640,7 @@ export default function CeremonyViews({
                         <td colSpan={3} style={{ textAlign: 'right', fontWeight: 700 }}>
                           សរុបគ្រប់ផ្នែកទាំង {toKhmerDigits((kt.summary2025Sections || []).length || 3)}
                         </td>
-                        <td className="oa-col-bal-total" style={{ textAlign: 'right', fontWeight: 700 }}>
+                        <td className="oa-cer-num oa-col-bal-total" style={{ textAlign: 'right', fontWeight: 700 }}>
                           {formatRiel(secTotals.r)} និង {formatUsd(secTotals.u)}
                         </td>
                       </tr>
@@ -2651,7 +2666,7 @@ export default function CeremonyViews({
               <div style={{ fontWeight: 700, marginTop: '12px', marginBottom: '4px' }}>
                 ២. បរិក្ខារព្រះសង្ឃ
               </div>
-              <table>
+              <table className="oa-cer-table">
                 <thead>
                   <tr>
                     <th style={{ width: '56px' }}>ល.រ</th>
@@ -3478,7 +3493,7 @@ export default function CeremonyViews({
         </h1>
 
         {simpleDocMode === 'comparison_24_25' ? (
-          <table>
+          <table className="oa-cer-table oa-cer-dense">
             <thead>
               <tr>
                 <th rowSpan={2}>ឆ្នាំ</th>
@@ -3501,24 +3516,24 @@ export default function CeremonyViews({
             <tbody>
               {(ceremony.comparisonRows || []).map((r, i) => (
                 <tr key={i}>
-                  <td style={{ textAlign: 'center', fontWeight: 700 }}>{r.year}</td>
-                  <td className="oa-col-inc" style={{ textAlign: 'right' }}>{formatRiel(r.kasangRiel)}</td>
-                  <td className="oa-col-inc" style={{ textAlign: 'right' }}>{formatUsd(r.kasangUsd)}</td>
-                  <td className="oa-col-inc" style={{ textAlign: 'right' }}>{formatRiel(r.phnomKhsachRiel)}</td>
-                  <td className="oa-col-inc" style={{ textAlign: 'right' }}>{formatUsd(r.phnomKhsachUsd)}</td>
-                  <td className="oa-col-inc" style={{ textAlign: 'right' }}>{formatRiel(r.bangsukolRiel)}</td>
-                  <td className="oa-col-inc" style={{ textAlign: 'right' }}>{formatUsd(r.bangsukolUsd)}</td>
-                  <td className="oa-col-bal-total" style={{ textAlign: 'right', fontWeight: 700 }}>{formatRiel(r.totalRiel)}</td>
-                  <td className="oa-col-bal-total" style={{ textAlign: 'right', fontWeight: 700 }}>{formatUsd(r.totalUsd)}</td>
+                  <td className="oa-cer-date" style={{ textAlign: 'center', fontWeight: 700 }}>{r.year}</td>
+                  <td className="oa-cer-num oa-col-inc" style={{ textAlign: 'right' }}>{formatRiel(r.kasangRiel)}</td>
+                  <td className="oa-cer-num oa-col-inc" style={{ textAlign: 'right' }}>{formatUsd(r.kasangUsd)}</td>
+                  <td className="oa-cer-num oa-col-inc" style={{ textAlign: 'right' }}>{formatRiel(r.phnomKhsachRiel)}</td>
+                  <td className="oa-cer-num oa-col-inc" style={{ textAlign: 'right' }}>{formatUsd(r.phnomKhsachUsd)}</td>
+                  <td className="oa-cer-num oa-col-inc" style={{ textAlign: 'right' }}>{formatRiel(r.bangsukolRiel)}</td>
+                  <td className="oa-cer-num oa-col-inc" style={{ textAlign: 'right' }}>{formatUsd(r.bangsukolUsd)}</td>
+                  <td className="oa-cer-num oa-col-bal-total" style={{ textAlign: 'right', fontWeight: 700 }}>{formatRiel(r.totalRiel)}</td>
+                  <td className="oa-cer-num oa-col-bal-total" style={{ textAlign: 'right', fontWeight: 700 }}>{formatUsd(r.totalUsd)}</td>
                 </tr>
               ))}
             </tbody>
           </table>
         ) : simpleDocMode === 'donors' ? (
-          <table>
+          <table className="oa-cer-table">
             <thead>
               <tr>
-                <th rowSpan={2} style={{ width: '48px' }}>
+                <th rowSpan={2} style={{ width: '46px' }}>
                   ល.រ
                 </th>
                 <th rowSpan={2}>បរិយាយ (គោត្តនាម-នាម)</th>
@@ -3527,12 +3542,12 @@ export default function CeremonyViews({
                 <th colSpan={2} className="oa-col-bal-head">នៅសល់ / សម្គាល់</th>
               </tr>
               <tr>
-                <th className="oa-col-inc-head" style={{ width: '115px' }}>រៀល</th>
+                <th className="oa-col-inc-head" style={{ width: '122px' }}>រៀល</th>
                 <th className="oa-col-inc-head" style={{ width: '85px' }}>ដុល្លារ $</th>
-                <th className="oa-col-exp-head" style={{ width: '90px' }}>រៀល</th>
+                <th className="oa-col-exp-head" style={{ width: '95px' }}>រៀល</th>
                 <th className="oa-col-exp-head" style={{ width: '75px' }}>ដុល្លារ $</th>
-                <th className="oa-col-bal-head" style={{ width: '110px' }}>រៀល</th>
-                <th style={{ width: '130px' }}>សម្គាល់</th>
+                <th className="oa-col-bal-head" style={{ width: '122px' }}>រៀល</th>
+                <th style={{ width: '135px' }}>សម្គាល់</th>
               </tr>
             </thead>
             <tbody>
@@ -3617,22 +3632,22 @@ export default function CeremonyViews({
                       )}
                     </td>
                     <td
-                      className={`oa-col-inc ${!isHistoricalLocked ? 'oa-inline-editable-cell' : ''}`}
+                      className={`oa-cer-num oa-col-inc ${!isHistoricalLocked ? 'oa-inline-editable-cell' : ''}`}
                       style={{ textAlign: 'right' }}
                       {...getCellTriggerProps(() => startSimpleDonorEdit(d, 'amountRiel'))}
                     >
                       {d.amountRiel ? formatRiel(d.amountRiel) : ''}
                     </td>
                     <td
-                      className={`oa-col-inc ${!isHistoricalLocked ? 'oa-inline-editable-cell' : ''}`}
+                      className={`oa-cer-num oa-col-inc ${!isHistoricalLocked ? 'oa-inline-editable-cell' : ''}`}
                       style={{ textAlign: 'right' }}
                       {...getCellTriggerProps(() => startSimpleDonorEdit(d, 'amountUsd'))}
                     >
                       {d.amountUsd ? formatUsd(d.amountUsd) : ''}
                     </td>
-                    <td className="oa-col-exp" />
-                    <td className="oa-col-exp" />
-                    <td className="oa-col-bal" style={{ textAlign: 'right' }}>
+                    <td className="oa-cer-num oa-col-exp" />
+                    <td className="oa-cer-num oa-col-exp" />
+                    <td className="oa-cer-num oa-col-bal" style={{ textAlign: 'right' }}>
                       {d.amountRiel ? formatRiel(d.amountRiel) : ''}
                     </td>
                     <td
@@ -3676,31 +3691,54 @@ export default function CeremonyViews({
                 <td colSpan={2} style={{ textAlign: 'right', fontWeight: 700 }}>
                   សរុបរួម ({ceremonyShortTitle})
                 </td>
-                <td className="oa-col-inc-total" style={{ textAlign: 'right', fontWeight: 700 }}>
+                <td className="oa-cer-num oa-col-inc-total" style={{ textAlign: 'right', fontWeight: 700 }}>
                   {formatRiel(simpleDonorTotals.riel)}
                 </td>
-                <td className="oa-col-inc-total" style={{ textAlign: 'right', fontWeight: 700 }}>
+                <td className="oa-cer-num oa-col-inc-total" style={{ textAlign: 'right', fontWeight: 700 }}>
                   {formatUsd(simpleDonorTotals.usd)}
                 </td>
-                <td className="oa-col-exp-total" />
-                <td className="oa-col-exp-total" />
-                <td className="oa-col-bal-total" style={{ textAlign: 'right', fontWeight: 700 }}>
+                <td className="oa-cer-num oa-col-exp-total" />
+                <td className="oa-cer-num oa-col-exp-total" />
+                <td className="oa-cer-num oa-col-bal-total" style={{ textAlign: 'right', fontWeight: 700 }}>
                   {formatRiel(simpleDonorTotals.riel)}
                 </td>
-                <td className="oa-col-bal-total" style={{ textAlign: 'right', fontWeight: 700 }}>
+                <td className="oa-cer-num oa-col-bal-total" style={{ textAlign: 'right', fontWeight: 700 }}>
                   {formatUsd(simpleDonorTotals.usd)}
                 </td>
               </tr>
             </tbody>
           </table>
         ) : (
-          <table>
+          <table className="oa-cer-table oa-cer-simple-bela">
+            {effectiveCeremonyOrientation === 'portrait' ? (
+              <colgroup>
+                <col style={{ width: '4.3%' }} />
+                <col style={{ width: '10.5%' }} />
+                <col style={{ width: '25.2%' }} />
+                <col style={{ width: '12.5%' }} />
+                <col style={{ width: '7.5%' }} />
+                <col style={{ width: '12.5%' }} />
+                <col style={{ width: '7.5%' }} />
+                <col style={{ width: '12.5%' }} />
+                <col style={{ width: '7.5%' }} />
+              </colgroup>
+            ) : (
+              <colgroup>
+                <col style={{ width: '4.2%' }} />
+                <col style={{ width: '12.8%' }} />
+                <col style={{ width: '26.0%' }} />
+                <col style={{ width: '11.5%' }} />
+                <col style={{ width: '7.5%' }} />
+                <col style={{ width: '11.5%' }} />
+                <col style={{ width: '7.5%' }} />
+                <col style={{ width: '11.5%' }} />
+                <col style={{ width: '7.5%' }} />
+              </colgroup>
+            )}
             <thead>
               <tr>
-                <th rowSpan={2} style={{ width: '44px' }}>
-                  ល.រ
-                </th>
-                <th rowSpan={2} style={{ width: '115px' }}>
+                <th rowSpan={2}>ល.រ</th>
+                <th rowSpan={2} className="oa-cer-date">
                   ថ្ងៃ ខែ ឆ្នាំ
                 </th>
                 <th rowSpan={2}>បរិយាយ</th>
@@ -3833,7 +3871,7 @@ export default function CeremonyViews({
                   >
                     <td style={{ textAlign: 'center' }}>{toKhmerDigits(idx + 1)}</td>
                     <td
-                      className={!isHistoricalLocked ? 'oa-inline-editable-cell' : ''}
+                      className={`oa-cer-date ${!isHistoricalLocked ? 'oa-inline-editable-cell' : ''}`}
                       style={{ textAlign: 'center' }}
                       {...getCellTriggerProps(() => startSimpleItemEdit(item, 'date'))}
                     >
@@ -3850,37 +3888,37 @@ export default function CeremonyViews({
                       )}
                     </td>
                     <td
-                      className={`oa-col-inc ${!isHistoricalLocked ? 'oa-inline-editable-cell' : ''}`}
+                      className={`oa-cer-num oa-col-inc ${!isHistoricalLocked ? 'oa-inline-editable-cell' : ''}`}
                       style={{ textAlign: 'right' }}
                       {...getCellTriggerProps(() => startSimpleItemEdit(item, 'incomeRiel'))}
                     >
                       {isInc && item.amountRiel ? formatRiel(item.amountRiel) : ''}
                     </td>
                     <td
-                      className={`oa-col-inc ${!isHistoricalLocked ? 'oa-inline-editable-cell' : ''}`}
+                      className={`oa-cer-num oa-col-inc ${!isHistoricalLocked ? 'oa-inline-editable-cell' : ''}`}
                       style={{ textAlign: 'right' }}
                       {...getCellTriggerProps(() => startSimpleItemEdit(item, 'incomeUsd'))}
                     >
                       {isInc && item.amountUsd ? formatUsd(item.amountUsd) : ''}
                     </td>
                     <td
-                      className={`oa-col-exp ${!isHistoricalLocked ? 'oa-inline-editable-cell' : ''}`}
+                      className={`oa-cer-num oa-col-exp ${!isHistoricalLocked ? 'oa-inline-editable-cell' : ''}`}
                       style={{ textAlign: 'right' }}
                       {...getCellTriggerProps(() => startSimpleItemEdit(item, 'expenseRiel'))}
                     >
                       {!isInc && item.amountRiel ? formatRiel(item.amountRiel) : ''}
                     </td>
                     <td
-                      className={`oa-col-exp ${!isHistoricalLocked ? 'oa-inline-editable-cell' : ''}`}
+                      className={`oa-cer-num oa-col-exp ${!isHistoricalLocked ? 'oa-inline-editable-cell' : ''}`}
                       style={{ textAlign: 'right' }}
                       {...getCellTriggerProps(() => startSimpleItemEdit(item, 'expenseUsd'))}
                     >
                       {!isInc && item.amountUsd ? formatUsd(item.amountUsd) : ''}
                     </td>
-                    <td className="oa-col-bal" style={{ textAlign: 'right' }}>
+                    <td className="oa-cer-num oa-col-bal" style={{ textAlign: 'right' }}>
                       {item.runningRiel !== 0 ? formatRiel(item.runningRiel) : ''}
                     </td>
-                    <td className="oa-row-action-cell oa-col-bal" style={{ textAlign: 'right' }}>
+                    <td className="oa-row-action-cell oa-cer-num oa-col-bal" style={{ textAlign: 'right' }}>
                       <span>{item.runningUsd !== 0 ? formatUsd(item.runningUsd) : ''}</span>
                       {!isHistoricalLocked && (
                         <button
@@ -3918,14 +3956,14 @@ export default function CeremonyViews({
                 <td colSpan={3} style={{ textAlign: 'right', fontWeight: 700 }}>
                   សរុបទាំងអស់ / នៅសល់សរុប
                 </td>
-                <td className="oa-col-inc-total" style={{ textAlign: 'right', fontWeight: 700 }}>{formatRiel(totals.incR)}</td>
-                <td className="oa-col-inc-total" style={{ textAlign: 'right', fontWeight: 700 }}>{formatUsd(totals.incU)}</td>
-                <td className="oa-col-exp-total" style={{ textAlign: 'right', fontWeight: 700 }}>{formatRiel(totals.expR)}</td>
-                <td className="oa-col-exp-total" style={{ textAlign: 'right', fontWeight: 700 }}>{formatUsd(totals.expU)}</td>
-                <td className="oa-col-bal-total" style={{ textAlign: 'right', fontWeight: 700 }}>
+                <td className="oa-cer-num oa-col-inc-total" style={{ textAlign: 'right', fontWeight: 700 }}>{formatRiel(totals.incR)}</td>
+                <td className="oa-cer-num oa-col-inc-total" style={{ textAlign: 'right', fontWeight: 700 }}>{formatUsd(totals.incU)}</td>
+                <td className="oa-cer-num oa-col-exp-total" style={{ textAlign: 'right', fontWeight: 700 }}>{formatRiel(totals.expR)}</td>
+                <td className="oa-cer-num oa-col-exp-total" style={{ textAlign: 'right', fontWeight: 700 }}>{formatUsd(totals.expU)}</td>
+                <td className="oa-cer-num oa-col-bal-total" style={{ textAlign: 'right', fontWeight: 700 }}>
                   {formatRiel(totals.incR - totals.expR)}
                 </td>
-                <td className="oa-col-bal-total" style={{ textAlign: 'right', fontWeight: 700 }}>
+                <td className="oa-cer-num oa-col-bal-total" style={{ textAlign: 'right', fontWeight: 700 }}>
                   {formatUsd(Number((totals.incU - totals.expU).toFixed(2)))}
                 </td>
               </tr>

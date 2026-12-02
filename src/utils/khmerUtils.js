@@ -363,7 +363,7 @@ export function parseKhmerWordsToAmounts(rawWords = '') {
 export function formatRiel(amount, useKhmerDigits = false) {
   const num = Number(amount) || 0;
   const formatted = num.toLocaleString('en-US', { maximumFractionDigits: 0 });
-  return `${useKhmerDigits ? toKhmerDigits(formatted) : formatted} ៛`;
+  return `${useKhmerDigits ? toKhmerDigits(formatted) : formatted}\u00A0៛`;
 }
 
 export function formatUsd(amount, useKhmerDigits = false) {
@@ -382,7 +382,7 @@ export function formatRielWord(amount, blankIfZero = false) {
   const num = Number(amount) || 0;
   if (blankIfZero && num === 0) return '';
   const formatted = num.toLocaleString('en-US', { maximumFractionDigits: 0 });
-  return `${formatted} រៀល`;
+  return `${formatted}\u00A0រៀល`;
 }
 
 /**
@@ -393,7 +393,7 @@ export function formatRielWord(amount, blankIfZero = false) {
 export function formatUsdExcel(amount, alwaysTwoDecimals = false, dashIfZero = false) {
   const num = Number(amount) || 0;
   if (num === 0) {
-    if (dashIfZero) return '$ -';
+    if (dashIfZero) return '$\u00A0-';
     return alwaysTwoDecimals ? '$0.00' : '';
   }
   const absFormatted = Math.abs(num).toLocaleString('en-US', {
