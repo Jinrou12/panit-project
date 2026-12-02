@@ -27,10 +27,17 @@ function localTelegramApiPlugin() {
           const mod = await import('./api/telegram.js');
           const handler = mod.default;
           const wrappedRes = {
-            statusCode: 200,
+            get statusCode() {
+              return res.statusCode;
+            },
+            set statusCode(code) {
+              res.statusCode = code;
+            },
             setHeader: (name, value) => res.setHeader(name, value),
+            flushHeaders: () => typeof res.flushHeaders === 'function' && res.flushHeaders(),
+            write: (chunk) => res.write(chunk),
+            end: (chunk) => res.end(chunk),
             status(code) {
-              this.statusCode = code;
               res.statusCode = code;
               return this;
             },

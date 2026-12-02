@@ -263,14 +263,199 @@ export async function pollTelegramUserLogin(loginChallenge) {
   return { authenticated: true, session: sessionObj };
 }
 
+function postTelegramProxyWithProgress(body, fileSizeBytes = 0, onProgress = null) {
+  return new Promise((resolve) => {
+    const xhr = new XMLHttpRequest();
+    const totalKb = Math.max(1, Math.round((Number(fileSizeBytes) || 0) / 1024));
+    let parsedOffset = 0;
+    let lineRemainder = '';
+    let finalDoneObj = null;
+
+    const emit = (pct, stage, label, extra = {}) => {
+      if (typeof onProgress === 'function') {
+        onProgress({ pct, stage, label, totalKb, ...extra });
+      }
+    };
+
+    const handleStreamEvent = (evt) => {
+      if (!evt || typeof evt !== 'object') return;
+      if (evt.type === 'progress') {
+        const pct = Number(evt.pct);
+        if (evt.stage === 'connecting') {
+          emit(Number.isFinite(pct) ? pct : 62, 'connecting', 'កំពុងភ្ជាប់ Telegram Bot...');
+        } else if (evt.stage === 'uploading') {
+          const ratioPct =
+            typeof evt.ratio === 'number' && Number.isFinite(evt.ratio)
+              ? Math.round(evt.ratio * 100)
+              : null;
+          emit(
+            Number.isFinite(pct) ? pct : 76,
+            'telegram_upload',
+            ratioPct !== null
+              ? `កំពុងផ្ញើចូល Telegram (${ratioPct}%)...`
+              : 'កំពុងផ្ញើចូល Telegram...'
+          );
+        } else if (evt.stage === 'delivering') {
+          emit(Number.isFinite(pct) ? pct : 96, 'delivering', 'កំពុងបញ្ជាក់ការទទួលក្នុង Telegram...');
+        } else if (evt.stage === 'fallback') {
+          emit(Number.isFinite(pct) ? pct : 72, 'telegram_upload', 'កំពុងបន្តផ្ញើតាមផ្លូវបម្រុង...');
+        }
+      } else if (evt.type === 'done') {
+        finalDoneObj = evt;
+      }
+    };
+
+    const consumeIncomingLines = (isFinal = false) => {
+      const text = xhr.responseText || '';
+      if (text.length <= parsedOffset && !isFinal) return;
+      const chunk = text.slice(parsedOffset);
+      parsedOffset = text.length;
+      const combined = lineRemainder + chunk;
+      const lines = combined.split('\n');
+      lineRemainder = isFinal ? '' : lines.pop() || '';
+      for (const rawLine of lines) {
+        const trimmed = rawLine.trim();
+        if (!trimmed) continue;
+        try {
+          handleStreamEvent(JSON.parse(trimmed));
+        } catch {
+          // ignore partial or non-JSON lines
+        }
+      }
+      if (isFinal && lineRemainder.trim()) {
+        try {
+          handleStreamEvent(JSON.parse(lineRemainder.trim()));
+        } catch {
+          // ignore
+        }
+      }
+    };
+
+    xhr.open('POST', '/api/telegram', true);
+    xhr.setRequestHeader('Content-Type', 'application/json');
+
+    xhr.upload.onprogress = (e) => {
+      if (!e.lengthComputable || e.total <= 0) return;
+      const ratio = Math.max(0, Math.min(1, e.loaded / e.total));
+      const pct = Math.round(36 + ratio * 24); // 36% -> 60%
+      const sentKb = Math.min(totalKb, Math.max(1, Math.round(totalKb * ratio)));
+      emit(pct, 'server_upload', `កំពុងបញ្ជូនឡើង Server (${sentKb}/${totalKb} KB)...`, {
+        loadedKb: sentKb
+      });
+    };
+
+    xhr.upload.onload = () => {
+      emit(60, 'connecting', 'កំពុងភ្ជាប់ Telegram Bot...');
+    };
+
+    xhr.onprogress = () => {
+      const ct = (xhr.getResponseHeader('content-type') || '').toLowerCase();
+      if (ct.includes('ndjson')) {
+        consumeIncomingLines(false);
+      }
+    };
+
+    xhr.onload = () => {
+      const ct = (xhr.getResponseHeader('content-type') || '').toLowerCase();
+      if (xhr.status === 404 || (xhr.status === 200 && ct.includes('text/html'))) {
+        resolve({ proxyAvailable: false });
+        return;
+      }
+      if (xhr.status === 413) {
+        resolve({
+          proxyAvailable: true,
+          status: 413,
+          json: {
+            ok: false,
+            code: 'PAYLOAD_TOO_LARGE',
+            error: 'ឯកសារមានទំហំធំពេក (> 4MB) — សូមសាកផ្ញើជា Word ឬ Excel ជំនួសវិញ'
+          }
+        });
+        return;
+      }
+      if (ct.includes('ndjson')) {
+        consumeIncomingLines(true);
+        if (finalDoneObj) {
+          resolve({
+            proxyAvailable: true,
+            status: finalDoneObj.status || xhr.status,
+            json: finalDoneObj
+          });
+          return;
+        }
+      }
+      if (!ct.includes('application/json')) {
+        const txt = String(xhr.responseText || '').trim();
+        resolve({
+          proxyAvailable: true,
+          status: xhr.status,
+          json: {
+            ok: false,
+            code: 'SERVER_ERROR',
+            error: `Server ឆ្លើយតបកំហុស HTTP ${xhr.status}${txt ? `: ${txt.slice(0, 120)}` : ''}`
+          }
+        });
+        return;
+      }
+      try {
+        const json = JSON.parse(xhr.responseText || '{}');
+        resolve({ proxyAvailable: true, status: xhr.status, json });
+      } catch {
+        resolve({
+          proxyAvailable: true,
+          status: xhr.status,
+          json: { ok: false, error: 'មិនអាចអានទិន្នន័យឆ្លើយតបពី Server បានទេ' }
+        });
+      }
+    };
+
+    xhr.onerror = () => {
+      resolve({ proxyAvailable: false });
+    };
+
+    xhr.send(JSON.stringify(body));
+  });
+}
+
+function sendDirectTelegramFormDataWithProgress(url, formData, totalKb, onProgress) {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open('POST', url, true);
+    xhr.upload.onprogress = (e) => {
+      if (!e.lengthComputable || e.total <= 0 || typeof onProgress !== 'function') return;
+      const ratio = Math.max(0, Math.min(1, e.loaded / e.total));
+      const pct = Math.round(36 + ratio * 58); // 36% -> 94%
+      const sentKb = Math.min(totalKb, Math.max(1, Math.round(totalKb * ratio)));
+      onProgress({
+        pct,
+        stage: 'telegram_upload',
+        label: `កំពុងផ្ញើចូល Telegram (${sentKb}/${totalKb} KB)...`,
+        loadedKb: sentKb,
+        totalKb
+      });
+    };
+    xhr.onload = () => {
+      try {
+        resolve(JSON.parse(xhr.responseText || '{}'));
+      } catch {
+        reject(new Error(`Telegram HTTP ${xhr.status}`));
+      }
+    };
+    xhr.onerror = () => reject(new Error('មានបញ្ហាបណ្ដាញពេលផ្ញើទៅ Telegram'));
+    xhr.send(formData);
+  });
+}
+
 /**
  * Send any generated Blob (PDF / DOCX / XLSX) strictly to the CURRENTLY LOGGED-IN user's private Telegram DM.
+ * Supports real-time `onProgress({ pct, stage, label, loadedKb, totalKb })` from 36% -> 100%.
  */
 export async function sendDocumentBlobToTelegram({
   blob,
   filename = 'ឯកសាររដ្ឋបាល-A4.pdf',
   mimeType = 'application/pdf',
-  caption = ''
+  caption = '',
+  onProgress = null
 }) {
   if (!blob) {
     throw new Error('មិនអាចបង្កើតឯកសារសម្រាប់ផ្ញើបានទេ');
@@ -284,11 +469,16 @@ export async function sendDocumentBlobToTelegram({
   }
 
   const normalizedFilename = String(filename || 'ឯកសាររដ្ឋបាល-A4.pdf').normalize('NFC');
+  const totalKb = Math.max(1, Math.round(blob.size / 1024));
 
   // Production Vercel Serverless Proxy & Local Vite Dev Middleware path (enables MTProto full Khmer ជើងតម្រួត filenames!)
+  if (typeof onProgress === 'function') {
+    onProgress({ pct: 36, stage: 'server_upload', label: `កំពុងត្រៀមបញ្ជូន (${totalKb} KB)...`, totalKb });
+  }
   const fileBase64 = await blobToBase64(blob);
   const proxyPayload = {
     action: 'sendDocument',
+    streamProgress: true,
     sessionToken: session.sessionToken || '',
     fileBase64,
     filename: normalizedFilename,
@@ -299,12 +489,16 @@ export async function sendDocumentBlobToTelegram({
     proxyPayload.localDevUser = session.user;
   }
 
-  const proxy = await tryProxyPost(proxyPayload);
+  const proxy = await postTelegramProxyWithProgress(proxyPayload, blob.size, onProgress);
   if (proxy.proxyAvailable && proxy.json) {
     if (proxy.json.ok) {
+      if (typeof onProgress === 'function') {
+        onProgress({ pct: 100, stage: 'done', label: 'ផ្ញើចូល Telegram ជោគជ័យ ១០០%!', totalKb });
+      }
       return {
         ok: true,
         via: proxy.json.via || 'vercel_proxy',
+        durationMs: proxy.json.durationMs || null,
         khmerFilenamePreserved: Boolean(proxy.json.khmerFilenamePreserved),
         messageId: proxy.json.messageId,
         recipientName: proxy.json.recipientName || session.user.name || ''
@@ -337,20 +531,22 @@ export async function sendDocumentBlobToTelegram({
   }
   formData.append('document', blob, normalizedFilename);
 
-  const tgRes = await fetch(
+  const tgJson = await sendDirectTelegramFormDataWithProgress(
     `https://api.telegram.org/bot${encodeURIComponent(localToken)}/sendDocument`,
-    {
-      method: 'POST',
-      body: formData
-    }
+    formData,
+    totalKb,
+    onProgress
   );
-  const tgJson = await tgRes.json();
   if (!tgJson?.ok) {
     const err = new Error(
       tgJson?.description || 'Telegram បដិសេធការផ្ញើ (សូមប្រាកដថាអ្នកមិនបាន Block Bot ទេ)'
     );
     err.code = 'TELEGRAM_API_REJECTED';
     throw err;
+  }
+
+  if (typeof onProgress === 'function') {
+    onProgress({ pct: 100, stage: 'done', label: 'ផ្ញើចូល Telegram ជោគជ័យ ១០០%!', totalKb });
   }
 
   return {

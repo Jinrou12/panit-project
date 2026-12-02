@@ -34,6 +34,7 @@ let cachedBotInfo = null; // { username, firstName, ts }
 let cachedMtprotoClient = null;
 let cachedMtprotoSession = '';
 let cachedMtprotoKey = '';
+const cachedPeers = new Map(); // key: `${chatId}:${username}` -> Api.InputPeerUser
 
 function getServerBotToken() {
   return String(
@@ -53,9 +54,13 @@ function getMtprotoCredentials() {
   return { apiId, apiHash };
 }
 
-async function resetMtprotoClient() {
+async function resetMtprotoClient({ clearSession = false } = {}) {
   const prev = cachedMtprotoClient;
   cachedMtprotoClient = null;
+  if (clearSession) {
+    cachedMtprotoSession = '';
+    cachedPeers.clear();
+  }
   if (prev) {
     try {
       await prev.disconnect();
@@ -65,15 +70,17 @@ async function resetMtprotoClient() {
   }
 }
 
-async function getMtprotoBotClient(botToken, creds) {
+async function getMtprotoBotClient(botToken, creds, { forceFreshAuth = false } = {}) {
   const key = `${creds.apiId}:${creds.apiHash}:${botToken}`;
-  if (cachedMtprotoClient && cachedMtprotoKey === key && cachedMtprotoClient.connected) {
+  if (!forceFreshAuth && cachedMtprotoClient && cachedMtprotoKey === key && cachedMtprotoClient.connected) {
     return cachedMtprotoClient;
   }
 
-  if (cachedMtprotoKey !== key) {
-    await resetMtprotoClient();
-    cachedMtprotoSession = String(process.env.TELEGRAM_MTPROTO_SESSION || '').trim();
+  if (forceFreshAuth || cachedMtprotoKey !== key) {
+    await resetMtprotoClient({ clearSession: forceFreshAuth });
+    if (!forceFreshAuth) {
+      cachedMtprotoSession = String(process.env.TELEGRAM_MTPROTO_SESSION || '').trim();
+    }
     cachedMtprotoKey = key;
   }
 
@@ -83,21 +90,32 @@ async function getMtprotoBotClient(botToken, creds) {
     creds.apiHash,
     {
       connectionRetries: 3,
-      retryDelay: 400,
+      retryDelay: 350,
       autoReconnect: false,
       useWSS: false,
       baseLogger: new Logger(LogLevel.NONE)
     }
   );
 
-  await client.start({ botAuthToken: botToken });
-  cachedMtprotoSession = client.session.save();
+  // Fast Path: pre-warmed StringSession skips 5s DH key exchange & botAuthToken login (~180ms!)
+  if (cachedMtprotoSession) {
+    await client.connect();
+  } else {
+    await client.start({ botAuthToken: botToken });
+    cachedMtprotoSession = client.session.save();
+  }
+
   cachedMtprotoClient = client;
   return client;
 }
 
 async function resolveBotRecipientPeer(client, chatId, username = '') {
   const cleanUser = String(username || '').replace(/^@/, '').trim();
+  const cacheKey = `${chatId}:${cleanUser.toLowerCase()}`;
+  if (cachedPeers.has(cacheKey)) {
+    return cachedPeers.get(cacheKey);
+  }
+
   if (cleanUser) {
     try {
       const resolved = await client.invoke(
@@ -107,19 +125,23 @@ async function resolveBotRecipientPeer(client, chatId, username = '') {
         (u) => String(u?.id?.toString?.() ?? u?.id ?? '') === String(chatId)
       );
       if (matchedUser && matchedUser.accessHash !== undefined) {
-        return new Api.InputPeerUser({
+        const peer = new Api.InputPeerUser({
           userId: bigInt(String(chatId)),
           accessHash: bigInt(matchedUser.accessHash.toString())
         });
+        cachedPeers.set(cacheKey, peer);
+        return peer;
       }
     } catch {
       // Fall through to bot zero-access-hash peer
     }
   }
-  return new Api.InputPeerUser({
+  const fallbackPeer = new Api.InputPeerUser({
     userId: bigInt(String(chatId)),
     accessHash: bigInt(0)
   });
+  cachedPeers.set(cacheKey, fallbackPeer);
+  return fallbackPeer;
 }
 
 async function sendDocumentViaMtproto({
@@ -130,54 +152,91 @@ async function sendDocumentViaMtproto({
   fileBuffer,
   filename,
   mimeType,
-  caption
+  caption,
+  onProgress = null
 }) {
   const normalizedName = String(filename || 'document.pdf').normalize('NFC');
-  const client = await getMtprotoBotClient(botToken, creds);
-  const peer = await resolveBotRecipientPeer(client, chatId, username);
-
-  const customFile = new CustomFile(
-    normalizedName,
-    fileBuffer.length,
-    '',
-    fileBuffer
-  );
-  const uploadedFile = await client.uploadFile({
-    file: customFile,
-    workers: 1
-  });
-
-  const randomId = bigInt(crypto.randomBytes(8).readBigInt64BE().toString());
-  const updates = await client.invoke(
-    new Api.messages.SendMedia({
-      peer,
-      media: new Api.InputMediaUploadedDocument({
-        file: uploadedFile,
-        mimeType: mimeType || 'application/octet-stream',
-        attributes: [
-          new Api.DocumentAttributeFilename({
-            fileName: normalizedName
-          })
-        ],
-        forceFile: true
-      }),
-      message: caption || '',
-      randomId
-    })
-  );
-
-  let messageId = null;
-  if (updates && typeof updates === 'object') {
-    if (updates.id) {
-      messageId = Number(updates.id);
-    } else if (Array.isArray(updates.updates)) {
-      const msgUpdate = updates.updates.find(
-        (u) => u?.id || u?.message?.id
-      );
-      messageId = Number(msgUpdate?.id || msgUpdate?.message?.id || 0) || null;
+  const emit = (stage, pct, extra = {}) => {
+    if (typeof onProgress === 'function') {
+      onProgress({ stage, pct, ...extra });
     }
+  };
+
+  const runOnce = async (forceFreshAuth) => {
+    emit('connecting', 62);
+    const client = await getMtprotoBotClient(botToken, creds, { forceFreshAuth });
+    const peer = await resolveBotRecipientPeer(client, chatId, username);
+
+    const customFile = new CustomFile(
+      normalizedName,
+      fileBuffer.length,
+      '',
+      fileBuffer
+    );
+
+    let lastEmittedPct = 63;
+    emit('uploading', 64, { ratio: 0 });
+    const uploadedFile = await client.uploadFile({
+      file: customFile,
+      workers: 4,
+      onProgress: (ratio) => {
+        if (!Number.isFinite(ratio)) return;
+        const clamped = Math.max(0, Math.min(1, ratio));
+        const pct = Math.round(64 + clamped * 30); // 64% -> 94%
+        if (pct >= lastEmittedPct + 2 || clamped >= 1) {
+          lastEmittedPct = pct;
+          emit('uploading', pct, { ratio: Number(clamped.toFixed(3)) });
+        }
+      }
+    });
+
+    emit('delivering', 96);
+    const randomId = bigInt(crypto.randomBytes(8).readBigInt64BE().toString());
+    const updates = await client.invoke(
+      new Api.messages.SendMedia({
+        peer,
+        media: new Api.InputMediaUploadedDocument({
+          file: uploadedFile,
+          mimeType: mimeType || 'application/octet-stream',
+          attributes: [
+            new Api.DocumentAttributeFilename({
+              fileName: normalizedName
+            })
+          ],
+          forceFile: true
+        }),
+        message: caption || '',
+        randomId
+      })
+    );
+
+    let messageId = null;
+    if (updates && typeof updates === 'object') {
+      if (updates.id) {
+        messageId = Number(updates.id);
+      } else if (Array.isArray(updates.updates)) {
+        const msgUpdate = updates.updates.find(
+          (u) => u?.id || u?.message?.id
+        );
+        messageId = Number(msgUpdate?.id || msgUpdate?.message?.id || 0) || null;
+      }
+    }
+    return { messageId };
+  };
+
+  try {
+    return await runOnce(false);
+  } catch (err) {
+    const code = String(err?.errorMessage || err?.message || '').toUpperCase();
+    // Self-heal once if pre-warmed session ever expired/revoked
+    if (
+      cachedMtprotoSession &&
+      (code.includes('AUTH_KEY') || code.includes('SESSION_REVOKED') || code.includes('USER_DEACTIVATED'))
+    ) {
+      return await runOnce(true);
+    }
+    throw err;
   }
-  return { messageId };
 }
 
 function getSigningSecret(botToken) {
@@ -491,12 +550,49 @@ export default async function handler(req, res) {
 
     const fileBuffer = Buffer.from(fileBase64, 'base64');
     const mtprotoCreds = getMtprotoCredentials();
+    const wantsStream = Boolean(payload?.streamProgress && typeof res.write === 'function');
+    let streamStarted = false;
+
+    const ensureStream = () => {
+      if (!wantsStream || streamStarted) return;
+      streamStarted = true;
+      res.statusCode = 200;
+      res.setHeader('Content-Type', 'application/x-ndjson; charset=utf-8');
+      res.setHeader('Cache-Control', 'no-cache, no-store, no-transform');
+      res.setHeader('X-Accel-Buffering', 'no');
+      if (typeof res.flushHeaders === 'function') res.flushHeaders();
+    };
+
+    const emitStream = (obj) => {
+      if (!wantsStream) return;
+      ensureStream();
+      try {
+        res.write(`${JSON.stringify(obj)}\n`);
+      } catch {
+        // ignore client abort
+      }
+    };
+
+    const finishResponse = (statusCode, bodyObj) => {
+      if (wantsStream && streamStarted) {
+        emitStream({ type: 'done', status: statusCode, ...bodyObj });
+        try {
+          res.end();
+        } catch {
+          // ignore
+        }
+        return;
+      }
+      return res.status(statusCode).json(bodyObj);
+    };
+
     let mtprotoError = '';
 
     // Primary Path (Method 1): MTProto direct upload with exact UTF-8 Khmer DocumentAttributeFilename
     // Preserves 100% of Khmer vowels & subscripts (ជើងតម្រួត) without Bot HTTP API clean_filename stripping!
     if (mtprotoCreds) {
       try {
+        ensureStream();
         const sent = await sendDocumentViaMtproto({
           botToken: serverToken,
           creds: mtprotoCreds,
@@ -505,15 +601,18 @@ export default async function handler(req, res) {
           fileBuffer,
           filename,
           mimeType,
-          caption
+          caption,
+          onProgress: (ev) => {
+            emitStream({ type: 'progress', ...ev });
+          }
         });
+        const durationMs = Math.round(performance.now() - startedAt);
         metric('telegram.document_sent', 1, { outcome: 'success', transport: 'mtproto' });
-        metric('telegram.document_duration_ms', Math.round(performance.now() - startedAt), {
-          transport: 'mtproto'
-        });
-        return res.status(200).json({
+        metric('telegram.document_duration_ms', durationMs, { transport: 'mtproto' });
+        return finishResponse(200, {
           ok: true,
           via: 'mtproto',
+          durationMs,
           khmerFilenamePreserved: true,
           messageId: sent.messageId || null,
           recipientName: session.name || session.username || 'Telegram របស់អ្នក'
@@ -521,6 +620,7 @@ export default async function handler(req, res) {
       } catch (err) {
         mtprotoError = err?.errorMessage || err?.message || 'MTProto error';
         await resetMtprotoClient();
+        emitStream({ type: 'progress', stage: 'fallback', pct: 72 });
         // Gracefully fall back to Bot HTTP API below so delivery never fails
       }
     }
@@ -528,6 +628,8 @@ export default async function handler(req, res) {
     // Fallback Path: Standard Bot HTTP API (used when TELEGRAM_API_ID/API_HASH are not yet configured)
     const fallbackTransport = mtprotoCreds ? 'bot_api_fallback' : 'bot_api';
     try {
+      ensureStream();
+      emitStream({ type: 'progress', stage: 'uploading', pct: 76 });
       const formData = new FormData();
       // Strictly send ONLY to the verified session owner's chatId!
       formData.append('chat_id', session.chatId);
@@ -547,7 +649,7 @@ export default async function handler(req, res) {
       const tgJson = await tgRes.json();
       if (!tgJson?.ok) {
         metric('telegram.document_sent', 1, { outcome: 'error', transport: fallbackTransport });
-        return res.status(400).json({
+        return finishResponse(400, {
           ok: false,
           error:
             tgJson?.description ||
@@ -555,13 +657,13 @@ export default async function handler(req, res) {
         });
       }
 
+      const durationMs = Math.round(performance.now() - startedAt);
       metric('telegram.document_sent', 1, { outcome: 'success', transport: fallbackTransport });
-      metric('telegram.document_duration_ms', Math.round(performance.now() - startedAt), {
-        transport: fallbackTransport
-      });
-      return res.status(200).json({
+      metric('telegram.document_duration_ms', durationMs, { transport: fallbackTransport });
+      return finishResponse(200, {
         ok: true,
         via: fallbackTransport,
+        durationMs,
         khmerFilenamePreserved: false,
         mtprotoConfigured: Boolean(mtprotoCreds),
         mtprotoFallbackReason: mtprotoError || undefined,
@@ -570,7 +672,7 @@ export default async function handler(req, res) {
       });
     } catch (err) {
       metric('telegram.document_sent', 1, { outcome: 'error', transport: fallbackTransport });
-      return res.status(502).json({
+      return finishResponse(502, {
         ok: false,
         error: err?.message || 'មានបញ្ហាបណ្ដាញពេលផ្ញើឯកសារទៅ Telegram'
       });

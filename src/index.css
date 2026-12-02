@@ -8519,6 +8519,124 @@ body {
   cursor: pointer;
 }
 
+/* Real-Time Telegram Upload Progress Card (0% -> 100%, PC & Mobile /mp) */
+#ocean-admin-app .oa-tg-progress-card {
+  position: fixed;
+  right: 18px;
+  bottom: 20px;
+  z-index: 1620;
+  width: min(350px, calc(100vw - 28px));
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: #ffffff;
+  color: #0c095c;
+  border: 1px solid #cbc5fa;
+  box-shadow: 0 14px 34px rgba(13, 10, 110, 0.22);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-family: 'Khmer OS Siemreap', 'Battambang', sans-serif;
+}
+
+#ocean-admin-app .oa-tg-progress-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+#ocean-admin-app .oa-tg-progress-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 13px;
+  font-weight: 700;
+  color: #0d0a6e;
+  min-width: 0;
+}
+
+#ocean-admin-app .oa-tg-progress-icon {
+  color: #0284c7;
+  flex-shrink: 0;
+}
+
+#ocean-admin-app .oa-tg-progress-pct {
+  font-size: 14px;
+  font-weight: 800;
+  color: #0284c7;
+  font-variant-numeric: tabular-nums;
+  flex-shrink: 0;
+}
+
+#ocean-admin-app .oa-tg-progress-track {
+  width: 100%;
+  height: 8px;
+  border-radius: 999px;
+  background: #e9e6ff;
+  overflow: hidden;
+}
+
+#ocean-admin-app .oa-tg-progress-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #0d0a6e 0%, #4f46e5 52%, #0ea5e9 100%);
+  transition: width 0.22s ease-out;
+}
+
+#ocean-admin-app .oa-tg-progress-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 11.5px;
+  color: #524c8c;
+}
+
+#ocean-admin-app .oa-tg-progress-stage {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+#ocean-admin-app .oa-tg-progress-time {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: #6b64a6;
+  flex-shrink: 0;
+}
+
+#ocean-admin-app.oa-theme-eyecare .oa-tg-progress-card {
+  background: #282754;
+  color: #f4f3ff;
+  border-color: #4b498c;
+  box-shadow: 0 14px 34px rgba(5, 4, 30, 0.48);
+}
+
+#ocean-admin-app.oa-theme-eyecare .oa-tg-progress-title {
+  color: #f4f3ff;
+}
+
+#ocean-admin-app.oa-theme-eyecare .oa-tg-progress-icon,
+#ocean-admin-app.oa-theme-eyecare .oa-tg-progress-pct {
+  color: #38bdf8;
+}
+
+#ocean-admin-app.oa-theme-eyecare .oa-tg-progress-track {
+  background: #1b1a3b;
+}
+
+#ocean-admin-app.oa-theme-eyecare .oa-tg-progress-fill {
+  background: linear-gradient(90deg, #7c72f5 0%, #38bdf8 100%);
+}
+
+#ocean-admin-app.oa-theme-eyecare .oa-tg-progress-meta {
+  color: #c7c3f0;
+}
+
+#ocean-admin-app.oa-theme-eyecare .oa-tg-progress-time {
+  color: #a7a2dc;
+}
+
 /* Floating Toast */
 #ocean-admin-app .oa-tg-toast {
   position: fixed;
@@ -9499,7 +9617,14 @@ body {
     color: #0f766e;
   }
 
-  /* Float Telegram Toast cleanly ABOVE Bottom Navigation Bar on Mobile */
+  /* Float Telegram Progress Card & Toast cleanly ABOVE Bottom Navigation Bar on Mobile */
+  #ocean-admin-app .oa-tg-progress-card {
+    bottom: calc(82px + env(safe-area-inset-bottom));
+    right: 12px;
+    left: 12px;
+    width: auto;
+  }
+
   #ocean-admin-app .oa-tg-toast {
     bottom: calc(82px + env(safe-area-inset-bottom));
     right: 12px;

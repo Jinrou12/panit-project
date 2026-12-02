@@ -205,9 +205,15 @@ function computeSmartPageBreaks(clone, pagePxH, tablesMeta, topMarginPx = 32, bo
 async function buildA4SheetPdfDocument(
   sheetElement,
   orientation = 'portrait',
-  { compactForUpload = false, uploadScale = null, jpegQuality = 0.9 } = {}
+  { compactForUpload = false, uploadScale = null, jpegQuality = 0.9, onProgress = null } = {}
 ) {
   if (!sheetElement) return null;
+  const report = (pct, label) => {
+    if (typeof onProgress === 'function') {
+      onProgress({ pct, stage: 'build', label });
+    }
+  };
+  report(6, 'កំពុងរៀបចំក្រដាស A4 និងពុម្ពអក្សរខ្មែរ...');
 
   const isLandscape = orientation === 'landscape';
   const exactWidth = isLandscape ? 1123 : 794;
@@ -277,6 +283,8 @@ async function buildA4SheetPdfDocument(
       ? uploadScale || (slices.length > 6 ? 1.5 : 1.8)
       : 2;
 
+    report(14, 'កំពុងថតក្រដាស A4 ច្បាស់...');
+
     const fullCanvas = await html2canvas(clone, {
       scale: captureScale,
       useCORS: true,
@@ -331,6 +339,8 @@ async function buildA4SheetPdfDocument(
     const encodeCanvas = (c) =>
       useCompactJpeg ? c.toDataURL('image/jpeg', jpegQuality) : c.toDataURL('image/png');
 
+    report(26, 'កំពុងបម្លែងជាឯកសារ PDF...');
+
     if (slices.length === 1) {
       const imgData = encodeCanvas(fullCanvas);
       const naturalH = (fullCanvas.height * pageW) / fullCanvas.width;
@@ -342,10 +352,11 @@ async function buildA4SheetPdfDocument(
         const offsetX = (pageW - fitW) / 2;
         pdf.addImage(imgData, imgFormat, offsetX, 0, fitW, pageH);
       }
+      report(33, 'កំពុងបង្ហើយឯកសារ PDF...');
     } else {
       let addedPages = 0;
 
-      slices.forEach((slice) => {
+      slices.forEach((slice, sliceIdx) => {
         const srcY = Math.max(0, Math.round(slice.startY * captureScale));
         const srcEndY = Math.min(fullCanvas.height, Math.round(slice.endY * captureScale));
         const bodySrcH = Math.max(1, srcEndY - srcY);
@@ -393,6 +404,8 @@ async function buildA4SheetPdfDocument(
         const destYmm = slice.topPadPx * mmPerCssPx;
         const destHmm = (pageCanvas.height / captureScale) * mmPerCssPx;
         pdf.addImage(sliceImg, imgFormat, 0, destYmm, pageW, Math.min(pageH - destYmm, destHmm));
+        const pct = Math.round(26 + ((sliceIdx + 1) / Math.max(1, slices.length)) * 7);
+        report(pct, `កំពុងបង្កើត PDF (ទំព័រ ${sliceIdx + 1}/${slices.length})...`);
       });
     }
 
@@ -420,17 +433,22 @@ function sanitizePdfFilename(filename = 'ឯកសាររដ្ឋបាល-A4
 export async function buildA4SheetPdfBlob(
   sheetElement,
   filename = 'ឯកសាររដ្ឋបាល-A4.pdf',
-  orientation = 'portrait'
+  orientation = 'portrait',
+  onProgress = null
 ) {
   let pdf = await buildA4SheetPdfDocument(sheetElement, orientation, {
     compactForUpload: true,
-    jpegQuality: 0.9
+    jpegQuality: 0.9,
+    onProgress
   });
   if (!pdf) return null;
 
   let blob = pdf.output('blob');
   // Auto-downscale if an extra-long (20+ page) PDF exceeds Vercel's 3.0MB safe binary upload budget
   if (blob.size > 3.0 * 1024 * 1024) {
+    if (typeof onProgress === 'function') {
+      onProgress({ pct: 32, stage: 'build', label: 'ឯកសារធំ — កំពុងបង្រួមទំហំឱ្យលឿន...' });
+    }
     const smallerPdf = await buildA4SheetPdfDocument(sheetElement, orientation, {
       compactForUpload: true,
       uploadScale: 1.25,
@@ -440,6 +458,11 @@ export async function buildA4SheetPdfBlob(
       pdf = smallerPdf;
       blob = pdf.output('blob');
     }
+  }
+
+  if (typeof onProgress === 'function') {
+    const kb = Math.max(1, Math.round(blob.size / 1024));
+    onProgress({ pct: 35, stage: 'build', label: `បង្កើត PDF រួចរាល់ (${kb} KB)`, totalKb: kb });
   }
 
   return {

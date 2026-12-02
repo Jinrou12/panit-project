@@ -36,6 +36,7 @@ export default function TelegramSendButton({
   const [menuOpen, setMenuOpen] = useState(false);
   const [menuPos, setMenuPos] = useState({ top: 0, left: 0 });
   const [sendingFormat, setSendingFormat] = useState(null); // 'pdf' | 'word' | 'excel' | null
+  const [sendProgress, setSendProgress] = useState(null); // { pct, label, format, totalKb, startedAt, elapsedSec }
   const [toast, setToast] = useState(null); // { kind: 'success' | 'error', text: string }
 
   // 1-Click Telegram Login Modal State
@@ -58,6 +59,22 @@ export default function TelegramSendButton({
     const t = window.setTimeout(() => setToast(null), 4400);
     return () => window.clearTimeout(t);
   }, [toast]);
+
+  // Live 0.1s elapsed clock ONLY while actively sending (for clear honest feedback)
+  useEffect(() => {
+    if (!sendingFormat) return undefined;
+    const iv = window.setInterval(() => {
+      setSendProgress((prev) =>
+        prev
+          ? {
+              ...prev,
+              elapsedSec: Number(((Date.now() - prev.startedAt) / 1000).toFixed(1))
+            }
+          : prev
+      );
+    }, 200);
+    return () => window.clearInterval(iv);
+  }, [sendingFormat]);
 
   // Close popover on outside click / Esc / scroll resize
   useEffect(() => {
@@ -133,6 +150,31 @@ export default function TelegramSendButton({
     }
 
     setSendingFormat(format);
+    const startedAt = Date.now();
+    const formatShort = format === 'pdf' ? 'PDF' : format === 'word' ? 'Word' : 'Excel';
+    setSendProgress({
+      pct: 3,
+      label: `កំពុងត្រៀមបង្កើតឯកសារ ${formatShort}...`,
+      format,
+      totalKb: null,
+      startedAt,
+      elapsedSec: 0
+    });
+
+    const pushProgress = ({ pct, label, totalKb }) => {
+      setSendProgress((prev) => {
+        if (!prev) return prev;
+        const safePct = Math.max(prev.pct, Math.min(100, Math.round(Number(pct) || prev.pct)));
+        return {
+          ...prev,
+          pct: safePct,
+          label: label || prev.label,
+          totalKb: totalKb ?? prev.totalKb,
+          elapsedSec: Number(((Date.now() - prev.startedAt) / 1000).toFixed(1))
+        };
+      });
+    };
+
     try {
       await flushInlineEditsAndWaitFrame();
       if (!sheetRef?.current) {
@@ -141,16 +183,25 @@ export default function TelegramSendButton({
 
       let built = null;
       if (format === 'pdf') {
-        built = await buildA4SheetPdfBlob(sheetRef.current, pdfFileName, orientation);
+        built = await buildA4SheetPdfBlob(sheetRef.current, pdfFileName, orientation, pushProgress);
       } else if (format === 'word') {
+        pushProgress({ pct: 14, label: 'កំពុងបង្កើតឯកសារ Word (.docx)...' });
         built = await buildA4SheetWordBlob(sheetRef.current, pdfFileName, orientation);
       } else if (format === 'excel') {
+        pushProgress({ pct: 14, label: 'កំពុងបង្កើតឯកសារ Excel (.xlsx)...' });
         built = await buildA4SheetExcelBlob(sheetRef.current, pdfFileName, orientation);
       }
 
       if (!built || !built.blob) {
         throw new Error('មិនអាចបង្កើតឯកសារបានទេ');
       }
+
+      const fileKb = Math.max(1, Math.round(built.blob.size / 1024));
+      pushProgress({
+        pct: 35,
+        label: `បង្កើត ${formatShort} រួចរាល់ (${fileKb} KB)`,
+        totalKb: fileKb
+      });
 
       const formatLabel =
         format === 'pdf' ? 'PDF' : format === 'word' ? 'Word (.docx)' : 'Excel (.xlsx)';
@@ -162,20 +213,25 @@ export default function TelegramSendButton({
         blob: built.blob,
         filename: built.filename,
         mimeType: built.mimeType,
-        caption: cleanCaption
+        caption: cleanCaption,
+        onProgress: pushProgress
       });
 
+      pushProgress({ pct: 100, label: 'ផ្ញើចូល Telegram ជោគជ័យ ១០០%!' });
+      const totalSec = ((Date.now() - startedAt) / 1000).toFixed(1);
       const who = res.recipientName ? ` → ${res.recipientName}` : '';
-      showToast('success', `✅ បានផ្ញើ ${built.filename} ចូល Telegram អ្នកផ្ទាល់${who}!`);
+      showToast('success', `✅ បានផ្ញើ ${built.filename}${who} (${totalSec}s)!`);
     } catch (err) {
       if (err?.code === 'LOGIN_REQUIRED') {
         setSendingFormat(null);
+        setSendProgress(null);
         openLoginModal(format);
         return;
       }
       showToast('error', `❌ ${err?.message || 'មិនអាចផ្ញើទៅ Telegram បានទេ'}`);
     } finally {
       setSendingFormat(null);
+      setSendProgress(null);
     }
   };
 
@@ -260,14 +316,8 @@ export default function TelegramSendButton({
     (typeof document !== 'undefined' ? document.body : null);
 
   const isBusy = Boolean(sendingFormat);
-  const busyText =
-    sendingFormat === 'pdf'
-      ? '⏳ PDF...'
-      : sendingFormat === 'word'
-        ? '⏳ Word...'
-        : sendingFormat === 'excel'
-          ? '⏳ Excel...'
-          : '✈️ Telegram';
+  const livePct = sendProgress ? sendProgress.pct : 0;
+  const busyText = isBusy ? `⏳ ${livePct}%` : '✈️ Telegram';
 
   const isLoggedIn = Boolean(userSession?.user?.chatId);
   const userDisplayName = userSession?.user?.name || userSession?.user?.username || '';
@@ -520,6 +570,47 @@ export default function TelegramSendButton({
                   បិទ
                 </button>
               </div>
+            </div>
+          </div>,
+          portalHost
+        )}
+
+      {/* Real-Time Telegram Upload Progress Card (0% -> 100%, PC & Mobile /mp) */}
+      {sendProgress &&
+        portalHost &&
+        createPortal(
+          <div
+            className="oa-tg-progress-card oa-no-print"
+            role="status"
+            aria-live="polite"
+            aria-label={`កំពុងផ្ញើចូល Telegram ${sendProgress.pct}%`}
+          >
+            <div className="oa-tg-progress-top">
+              <span className="oa-tg-progress-title">
+                <Send size={14} strokeWidth={2.4} className="oa-tg-progress-icon" aria-hidden="true" />
+                <span>
+                  កំពុងផ្ញើ{' '}
+                  {sendProgress.format === 'pdf'
+                    ? 'PDF'
+                    : sendProgress.format === 'word'
+                      ? 'Word'
+                      : 'Excel'}{' '}
+                  ចូល Telegram
+                </span>
+              </span>
+              <span className="oa-tg-progress-pct">{sendProgress.pct}%</span>
+            </div>
+
+            <div className="oa-tg-progress-track" aria-hidden="true">
+              <div
+                className="oa-tg-progress-fill"
+                style={{ width: `${Math.max(3, Math.min(100, sendProgress.pct))}%` }}
+              />
+            </div>
+
+            <div className="oa-tg-progress-meta">
+              <span className="oa-tg-progress-stage">{sendProgress.label}</span>
+              <span className="oa-tg-progress-time">{sendProgress.elapsedSec.toFixed(1)}s</span>
             </div>
           </div>,
           portalHost
