@@ -34,12 +34,18 @@ function getCeremonyItemCount(ceremonies, id, customObj) {
     return Object.values(groups).reduce((s, g) => s + (g?.donors?.length || 0), 0);
   }
   if (id === 'khmer_new_year') {
-    return (ceremonies.khmer_new_year?.items || []).length;
+    return (
+      (ceremonies.khmer_new_year?.items || []).length +
+      (ceremonies.khmer_new_year?.donors || []).length
+    );
   }
   if (id === 'cheng_meng') {
-    return (ceremonies.cheng_meng?.items || []).length;
+    return (
+      (ceremonies.cheng_meng?.items || []).length +
+      (ceremonies.cheng_meng?.donors || []).length
+    );
   }
-  return (customObj?.items || []).length;
+  return (customObj?.items || []).length + (customObj?.donors || []).length;
 }
 
 /**

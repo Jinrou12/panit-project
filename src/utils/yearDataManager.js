@@ -201,6 +201,21 @@ function enrichExcel2026Parity(yearsArchive) {
       }
     }
 
+    // Ensure dedicated Pchum-Ben-style donor lists exist on simple ceremonies across all years
+    if (bundle.ceremonies) {
+      if (bundle.ceremonies.cheng_meng && !Array.isArray(bundle.ceremonies.cheng_meng.donors)) {
+        bundle.ceremonies.cheng_meng.donors = [];
+      }
+      if (bundle.ceremonies.khmer_new_year && !Array.isArray(bundle.ceremonies.khmer_new_year.donors)) {
+        bundle.ceremonies.khmer_new_year.donors = [];
+      }
+      if (Array.isArray(bundle.ceremonies.customList)) {
+        bundle.ceremonies.customList.forEach((c) => {
+          if (c && !Array.isArray(c.donors)) c.donors = [];
+        });
+      }
+    }
+
     // For brand-new years (2027+) created before enabledBuiltins or year-isolation existed:
     // keep only ceremonies with data AND cleanly re-label any leaked 2025/2026 ceremony groups/titles to `yr`
     if (Number(yr) >= 2027 && bundle.ceremonies) {
@@ -1426,9 +1441,11 @@ export function createYearBundle(newYearStr, templateBundle) {
   } else if (Array.isArray(ceremonies.customList)) {
     ceremonies.customList = ceremonies.customList.map((c) => ({
       ...c,
+      docMode: 'bela_all',
       dateRange: `ឆ្នាំ${khYear}`,
       solarDate: `វត្តខេមវ័ន, ថ្ងៃទី...... ខែ...... ឆ្នាំ${khYear}`,
-      items: []
+      items: [],
+      donors: []
     }));
   } else {
     ceremonies.customList = [];
@@ -1512,6 +1529,9 @@ export function sanitizeNewYearCeremonies(ceremonies, yr, { preserveUserDonors =
   if (ceremonies.cheng_meng) {
     const cm = ceremonies.cheng_meng;
     cm.dateRange = `ឆ្នាំ${khYear}`;
+    if (!preserveUserDonors) {
+      cm.docMode = 'bela_all';
+    }
     if (!preserveUserDonors || !cm.solarDate || /២០២[៤៥៦]|202[456]/.test(cm.solarDate)) {
       cm.solarDate = blankSigDate;
     }
@@ -1520,6 +1540,9 @@ export function sanitizeNewYearCeremonies(ceremonies, yr, { preserveUserDonors =
     }
     if (!preserveUserDonors) {
       cm.items = [];
+      cm.donors = [];
+    } else if (!Array.isArray(cm.donors)) {
+      cm.donors = [];
     }
   }
 
@@ -1527,7 +1550,9 @@ export function sanitizeNewYearCeremonies(ceremonies, yr, { preserveUserDonors =
   if (ceremonies.khmer_new_year) {
     const kny = ceremonies.khmer_new_year;
     kny.dateRange = `ឆ្នាំ${khYear}`;
-    kny.docMode = 'bela_all';
+    if (!preserveUserDonors) {
+      kny.docMode = 'bela_all';
+    }
     if (!preserveUserDonors || !kny.solarDate || /២០២[៤៥៦]|202[456]/.test(kny.solarDate)) {
       kny.solarDate = blankSigDate;
     }
@@ -1537,6 +1562,9 @@ export function sanitizeNewYearCeremonies(ceremonies, yr, { preserveUserDonors =
     kny.comparisonRows = [];
     if (!preserveUserDonors) {
       kny.items = [];
+      kny.donors = [];
+    } else if (!Array.isArray(kny.donors)) {
+      kny.donors = [];
     }
   }
 
@@ -1693,7 +1721,10 @@ export function hasBuiltinCeremonyData(ceremonies, id) {
     );
     return hasGroupDonors || hasSummaryAmounts || (c.expenses?.length || 0) > 0;
   }
-  return Array.isArray(c.items) && c.items.length > 0;
+  return (
+    (Array.isArray(c.items) && c.items.length > 0) ||
+    (Array.isArray(c.donors) && c.donors.length > 0)
+  );
 }
 
 /**
@@ -1830,9 +1861,11 @@ export function createCustomCeremonyRecord({
     orientation: orientation === 'landscape' ? 'landscape' : 'portrait',
     color,
     dateRange: `ឆ្នាំ${khYear}`,
+    docMode: 'bela_all',
     lunarDate: '',
     solarDate: `វត្តខេមវ័ន, ថ្ងៃទី...... ខែ...... ឆ្នាំ${khYear}`,
-    items: []
+    items: [],
+    donors: []
   };
 }
 

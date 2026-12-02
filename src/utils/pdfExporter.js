@@ -234,6 +234,8 @@ async function buildA4SheetPdfDocument(
   offscreenWrap.style.maxHeight = '999999px';
 
   const clone = sheetElement.cloneNode(true);
+  // Force authentic Black & White output on PDF/Telegram/Print (strips screen-only Income/Expense/Balance tints)
+  clone.classList.add('oa-export-bw');
   // Strip mobile Portrait preview, PC-mirror scale & selection classes so PDF / Telegram / Print ALWAYS export authentic Landscape (1123x794)
   clone.classList.remove('oa-m-portrait-preview', 'oa-m-pc-mirror-sheet');
   clone
@@ -536,7 +538,7 @@ function fallbackDomPrintA4Sheet(sheetElement, orientation = 'portrait') {
     const hadMobileMirrorSheet = sheetElement.classList.contains('oa-m-pc-mirror-sheet');
     if (hadMobilePortraitPreview) sheetElement.classList.remove('oa-m-portrait-preview');
     if (hadMobileMirrorSheet) sheetElement.classList.remove('oa-m-pc-mirror-sheet');
-    sheetElement.classList.add('oa-print-target');
+    sheetElement.classList.add('oa-print-target', 'oa-export-bw');
     document.body.classList.remove('oa-print-stats-mode');
     document.body.classList.add('oa-print-single-mode');
 
@@ -547,7 +549,7 @@ function fallbackDomPrintA4Sheet(sheetElement, orientation = 'portrait') {
       if (cleaned) return;
       cleaned = true;
       document.title = prevTitle;
-      sheetElement.classList.remove('oa-print-target');
+      sheetElement.classList.remove('oa-print-target', 'oa-export-bw');
       if (hadMobilePortraitPreview) sheetElement.classList.add('oa-m-portrait-preview');
       if (hadMobileMirrorSheet) sheetElement.classList.add('oa-m-pc-mirror-sheet');
       document.body.classList.remove('oa-print-single-mode');

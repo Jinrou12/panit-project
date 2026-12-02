@@ -979,9 +979,15 @@ export async function buildA4SheetWordBlob(
   };
 
   const docChildren = [];
-  Array.from(sheetElement.children).forEach((child) => {
-    docChildren.push(...convertBlockElementToDocxNodes(child, printableWidthTwips, rootCtx));
-  });
+  // Temporarily enforce pure Black & White while reading computed styles so Word exports stay 100% B&W
+  sheetElement.classList.add('oa-export-bw');
+  try {
+    Array.from(sheetElement.children).forEach((child) => {
+      docChildren.push(...convertBlockElementToDocxNodes(child, printableWidthTwips, rootCtx));
+    });
+  } finally {
+    sheetElement.classList.remove('oa-export-bw');
+  }
 
   // Prevent Microsoft Word from auto-merging two consecutive <w:tbl> blocks with different column grids
   const separatedDocChildren = [];
@@ -1729,7 +1735,13 @@ export async function buildA4SheetExcelBlob(
     });
   }
 
-  Array.from(sheetElement.children).forEach(walkElementForExcel);
+  // Temporarily enforce pure Black & White while reading computed styles so Excel exports stay 100% B&W
+  sheetElement.classList.add('oa-export-bw');
+  try {
+    Array.from(sheetElement.children).forEach(walkElementForExcel);
+  } finally {
+    sheetElement.classList.remove('oa-export-bw');
+  }
 
   const buffer = await wb.xlsx.writeBuffer();
   const mimeType = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';

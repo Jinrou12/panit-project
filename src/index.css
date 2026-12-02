@@ -887,6 +887,125 @@ body {
 }
 
 /* ============================================================================
+   Screen-Only Soft Semantic Table Tints (Income / Expense / Balance) (/mp)
+   Strictly wrapped in @media screen AND disabled via .oa-export-bw / .oa-pdf-offscreen-host
+   so PDF, Word, Excel, Telegram, Print button & Browser Ctrl+P ALWAYS stay 100% Black & White!
+   ============================================================================ */
+@media screen {
+  .admin-a4-page-sheet:not(.oa-export-bw) th.oa-col-inc-head,
+  .printable-document:not(.oa-export-bw) th.oa-col-inc-head {
+    background-color: #e6f7ef !important;
+    color: #065f46 !important;
+  }
+
+  .admin-a4-page-sheet:not(.oa-export-bw) td.oa-col-inc,
+  .printable-document:not(.oa-export-bw) td.oa-col-inc {
+    background-color: #f4fcf8 !important;
+    color: #065f46 !important;
+  }
+
+  .admin-a4-page-sheet:not(.oa-export-bw) td.oa-col-inc-total,
+  .printable-document:not(.oa-export-bw) td.oa-col-inc-total,
+  .admin-a4-page-sheet:not(.oa-export-bw) td.oa-col-inc-head,
+  .printable-document:not(.oa-export-bw) td.oa-col-inc-head {
+    background-color: #dff4ea !important;
+    color: #064e3b !important;
+  }
+
+  .admin-a4-page-sheet:not(.oa-export-bw) th.oa-col-exp-head,
+  .printable-document:not(.oa-export-bw) th.oa-col-exp-head {
+    background-color: #fdecec !important;
+    color: #991b1b !important;
+  }
+
+  .admin-a4-page-sheet:not(.oa-export-bw) td.oa-col-exp,
+  .printable-document:not(.oa-export-bw) td.oa-col-exp {
+    background-color: #fff6f6 !important;
+    color: #991b1b !important;
+  }
+
+  .admin-a4-page-sheet:not(.oa-export-bw) td.oa-col-exp-total,
+  .printable-document:not(.oa-export-bw) td.oa-col-exp-total,
+  .admin-a4-page-sheet:not(.oa-export-bw) td.oa-col-exp-head,
+  .printable-document:not(.oa-export-bw) td.oa-col-exp-head {
+    background-color: #fbe2e2 !important;
+    color: #7f1d1d !important;
+  }
+
+  .admin-a4-page-sheet:not(.oa-export-bw) th.oa-col-bal-head,
+  .printable-document:not(.oa-export-bw) th.oa-col-bal-head {
+    background-color: #e8eeff !important;
+    color: #1e3a8a !important;
+  }
+
+  .admin-a4-page-sheet:not(.oa-export-bw) td.oa-col-bal,
+  .printable-document:not(.oa-export-bw) td.oa-col-bal {
+    background-color: #f4f7ff !important;
+    color: #1e3a8a !important;
+  }
+
+  .admin-a4-page-sheet:not(.oa-export-bw) td.oa-col-bal-total,
+  .printable-document:not(.oa-export-bw) td.oa-col-bal-total,
+  .admin-a4-page-sheet:not(.oa-export-bw) td.oa-col-bal-head,
+  .printable-document:not(.oa-export-bw) td.oa-col-bal-head {
+    background-color: #dee7ff !important;
+    color: #172554 !important;
+  }
+
+  /* Keep active inline edit row and search-jump highlight crisp above column tints */
+  .admin-a4-page-sheet:not(.oa-export-bw) tr.oa-editing-active-row td {
+    background-color: #f3f1ff !important;
+  }
+
+  .admin-a4-page-sheet:not(.oa-export-bw) tr.oa-donor-jump-highlight td {
+    background-color: #fef3c7 !important;
+  }
+}
+
+/* Explicit Black & White Export Override (.oa-export-bw & offscreen PDF host) */
+.admin-a4-page-sheet.oa-export-bw td.oa-col-inc,
+.admin-a4-page-sheet.oa-export-bw td.oa-col-exp,
+.admin-a4-page-sheet.oa-export-bw td.oa-col-bal,
+.admin-a4-page-sheet.oa-export-bw td.oa-col-inc-total,
+.admin-a4-page-sheet.oa-export-bw td.oa-col-exp-total,
+.admin-a4-page-sheet.oa-export-bw td.oa-col-bal-total,
+.admin-a4-page-sheet.oa-export-bw td.oa-col-inc-head,
+.admin-a4-page-sheet.oa-export-bw td.oa-col-exp-head,
+.admin-a4-page-sheet.oa-export-bw td.oa-col-bal-head,
+.oa-pdf-offscreen-host .admin-a4-page-sheet td.oa-col-inc,
+.oa-pdf-offscreen-host .admin-a4-page-sheet td.oa-col-exp,
+.oa-pdf-offscreen-host .admin-a4-page-sheet td.oa-col-bal,
+.oa-pdf-offscreen-host .admin-a4-page-sheet td.oa-col-inc-total,
+.oa-pdf-offscreen-host .admin-a4-page-sheet td.oa-col-exp-total,
+.oa-pdf-offscreen-host .admin-a4-page-sheet td.oa-col-bal-total,
+.oa-pdf-offscreen-host .admin-a4-page-sheet td.oa-col-inc-head,
+.oa-pdf-offscreen-host .admin-a4-page-sheet td.oa-col-exp-head,
+.oa-pdf-offscreen-host .admin-a4-page-sheet td.oa-col-bal-head {
+  background-color: #ffffff !important;
+  color: #000000 !important;
+}
+
+.admin-a4-page-sheet.oa-export-bw .oa-excel-table th.oa-col-inc-head,
+.admin-a4-page-sheet.oa-export-bw .oa-excel-table th.oa-col-exp-head,
+.admin-a4-page-sheet.oa-export-bw .oa-excel-table th.oa-col-bal-head,
+.oa-pdf-offscreen-host .admin-a4-page-sheet .oa-excel-table th.oa-col-inc-head,
+.oa-pdf-offscreen-host .admin-a4-page-sheet .oa-excel-table th.oa-col-exp-head,
+.oa-pdf-offscreen-host .admin-a4-page-sheet .oa-excel-table th.oa-col-bal-head {
+  background-color: #ffffff !important;
+  color: #000000 !important;
+}
+
+.admin-a4-page-sheet.oa-export-bw th.oa-col-inc-head,
+.admin-a4-page-sheet.oa-export-bw th.oa-col-exp-head,
+.admin-a4-page-sheet.oa-export-bw th.oa-col-bal-head,
+.oa-pdf-offscreen-host .admin-a4-page-sheet th.oa-col-inc-head,
+.oa-pdf-offscreen-host .admin-a4-page-sheet th.oa-col-exp-head,
+.oa-pdf-offscreen-host .admin-a4-page-sheet th.oa-col-bal-head {
+  background-color: #f3f4f6 !important;
+  color: #000000 !important;
+}
+
+/* ============================================================================
    Authentic Excel 2026 Budget Sheet Geometry (Scoped strictly to .oa-excel-budget-sheet)
    Matches measured margins (0.25in L/R), font sizes (11pt/12pt/9.5pt), row heights (22-28px),
    and Rule 11 single-sided 0.55px hairlines so Screen === PDF 100%.
@@ -10497,5 +10616,29 @@ body {
     background: transparent !important;
     box-shadow: none !important;
     padding: 0 !important;
+  }
+
+  /* Guarantee 100% pure Black & White when printing (strips screen-only table colors) */
+  .admin-a4-page-sheet td.oa-col-inc,
+  .admin-a4-page-sheet td.oa-col-exp,
+  .admin-a4-page-sheet td.oa-col-bal,
+  .admin-a4-page-sheet td.oa-col-inc-total,
+  .admin-a4-page-sheet td.oa-col-exp-total,
+  .admin-a4-page-sheet td.oa-col-bal-total,
+  .admin-a4-page-sheet td.oa-col-inc-head,
+  .admin-a4-page-sheet td.oa-col-exp-head,
+  .admin-a4-page-sheet td.oa-col-bal-head,
+  .admin-a4-page-sheet .oa-excel-table th.oa-col-inc-head,
+  .admin-a4-page-sheet .oa-excel-table th.oa-col-exp-head,
+  .admin-a4-page-sheet .oa-excel-table th.oa-col-bal-head {
+    background-color: #ffffff !important;
+    color: #000000 !important;
+  }
+
+  .admin-a4-page-sheet th.oa-col-inc-head,
+  .admin-a4-page-sheet th.oa-col-exp-head,
+  .admin-a4-page-sheet th.oa-col-bal-head {
+    background-color: #f3f4f6 !important;
+    color: #000000 !important;
   }
 }

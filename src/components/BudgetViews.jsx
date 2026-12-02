@@ -1850,17 +1850,17 @@ export default function BudgetViews({
                   <tr>
                     <th rowSpan={2}>លេខ</th>
                     <th rowSpan={2}>ថ្ងៃ.ខែ.ឆ្នាំ</th>
-                    <th colSpan={2}>ចំណូល</th>
-                    <th colSpan={2}>ចំណាយ</th>
-                    <th colSpan={2}>នៅសល់</th>
+                    <th colSpan={2} className="oa-col-inc-head">ចំណូល</th>
+                    <th colSpan={2} className="oa-col-exp-head">ចំណាយ</th>
+                    <th colSpan={2} className="oa-col-bal-head">នៅសល់</th>
                   </tr>
                   <tr>
-                    <th>រៀល</th>
-                    <th>ដុល្លា</th>
-                    <th>រៀល</th>
-                    <th>ដុល្លា</th>
-                    <th>រៀល</th>
-                    <th>ដុល្លា</th>
+                    <th className="oa-col-inc-head">រៀល</th>
+                    <th className="oa-col-inc-head">ដុល្លា</th>
+                    <th className="oa-col-exp-head">រៀល</th>
+                    <th className="oa-col-exp-head">ដុល្លា</th>
+                    <th className="oa-col-bal-head">រៀល</th>
+                    <th className="oa-col-bal-head">ដុល្លា</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -1897,12 +1897,12 @@ export default function BudgetViews({
                       )}
                     </td>
                     <td>សមតុល្យដើមគ្រា</td>
-                    <td />
-                    <td />
-                    <td />
-                    <td />
+                    <td className="oa-col-inc" />
+                    <td className="oa-col-inc" />
+                    <td className="oa-col-exp" />
+                    <td className="oa-col-exp" />
                     <td
-                      className={`oa-excel-num ${!isOpeningEditing && !isHistoricalLocked ? 'oa-inline-editable-cell' : ''}`}
+                      className={`oa-excel-num oa-col-bal ${!isOpeningEditing && !isHistoricalLocked ? 'oa-inline-editable-cell' : ''}`}
                       style={{ textAlign: 'right' }}
                       {...(!isOpeningEditing
                         ? getCellTriggerProps(() => startOpeningRowEdit('openingRiel'))
@@ -1920,7 +1920,7 @@ export default function BudgetViews({
                       )}
                     </td>
                     <td
-                      className={`oa-excel-num oa-row-action-cell ${!isOpeningEditing && !isHistoricalLocked ? 'oa-inline-editable-cell' : ''}`}
+                      className={`oa-excel-num oa-col-bal oa-row-action-cell ${!isOpeningEditing && !isHistoricalLocked ? 'oa-inline-editable-cell' : ''}`}
                       style={{ textAlign: 'right' }}
                       {...(!isOpeningEditing
                         ? getCellTriggerProps(() => startOpeningRowEdit('openingUsd'))
@@ -2153,7 +2153,7 @@ export default function BudgetViews({
                           )}
                         </td>
                         <td
-                          className={`oa-excel-num ${!isHistoricalLocked ? 'oa-inline-editable-cell' : ''}`}
+                          className={`oa-excel-num oa-col-inc ${!isHistoricalLocked ? 'oa-inline-editable-cell' : ''}`}
                           style={{ textAlign: 'right' }}
                           {...getCellTriggerProps(() => startVoucherRowEdit(item, 'incomeRiel'))}
                         >
@@ -2164,14 +2164,14 @@ export default function BudgetViews({
                               : ''}
                         </td>
                         <td
-                          className={`oa-excel-num ${!isHistoricalLocked ? 'oa-inline-editable-cell' : ''}`}
+                          className={`oa-excel-num oa-col-inc ${!isHistoricalLocked ? 'oa-inline-editable-cell' : ''}`}
                           style={{ textAlign: 'right' }}
                           {...getCellTriggerProps(() => startVoucherRowEdit(item, 'incomeUsd'))}
                         >
                           {item.incomeUsd ? formatUsdExcel(item.incomeUsd, false) : ''}
                         </td>
                         <td
-                          className={`oa-excel-num ${!isHistoricalLocked ? 'oa-inline-editable-cell' : ''}`}
+                          className={`oa-excel-num oa-col-exp ${!isHistoricalLocked ? 'oa-inline-editable-cell' : ''}`}
                           style={{ textAlign: 'right' }}
                           {...getCellTriggerProps(() => startVoucherRowEdit(item, 'expenseRiel'))}
                         >
@@ -2182,17 +2182,17 @@ export default function BudgetViews({
                               : ''}
                         </td>
                         <td
-                          className={`oa-excel-num ${!isHistoricalLocked ? 'oa-inline-editable-cell' : ''}`}
+                          className={`oa-excel-num oa-col-exp ${!isHistoricalLocked ? 'oa-inline-editable-cell' : ''}`}
                           style={{ textAlign: 'right' }}
                           {...getCellTriggerProps(() => startVoucherRowEdit(item, 'expenseUsd'))}
                         >
                           {item.expenseUsd ? formatUsdExcel(item.expenseUsd, false) : ''}
                         </td>
-                        <td className="oa-excel-num" style={{ textAlign: 'right' }}>
+                        <td className="oa-excel-num oa-col-bal" style={{ textAlign: 'right' }}>
                           {formatRielWord(item.runningRiel)}
                         </td>
                         <td
-                          className="oa-excel-num oa-row-action-cell"
+                          className="oa-excel-num oa-col-bal oa-row-action-cell"
                           style={{ textAlign: 'right' }}
                         >
                           <span>{formatUsdExcel(item.runningUsd, true)}</span>
@@ -2221,22 +2221,22 @@ export default function BudgetViews({
                     <td colSpan={3} style={{ textAlign: 'center' }}>
                       សមតុល្យសាច់ប្រាក់បណ្តាខែនេះ
                     </td>
-                    <td className="oa-excel-num" style={{ textAlign: 'right' }}>
+                    <td className="oa-excel-num oa-col-inc-total" style={{ textAlign: 'right' }}>
                       {formatRielWord(monthTotals.incomeRiel)}
                     </td>
-                    <td className="oa-excel-num" style={{ textAlign: 'right' }}>
+                    <td className="oa-excel-num oa-col-inc-total" style={{ textAlign: 'right' }}>
                       {formatUsdExcel(monthTotals.incomeUsd, false, true)}
                     </td>
-                    <td className="oa-excel-num" style={{ textAlign: 'right' }}>
+                    <td className="oa-excel-num oa-col-exp-total" style={{ textAlign: 'right' }}>
                       {formatRielWord(monthTotals.expenseRiel)}
                     </td>
-                    <td className="oa-excel-num" style={{ textAlign: 'right' }}>
+                    <td className="oa-excel-num oa-col-exp-total" style={{ textAlign: 'right' }}>
                       {formatUsdExcel(monthTotals.expenseUsd, false, true)}
                     </td>
-                    <td className="oa-excel-num" style={{ textAlign: 'right' }}>
+                    <td className="oa-excel-num oa-col-bal-total" style={{ textAlign: 'right' }}>
                       {formatRielWord(monthNetRiel)}
                     </td>
-                    <td className="oa-excel-num" style={{ textAlign: 'right', fontWeight: 700 }}>
+                    <td className="oa-excel-num oa-col-bal-total" style={{ textAlign: 'right', fontWeight: 700 }}>
                       {formatUsdExcel(monthNetUsd, true)}
                     </td>
                   </tr>
@@ -2247,22 +2247,22 @@ export default function BudgetViews({
                     <td colSpan={3} style={{ textAlign: 'center' }}>
                       {ytdStats.prevRowLabel}
                     </td>
-                    <td className="oa-excel-num" style={{ textAlign: 'right' }}>
+                    <td className="oa-excel-num oa-col-inc-total" style={{ textAlign: 'right' }}>
                       {formatRielWord(ytdStats.prevIncR)}
                     </td>
-                    <td className="oa-excel-num" style={{ textAlign: 'right' }}>
+                    <td className="oa-excel-num oa-col-inc-total" style={{ textAlign: 'right' }}>
                       {formatUsdExcel(ytdStats.prevIncU, true)}
                     </td>
-                    <td className="oa-excel-num" style={{ textAlign: 'right' }}>
+                    <td className="oa-excel-num oa-col-exp-total" style={{ textAlign: 'right' }}>
                       {formatRielWord(ytdStats.prevExpR)}
                     </td>
-                    <td className="oa-excel-num" style={{ textAlign: 'right' }}>
+                    <td className="oa-excel-num oa-col-exp-total" style={{ textAlign: 'right' }}>
                       {formatUsdExcel(ytdStats.prevExpU, false, true)}
                     </td>
-                    <td className="oa-excel-num" style={{ textAlign: 'right' }}>
+                    <td className="oa-excel-num oa-col-bal-total" style={{ textAlign: 'right' }}>
                       {formatRielWord(ytdStats.prevBalR)}
                     </td>
-                    <td className="oa-excel-num" style={{ textAlign: 'right' }}>
+                    <td className="oa-excel-num oa-col-bal-total" style={{ textAlign: 'right' }}>
                       {formatUsdExcel(ytdStats.prevBalU, true)}
                     </td>
                   </tr>
@@ -2273,22 +2273,22 @@ export default function BudgetViews({
                     <td colSpan={3} style={{ textAlign: 'center' }}>
                       បូកយោងពីដើមឆ្នាំដល់ចុងខែនេះ
                     </td>
-                    <td className="oa-excel-num" style={{ textAlign: 'right', fontWeight: 700 }}>
+                    <td className="oa-excel-num oa-col-inc-total" style={{ textAlign: 'right', fontWeight: 700 }}>
                       {formatRielWord(ytdStats.ytdIncR)}
                     </td>
-                    <td className="oa-excel-num" style={{ textAlign: 'right', fontWeight: 700 }}>
+                    <td className="oa-excel-num oa-col-inc-total" style={{ textAlign: 'right', fontWeight: 700 }}>
                       {formatUsdExcel(ytdStats.ytdIncU, true)}
                     </td>
-                    <td className="oa-excel-num" style={{ textAlign: 'right', fontWeight: 700 }}>
+                    <td className="oa-excel-num oa-col-exp-total" style={{ textAlign: 'right', fontWeight: 700 }}>
                       {formatRielWord(ytdStats.ytdExpR)}
                     </td>
-                    <td className="oa-excel-num" style={{ textAlign: 'right', fontWeight: 700 }}>
+                    <td className="oa-excel-num oa-col-exp-total" style={{ textAlign: 'right', fontWeight: 700 }}>
                       {formatUsdExcel(ytdStats.ytdExpU, false, true)}
                     </td>
-                    <td className="oa-excel-num" style={{ textAlign: 'right', fontWeight: 700 }}>
+                    <td className="oa-excel-num oa-col-bal-total" style={{ textAlign: 'right', fontWeight: 700 }}>
                       {formatRielWord(ytdStats.ytdBalR)}
                     </td>
-                    <td className="oa-excel-num" style={{ textAlign: 'right', fontWeight: 700 }}>
+                    <td className="oa-excel-num oa-col-bal-total" style={{ textAlign: 'right', fontWeight: 700 }}>
                       {formatUsdExcel(ytdStats.ytdBalU, true)}
                     </td>
                   </tr>
@@ -2405,19 +2405,19 @@ export default function BudgetViews({
                 </colgroup>
                 <tbody>
                   <tr>
-                    <td colSpan={5} className="oa-moul-heading oa-excel-eom-section-row">
+                    <td colSpan={5} className="oa-moul-heading oa-excel-eom-section-row oa-col-inc-head">
                       ❖ អំពីចំណូល
                     </td>
                   </tr>
                   <tr>
                     <th rowSpan={2}>ល.រ</th>
                     <th rowSpan={2}>បរិយាយ</th>
-                    <th colSpan={2}>ចំនួនទឹកប្រាក់</th>
+                    <th colSpan={2} className="oa-col-inc-head">ចំនួនទឹកប្រាក់</th>
                     <th rowSpan={2}>ផ្សេងៗ</th>
                   </tr>
                   <tr>
-                    <th>រៀល</th>
-                    <th>ដុល្លា</th>
+                    <th className="oa-col-inc-head">រៀល</th>
+                    <th className="oa-col-inc-head">ដុល្លា</th>
                   </tr>
                   <tr
                     className={
@@ -2432,7 +2432,7 @@ export default function BudgetViews({
                     <td style={{ textAlign: 'center' }}>១</td>
                     <td>ប្រាក់ដែលត្រូវដាក់ចូលក្នុងធនាគារ</td>
                     <td
-                      className={`oa-excel-num ${!isEomDepositEditing && !isHistoricalLocked ? 'oa-inline-editable-cell' : ''}`}
+                      className={`oa-excel-num oa-col-inc ${!isEomDepositEditing && !isHistoricalLocked ? 'oa-inline-editable-cell' : ''}`}
                       style={{ textAlign: 'right' }}
                       {...(!isEomDepositEditing
                         ? getCellTriggerProps(() => startEomDepositRowEdit('bankDepositRiel'))
@@ -2450,7 +2450,7 @@ export default function BudgetViews({
                       )}
                     </td>
                     <td
-                      className={`oa-excel-num ${!isEomDepositEditing && !isHistoricalLocked ? 'oa-inline-editable-cell' : ''}`}
+                      className={`oa-excel-num oa-col-inc ${!isEomDepositEditing && !isHistoricalLocked ? 'oa-inline-editable-cell' : ''}`}
                       style={{ textAlign: 'right' }}
                       {...(!isEomDepositEditing
                         ? getCellTriggerProps(() => startEomDepositRowEdit('bankDepositUsd'))
@@ -2515,19 +2515,19 @@ export default function BudgetViews({
                     </td>
                   </tr>
                   <tr>
-                    <td colSpan={5} className="oa-moul-heading oa-excel-eom-section-row">
+                    <td colSpan={5} className="oa-moul-heading oa-excel-eom-section-row oa-col-exp-head">
                       ❖ អំពីចំណាយ ដែលត្រូវដកចេញពីធនាគារ
                     </td>
                   </tr>
                   <tr>
                     <th rowSpan={2}>ល.រ</th>
                     <th rowSpan={2}>បរិយាយ</th>
-                    <th colSpan={2}>ចំនួនទឹកប្រាក់</th>
+                    <th colSpan={2} className="oa-col-exp-head">ចំនួនទឹកប្រាក់</th>
                     <th rowSpan={2}>ផ្សេងៗ</th>
                   </tr>
                   <tr>
-                    <th>រៀល</th>
-                    <th>ដុល្លា</th>
+                    <th className="oa-col-exp-head">រៀល</th>
+                    <th className="oa-col-exp-head">ដុល្លា</th>
                   </tr>
 
                   {withdrawList.map((w, idx) => {
@@ -2733,7 +2733,7 @@ export default function BudgetViews({
                           )}
                         </td>
                         <td
-                          className={`oa-excel-num ${!isHistoricalLocked ? 'oa-inline-editable-cell' : ''}`}
+                          className={`oa-excel-num oa-col-exp ${!isHistoricalLocked ? 'oa-inline-editable-cell' : ''}`}
                           style={{ textAlign: 'right' }}
                           {...getCellTriggerProps(() => startWithdrawRowEdit(w, 'amountRiel'))}
                         >
@@ -2744,7 +2744,7 @@ export default function BudgetViews({
                               : ''}
                         </td>
                         <td
-                          className={`oa-excel-num ${!isHistoricalLocked ? 'oa-inline-editable-cell' : ''}`}
+                          className={`oa-excel-num oa-col-exp ${!isHistoricalLocked ? 'oa-inline-editable-cell' : ''}`}
                           style={{ textAlign: 'right' }}
                           {...getCellTriggerProps(() => startWithdrawRowEdit(w, 'amountUsd'))}
                         >
@@ -2782,10 +2782,10 @@ export default function BudgetViews({
                     <td colSpan={2} style={{ textAlign: 'center', fontWeight: 700 }}>
                       សរុបប្រាក់ដែលត្រូវបើកពីធនាគារ
                     </td>
-                    <td className="oa-excel-num" style={{ textAlign: 'right', fontWeight: 700 }}>
+                    <td className="oa-excel-num oa-col-exp-total" style={{ textAlign: 'right', fontWeight: 700 }}>
                       {formatRielWord(totalBankWithdrawRiel)}
                     </td>
-                    <td className="oa-excel-num" style={{ textAlign: 'right', fontWeight: 700 }}>
+                    <td className="oa-excel-num oa-col-exp-total" style={{ textAlign: 'right', fontWeight: 700 }}>
                       {formatUsdExcel(totalBankWithdrawUsd, false, true)}
                     </td>
                     <td />
@@ -2796,15 +2796,15 @@ export default function BudgetViews({
                     </td>
                     {committeeReceiveRiel === 0 && committeeReceiveUsd === 0 ? (
                       <>
-                        <td style={{ textAlign: 'center', fontWeight: 700 }}>មិនមានទេ</td>
-                        <td />
+                        <td className="oa-col-bal-total" style={{ textAlign: 'center', fontWeight: 700 }}>មិនមានទេ</td>
+                        <td className="oa-col-bal-total" />
                       </>
                     ) : (
                       <>
-                        <td className="oa-excel-num" style={{ textAlign: 'right', fontWeight: 700 }}>
+                        <td className="oa-excel-num oa-col-bal-total" style={{ textAlign: 'right', fontWeight: 700 }}>
                           {committeeReceiveRiel ? formatRielWord(committeeReceiveRiel) : ''}
                         </td>
-                        <td className="oa-excel-num" style={{ textAlign: 'right', fontWeight: 700 }}>
+                        <td className="oa-excel-num oa-col-bal-total" style={{ textAlign: 'right', fontWeight: 700 }}>
                           {committeeReceiveUsd ? formatUsdExcel(committeeReceiveUsd, false) : ''}
                         </td>
                       </>
@@ -2953,17 +2953,17 @@ export default function BudgetViews({
                   <tr>
                     <th rowSpan={2}>លេខ</th>
                     <th rowSpan={2}>ថ្ងៃ.ខែ.ឆ្នាំ</th>
-                    <th colSpan={2}>ចំណូល</th>
-                    <th colSpan={2}>ចំណាយ</th>
-                    <th colSpan={2}>នៅសល់</th>
+                    <th colSpan={2} className="oa-col-inc-head">ចំណូល</th>
+                    <th colSpan={2} className="oa-col-exp-head">ចំណាយ</th>
+                    <th colSpan={2} className="oa-col-bal-head">នៅសល់</th>
                   </tr>
                   <tr>
-                    <th>រៀល</th>
-                    <th>ដុល្លា</th>
-                    <th>រៀល</th>
-                    <th>ដុល្លា</th>
-                    <th>រៀល</th>
-                    <th>ដុល្លា</th>
+                    <th className="oa-col-inc-head">រៀល</th>
+                    <th className="oa-col-inc-head">ដុល្លា</th>
+                    <th className="oa-col-exp-head">រៀល</th>
+                    <th className="oa-col-exp-head">ដុល្លា</th>
+                    <th className="oa-col-bal-head">រៀល</th>
+                    <th className="oa-col-bal-head">ដុល្លា</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -2972,14 +2972,14 @@ export default function BudgetViews({
                     <td style={{ textAlign: 'center' }} />
                     <td style={{ textAlign: 'center', whiteSpace: 'nowrap' }}>01/01/{activeYear}</td>
                     <td>សមតុល្យដើមគ្រា</td>
-                    <td />
-                    <td />
-                    <td />
-                    <td />
-                    <td className="oa-excel-num" style={{ textAlign: 'right' }}>
+                    <td className="oa-col-inc" />
+                    <td className="oa-col-inc" />
+                    <td className="oa-col-exp" />
+                    <td className="oa-col-exp" />
+                    <td className="oa-excel-num oa-col-bal" style={{ textAlign: 'right' }}>
                       {formatRielWord(annualOpeningRiel)}
                     </td>
-                    <td className="oa-excel-num" style={{ textAlign: 'right' }}>
+                    <td className="oa-excel-num oa-col-bal" style={{ textAlign: 'right' }}>
                       {formatUsdExcel(annualOpeningUsd, true)}
                     </td>
                   </tr>
@@ -2989,22 +2989,22 @@ export default function BudgetViews({
                       <td style={{ textAlign: 'center' }} />
                       <td style={{ textAlign: 'center', whiteSpace: 'nowrap' }}>{row.date}</td>
                       <td>{row.month}</td>
-                      <td className="oa-excel-num" style={{ textAlign: 'right' }}>
+                      <td className="oa-excel-num oa-col-inc" style={{ textAlign: 'right' }}>
                         {formatRielWord(row.incomeRiel)}
                       </td>
-                      <td className="oa-excel-num" style={{ textAlign: 'right' }}>
+                      <td className="oa-excel-num oa-col-inc" style={{ textAlign: 'right' }}>
                         {formatUsdExcel(row.incomeUsd, false, true)}
                       </td>
-                      <td className="oa-excel-num" style={{ textAlign: 'right' }}>
+                      <td className="oa-excel-num oa-col-exp" style={{ textAlign: 'right' }}>
                         {formatRielWord(row.expenseRiel)}
                       </td>
-                      <td className="oa-excel-num" style={{ textAlign: 'right' }}>
+                      <td className="oa-excel-num oa-col-exp" style={{ textAlign: 'right' }}>
                         {formatUsdExcel(row.expenseUsd, false, true)}
                       </td>
-                      <td className="oa-excel-num" style={{ textAlign: 'right' }}>
+                      <td className="oa-excel-num oa-col-bal" style={{ textAlign: 'right' }}>
                         {formatRielWord(row.balanceRiel)}
                       </td>
-                      <td className="oa-excel-num" style={{ textAlign: 'right' }}>
+                      <td className="oa-excel-num oa-col-bal" style={{ textAlign: 'right' }}>
                         {formatUsdExcel(row.balanceUsd, true)}
                       </td>
                     </tr>
