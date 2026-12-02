@@ -229,7 +229,8 @@ export default function A4SheetScaler({
         const dy = e.touches[0].clientY - e.touches[1].clientY;
         const dist = Math.hypot(dx, dy);
         const ratio = dist / pinchStateRef.current.initialDistance;
-        const minScale = Math.min(0.32, pinchStateRef.current.fitScale || 0.32);
+        // Clamp zoom-out strictly at full-width fitScale (never shrinks smaller than Image 1)
+        const minScale = pinchStateRef.current.fitScale || 0.45;
         const nextScale = Math.max(minScale, Math.min(2.2, pinchStateRef.current.initialScale * ratio));
         pinchStateRef.current.currentScale = nextScale;
 
@@ -244,11 +245,14 @@ export default function A4SheetScaler({
         pinchStateRef.current.initialDistance = null;
         const finalScale = Number(pinchStateRef.current.currentScale.toFixed(2));
         const fit = pinchStateRef.current.fitScale || 1;
-        // Snap cleanly back to Auto-Fit if user pinches back down near fit scale
-        if (Math.abs(finalScale - fit) <= 0.03) {
+        // Snap cleanly back to exact full-width Auto-Fit whenever pinched down to fitScale
+        if (finalScale <= fit + 0.03) {
           pinchStateRef.current.currentScale = fit;
           setScale(fit);
           setAutoFit(true);
+          if (scalerBoxRef.current) {
+            scalerBoxRef.current.style.transform = `scale(${fit})`;
+          }
         } else {
           setScale(finalScale);
         }
