@@ -5,7 +5,8 @@ import {
   ChevronDown,
   ChevronUp,
   Download,
-  Printer
+  Printer,
+  RotateCcw
 } from 'lucide-react';
 import {
   exportA4SheetToExcel,
@@ -131,6 +132,7 @@ export default function A4SheetScaler({
   const paperMinHeight = isMobilePortraitPreview ? 1123 : isLandscape ? 794 : 1123;
 
   const viewportRef = useRef(null);
+  const sizerBoxRef = useRef(null);
   const scalerBoxRef = useRef(null);
   const sheetRef = useRef(null);
   const [scale, setScale] = useState(1);
@@ -144,6 +146,56 @@ export default function A4SheetScaler({
   // Mobile (/m): Start collapsed by default (clean compact summary bar like Image 2); tap to expand KPI breakdown
   const [heroCollapsed, setHeroCollapsed] = useState(true);
 
+  const safeScale = Number.isFinite(scale) && scale >= 0.25 ? scale : 1;
+  const effectiveSheetH = Math.max(
+    paperMinHeight,
+    Number.isFinite(sheetHeight) && sheetHeight > 0 ? sheetHeight : paperMinHeight
+  );
+
+  const pinchStateRef = useRef({
+    active: false,
+    initialDistance: 0,
+    initialScale: 1,
+    currentScale: 1,
+    fitScale: 1,
+    focalPaperX: 0,
+    focalPaperY: 0,
+    effectiveSheetH: paperMinHeight
+  });
+  pinchStateRef.current.effectiveSheetH = effectiveSheetH;
+
+  const syncDomScale = (nextScale, nextHeight = pinchStateRef.current.effectiveSheetH) => {
+    const clamped = Number.isFinite(nextScale) && nextScale >= 0.25 ? nextScale : 1;
+    const h = Math.max(paperMinHeight, Number.isFinite(nextHeight) && nextHeight > 0 ? nextHeight : paperMinHeight);
+    if (scalerBoxRef.current) {
+      scalerBoxRef.current.style.transform = `scale(${clamped})`;
+    }
+    if (sizerBoxRef.current) {
+      sizerBoxRef.current.style.width = `${Math.max(1, Math.round(paperWidth * clamped))}px`;
+      sizerBoxRef.current.style.height = `${Math.max(1, Math.round(h * clamped))}px`;
+    }
+  };
+
+  const resetZoomToFit = () => {
+    const fit =
+      Number.isFinite(pinchStateRef.current.fitScale) && pinchStateRef.current.fitScale >= 0.25
+        ? pinchStateRef.current.fitScale
+        : 1;
+    pinchStateRef.current.active = false;
+    pinchStateRef.current.initialDistance = 0;
+    pinchStateRef.current.currentScale = fit;
+    syncDomScale(fit);
+    if (viewportRef.current) {
+      viewportRef.current.classList.remove('oa-is-pinch-zoomed');
+      viewportRef.current.scrollLeft = 0;
+      requestAnimationFrame(() => {
+        if (viewportRef.current) viewportRef.current.scrollLeft = 0;
+      });
+    }
+    setScale(fit);
+    setAutoFit(true);
+  };
+
   useEffect(() => {
     const onResize = () => setIsMobileView(window.innerWidth <= 1080);
     window.addEventListener('resize', onResize);
@@ -151,19 +203,27 @@ export default function A4SheetScaler({
   }, []);
 
   useEffect(() => {
-    setAutoFit(true);
     setSheetHeight(paperMinHeight);
+    resetZoomToFit();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [orientation, isMobilePortraitPreview, paperMinHeight]);
+
+  useEffect(() => {
+    if (!autoFit || !viewportRef.current) return;
+    viewportRef.current.scrollLeft = 0;
+  }, [autoFit, safeScale]);
 
   useLayoutEffect(() => {
     const el = sheetRef.current;
     if (!el) return undefined;
     const measure = () => {
       const h = el.offsetHeight;
-      if (h > 0) {
-        setSheetHeight(
-          isMobilePortraitPreview ? Math.max(1123, Math.ceil(h * (794 / 1123))) : h
-        );
+      if (Number.isFinite(h) && h > 0) {
+        const nextH = isMobilePortraitPreview
+          ? Math.max(1123, Math.ceil(h * (794 / 1123)))
+          : h;
+        pinchStateRef.current.effectiveSheetH = Math.max(paperMinHeight, nextH);
+        setSheetHeight(nextH);
       }
     };
     measure();
@@ -172,28 +232,26 @@ export default function A4SheetScaler({
     return () => ro.disconnect();
   }, [paperWidth, paperMinHeight, isMobilePortraitPreview]);
 
-  const pinchStateRef = useRef({
-    initialDistance: null,
-    initialScale: 1,
-    currentScale: 1,
-    fitScale: 1
-  });
-
   useLayoutEffect(() => {
     const computeFitScale = () => {
       if (!viewportRef.current) return;
       const vpWidth = viewportRef.current.clientWidth;
+      if (!Number.isFinite(vpWidth) || vpWidth <= 0) return;
       setViewportWidth(vpWidth);
       const compactMobile = typeof window !== 'undefined' && window.innerWidth <= 1080;
       const availWidth = vpWidth - (compactMobile ? 6 : 20);
       const nextFit =
         availWidth > 100 && availWidth < paperWidth
-          ? Math.max(0.3, Math.min(1, Number((availWidth / paperWidth).toFixed(3))))
+          ? Math.max(0.3, Math.min(1, Math.floor((availWidth / paperWidth) * 1000) / 1000))
           : 1;
       pinchStateRef.current.fitScale = nextFit;
-      if (!autoFit) return;
-      setScale(nextFit);
+      if (!autoFit || pinchStateRef.current.active) return;
       pinchStateRef.current.currentScale = nextFit;
+      setScale(nextFit);
+      syncDomScale(nextFit);
+      if (viewportRef.current.scrollLeft !== 0) {
+        viewportRef.current.scrollLeft = 0;
+      }
     };
 
     computeFitScale();
@@ -204,70 +262,146 @@ export default function A4SheetScaler({
       ro.disconnect();
       window.removeEventListener('resize', computeFitScale);
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [autoFit, paperWidth]);
 
-  // Rule 16: Dedicated 60fps 2-finger Pinch-to-Zoom for Mobile (/m)
-  // Uses non-passive touchmove listener so mobile browsers don't hijack the pinch gesture.
+  // Rule 16: Bulletproof 60fps 2-finger Pinch-to-Zoom for Mobile (/m)
+  // Uses Sizing Wrapper + top-left origin + NaN/distance guards + scrollLeft reset so
+  // repeated zoom-in/zoom-out can NEVER lose or hide the A4 paper off-screen.
   useEffect(() => {
     const vp = viewportRef.current;
     if (!vp) return undefined;
 
+    const MAX_PINCH_SCALE = 2.0;
+
+    const beginPinch = (t0, t1) => {
+      const dist = Math.hypot(t0.clientX - t1.clientX, t0.clientY - t1.clientY);
+      if (!Number.isFinite(dist) || dist < 12) return false;
+      const fit =
+        Number.isFinite(pinchStateRef.current.fitScale) && pinchStateRef.current.fitScale >= 0.25
+          ? pinchStateRef.current.fitScale
+          : 0.45;
+      const cur =
+        Number.isFinite(pinchStateRef.current.currentScale) && pinchStateRef.current.currentScale >= fit
+          ? pinchStateRef.current.currentScale
+          : fit;
+
+      pinchStateRef.current.active = true;
+      pinchStateRef.current.initialDistance = dist;
+      pinchStateRef.current.initialScale = cur;
+      pinchStateRef.current.currentScale = cur;
+
+      const sizer = sizerBoxRef.current;
+      if (sizer) {
+        const rect = sizer.getBoundingClientRect();
+        const midX = (t0.clientX + t1.clientX) / 2;
+        const midY = (t0.clientY + t1.clientY) / 2;
+        pinchStateRef.current.focalPaperX = Math.max(0, Math.min(paperWidth, (midX - rect.left) / cur));
+        pinchStateRef.current.focalPaperY = Math.max(0, (midY - rect.top) / cur);
+      }
+      return true;
+    };
+
     const onTouchStart = (e) => {
       if (e.touches.length === 2) {
-        const dx = e.touches[0].clientX - e.touches[1].clientX;
-        const dy = e.touches[0].clientY - e.touches[1].clientY;
-        pinchStateRef.current.initialDistance = Math.hypot(dx, dy);
-        pinchStateRef.current.initialScale = pinchStateRef.current.currentScale || scale;
-        setAutoFit(false);
+        beginPinch(e.touches[0], e.touches[1]);
+      } else if (e.touches.length > 2) {
+        pinchStateRef.current.active = false;
+        pinchStateRef.current.initialDistance = 0;
       }
     };
 
     const onTouchMove = (e) => {
-      if (e.touches.length === 2 && pinchStateRef.current.initialDistance) {
-        e.preventDefault();
-        const dx = e.touches[0].clientX - e.touches[1].clientX;
-        const dy = e.touches[0].clientY - e.touches[1].clientY;
-        const dist = Math.hypot(dx, dy);
-        const ratio = dist / pinchStateRef.current.initialDistance;
-        // Clamp zoom-out strictly at full-width fitScale (never shrinks smaller than Image 1)
-        const minScale = pinchStateRef.current.fitScale || 0.45;
-        const nextScale = Math.max(minScale, Math.min(2.2, pinchStateRef.current.initialScale * ratio));
-        pinchStateRef.current.currentScale = nextScale;
+      if (e.touches.length !== 2) return;
+      if (e.cancelable) e.preventDefault();
 
-        if (scalerBoxRef.current) {
-          scalerBoxRef.current.style.transform = `scale(${nextScale})`;
+      const t0 = e.touches[0];
+      const t1 = e.touches[1];
+      if (!pinchStateRef.current.active) {
+        if (!beginPinch(t0, t1)) return;
+      }
+
+      const dist = Math.hypot(t0.clientX - t1.clientX, t0.clientY - t1.clientY);
+      const initDist = pinchStateRef.current.initialDistance;
+      if (!Number.isFinite(dist) || !Number.isFinite(initDist) || initDist < 12) return;
+
+      const ratio = dist / initDist;
+      if (!Number.isFinite(ratio) || ratio <= 0) return;
+
+      const minScale = Math.max(0.25, pinchStateRef.current.fitScale || 0.45);
+      const rawNext = pinchStateRef.current.initialScale * ratio;
+      if (!Number.isFinite(rawNext)) return;
+
+      const nextScale = Math.max(minScale, Math.min(MAX_PINCH_SCALE, rawNext));
+      pinchStateRef.current.currentScale = nextScale;
+
+      syncDomScale(nextScale);
+
+      if (nextScale > minScale + 0.02) {
+        vp.classList.add('oa-is-pinch-zoomed');
+        const vpRect = vp.getBoundingClientRect();
+        const midX = (t0.clientX + t1.clientX) / 2;
+        const desiredScrollLeft = pinchStateRef.current.focalPaperX * nextScale - (midX - vpRect.left);
+        if (Number.isFinite(desiredScrollLeft)) {
+          const maxScroll = Math.max(0, Math.round(paperWidth * nextScale) - vp.clientWidth);
+          vp.scrollLeft = Math.max(0, Math.min(maxScroll, desiredScrollLeft));
         }
+      } else {
+        vp.scrollLeft = 0;
       }
     };
 
     const onTouchEnd = (e) => {
-      if (pinchStateRef.current.initialDistance && e.touches.length < 2) {
-        pinchStateRef.current.initialDistance = null;
-        const finalScale = Number(pinchStateRef.current.currentScale.toFixed(2));
-        const fit = pinchStateRef.current.fitScale || 1;
-        // Snap cleanly back to exact full-width Auto-Fit whenever pinched down to fitScale
-        if (finalScale <= fit + 0.03) {
-          pinchStateRef.current.currentScale = fit;
-          setScale(fit);
-          setAutoFit(true);
-          if (scalerBoxRef.current) {
-            scalerBoxRef.current.style.transform = `scale(${fit})`;
-          }
-        } else {
-          setScale(finalScale);
-        }
+      if (!pinchStateRef.current.active || e.touches.length >= 2) return;
+      pinchStateRef.current.active = false;
+      pinchStateRef.current.initialDistance = 0;
+
+      const fit =
+        Number.isFinite(pinchStateRef.current.fitScale) && pinchStateRef.current.fitScale >= 0.25
+          ? pinchStateRef.current.fitScale
+          : 1;
+      const cur = Number.isFinite(pinchStateRef.current.currentScale)
+        ? pinchStateRef.current.currentScale
+        : fit;
+      const finalScale = Number(Math.max(fit, Math.min(MAX_PINCH_SCALE, cur)).toFixed(3));
+
+      // Snap cleanly back to exact full-width Auto-Fit & reset scrollLeft to 0 whenever pinched down near fitScale
+      if (finalScale <= fit + 0.03) {
+        pinchStateRef.current.currentScale = fit;
+        syncDomScale(fit);
+        vp.classList.remove('oa-is-pinch-zoomed');
+        vp.scrollLeft = 0;
+        setScale(fit);
+        setAutoFit(true);
+        requestAnimationFrame(() => {
+          if (viewportRef.current) viewportRef.current.scrollLeft = 0;
+        });
+      } else {
+        pinchStateRef.current.currentScale = finalScale;
+        syncDomScale(finalScale);
+        setAutoFit(false);
+        setScale(finalScale);
       }
+    };
+
+    // Prevent iOS Safari native pinch gesture from colliding with our A4 viewport zoom
+    const preventSafariGesture = (e) => {
+      if (e.cancelable) e.preventDefault();
     };
 
     vp.addEventListener('touchstart', onTouchStart, { passive: true });
     vp.addEventListener('touchmove', onTouchMove, { passive: false });
     vp.addEventListener('touchend', onTouchEnd, { passive: true });
     vp.addEventListener('touchcancel', onTouchEnd, { passive: true });
+    vp.addEventListener('gesturestart', preventSafariGesture, { passive: false });
+    vp.addEventListener('gesturechange', preventSafariGesture, { passive: false });
     return () => {
       vp.removeEventListener('touchstart', onTouchStart);
       vp.removeEventListener('touchmove', onTouchMove);
       vp.removeEventListener('touchend', onTouchEnd);
       vp.removeEventListener('touchcancel', onTouchEnd);
+      vp.removeEventListener('gesturestart', preventSafariGesture);
+      vp.removeEventListener('gesturechange', preventSafariGesture);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [paperWidth]);
@@ -519,7 +653,8 @@ export default function A4SheetScaler({
       />
 
       {(() => {
-        const scaledPaperWidth = Math.round(paperWidth * scale);
+        const scaledPaperWidth = Math.max(1, Math.round(paperWidth * safeScale));
+        const scaledPaperHeight = Math.max(1, Math.round(effectiveSheetH * safeScale));
         const sideMargin = viewportWidth > 0 ? (viewportWidth - scaledPaperWidth) / 2 : 0;
         const isLeftTabs = paperLeftVariant === 'tabs';
         const edgeMode =
@@ -556,11 +691,27 @@ export default function A4SheetScaler({
           edgeMode === 'top-right';
 
         const fitScaleNow = pinchStateRef.current.fitScale || 1;
-        const isPinchZoomed = !autoFit && scale > fitScaleNow + 0.02;
-        const effectiveSheetH = Math.max(paperMinHeight, sheetHeight || paperMinHeight);
+        const isPinchZoomed = !autoFit && safeScale > fitScaleNow + 0.02;
+        const zoomPct = Math.max(100, Math.round((safeScale / Math.max(0.25, fitScaleNow)) * 100));
 
         return (
           <div className={isMobileView ? 'oa-m-desk-stage' : 'oa-pc-desk-stage'}>
+            {isMobileView && isPinchZoomed && (
+              <div className="oa-m-zoom-reset-dock oa-no-print">
+                <button
+                  type="button"
+                  className="oa-m-zoom-reset-pill"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    resetZoomToFit();
+                  }}
+                  title="ត្រឡប់ទំហំក្រដាសពេញអេក្រង់"
+                >
+                  <RotateCcw size={13} strokeWidth={2.4} aria-hidden="true" />
+                  <span>{zoomPct}% • ពេញអេក្រង់</span>
+                </button>
+              </div>
+            )}
             <div
               ref={viewportRef}
               className={`oa-a4-viewport ${isPinchZoomed ? 'oa-is-pinch-zoomed' : ''}`}
@@ -635,49 +786,57 @@ export default function A4SheetScaler({
               )}
 
               <div
-                ref={scalerBoxRef}
-                className="oa-a4-scaler-box"
+                ref={sizerBoxRef}
+                className="oa-a4-sizer-box"
                 style={{
                   position: 'relative',
                   zIndex: 5,
-                  width: `${paperWidth}px`,
-                  transform: `scale(${scale})`,
-                  transformOrigin: isPinchZoomed ? 'top left' : 'top center',
-                  marginBottom:
-                    scale !== 1 ? `${Math.round((scale - 1) * effectiveSheetH)}px` : '0px',
-                  marginRight:
-                    isPinchZoomed && scale < 1
-                      ? `${Math.round((scale - 1) * paperWidth)}px`
-                      : '0px',
-                  transition: autoFit ? 'none' : 'transform 0.14s ease-out'
+                  width: `${scaledPaperWidth}px`,
+                  height: `${scaledPaperHeight}px`,
+                  flexShrink: 0,
+                  margin: '0 auto'
                 }}
               >
-                {isMobilePortraitPreview ? (
-                  <div
-                    className="oa-m-portrait-paper-frame"
-                    style={{
-                      width: '794px',
-                      minHeight: '1123px',
-                      height: sheetHeight > 1123 ? `${sheetHeight}px` : undefined
-                    }}
-                  >
+                <div
+                  ref={scalerBoxRef}
+                  className="oa-a4-scaler-box"
+                  style={{
+                    position: 'absolute',
+                    top: 0,
+                    left: 0,
+                    width: `${paperWidth}px`,
+                    transform: `scale(${safeScale})`,
+                    transformOrigin: 'top left',
+                    transition: 'none'
+                  }}
+                >
+                  {isMobilePortraitPreview ? (
+                    <div
+                      className="oa-m-portrait-paper-frame"
+                      style={{
+                        width: '794px',
+                        minHeight: '1123px',
+                        height: sheetHeight > 1123 ? `${sheetHeight}px` : undefined
+                      }}
+                    >
+                      <div
+                        ref={sheetRef}
+                        className={`admin-a4-page-sheet printable-document oa-landscape oa-m-pc-mirror-sheet ${sheetClassName}`.trim()}
+                      >
+                        {children}
+                      </div>
+                    </div>
+                  ) : (
                     <div
                       ref={sheetRef}
-                      className={`admin-a4-page-sheet printable-document oa-landscape oa-m-pc-mirror-sheet ${sheetClassName}`.trim()}
+                      className={`admin-a4-page-sheet printable-document ${
+                        isLandscape ? 'oa-landscape' : 'oa-portrait'
+                      } ${sheetClassName}`.trim()}
                     >
                       {children}
                     </div>
-                  </div>
-                ) : (
-                  <div
-                    ref={sheetRef}
-                    className={`admin-a4-page-sheet printable-document ${
-                      isLandscape ? 'oa-landscape' : 'oa-portrait'
-                    } ${sheetClassName}`.trim()}
-                  >
-                    {children}
-                  </div>
-                )}
+                  )}
+                </div>
               </div>
             </div>
           </div>

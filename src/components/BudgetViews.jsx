@@ -8,12 +8,14 @@ import {
   Landmark,
   Pencil,
   PlusCircle,
-  RefreshCw
+  RefreshCw,
+  TrendingUp
 } from 'lucide-react';
 import A4SheetScaler, { WatKhemavanHeader } from './A4SheetScaler';
 import QuickCaptureModal from './QuickCaptureModal';
 import RoyalPopoverSelect from './RoyalPopoverSelect';
 import KhmerRichTextarea from './KhmerRichTextarea';
+import YearComparisonBar from './YearComparisonBar';
 import MobileBottomSheetEditor, {
   MobileSheetMoneyInput,
   MobileSheetSegment,
@@ -39,8 +41,11 @@ import {
 } from '../utils/khmerUtils';
 import {
   addMonthToYearIncomeExpense,
+  buildAnnualBudgetComparisonCatalog,
+  buildAnnualBudgetComparisonData,
   buildAnnualRowsFromMonths,
   computeMonthlyCumulativeTotals,
+  getDefaultComparisonYearPair,
   getMissingMonthsForYear
 } from '../utils/yearDataManager';
 import {
@@ -107,9 +112,26 @@ function InlineTextInput({
  * Sub-Tab 2: [ 📝 ស្នើសុំថវិកា ]
  *   - A4 Portrait (794x1123) matching លិខិតស្នើសុំថវិកាដំណាច់ខែ_ធ្នូ.docx (3-step stepped signatures)
  */
+function formatSignedRielCompact(val) {
+  const n = Math.round(Number(val) || 0);
+  if (n === 0) return '0\u00A0៛';
+  return `${n > 0 ? '+' : '-'}${Math.abs(n).toLocaleString('en-US')}\u00A0៛`;
+}
+
+function formatSignedUsdCompact(val) {
+  const n = Number((Number(val) || 0).toFixed(2));
+  if (n === 0) return '$0';
+  const abs = Math.abs(n);
+  const absStr = Number.isInteger(abs)
+    ? abs.toLocaleString('en-US')
+    : abs.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  return `${n > 0 ? '+' : '-'}$${absStr}`;
+}
+
 export default function BudgetViews({
   activeSubTab,
   appState,
+  yearsArchive = null,
   mutateAppState,
   isMobile = false,
   showQuickCapture = false,
@@ -190,14 +212,23 @@ export default function BudgetViews({
       ? Number(incomeExpense.annualOpeningUsd) || 0
       : Number((monthsData[monthKeys[0]] || {}).openingUsd) || 0;
 
+  const [annualComparePair, setAnnualComparePair] = useState(null);
+  const [annualCompareLayout, setAnnualCompareLayout] = useState('summary');
+
+  useEffect(() => {
+    setAnnualComparePair(null);
+  }, [activeYear]);
+
   const rawSubMode = incomeExpense.viewSubMode || 'monthly_ledger';
   const viewSubMode =
     rawSubMode === 'monthly_ledger' ||
     rawSubMode === 'eom_bank' ||
     rawSubMode === 'annual_2026' ||
+    rawSubMode === 'annual_comparison' ||
     rawSubMode === 'budget_request'
       ? rawSubMode
       : 'monthly_ledger';
+  const isAnnualScope = viewSubMode === 'annual_2026' || viewSubMode === 'annual_comparison';
 
   useEffect(() => {
     setLiveAmountPreview(null);
@@ -1096,10 +1127,10 @@ export default function BudgetViews({
       tone="royal"
       columns={2}
       menuWidth={336}
-      value={viewSubMode === 'annual_2026' ? ANNUAL_SELECT_VALUE : activeMonthKey}
-      triggerIcon={viewSubMode === 'annual_2026' ? '📊' : '📅'}
+      value={isAnnualScope ? ANNUAL_SELECT_VALUE : activeMonthKey}
+      triggerIcon={isAnnualScope ? '📊' : '📅'}
       triggerLabel={
-        viewSubMode === 'annual_2026' ? `ប្រចាំឆ្នាំ ${activeYearKh}` : activeMonthKey
+        isAnnualScope ? `ប្រចាំឆ្នាំ ${activeYearKh}` : activeMonthKey
       }
       triggerTitle="ប្តូរខែ ឬមើលរបាយការណ៍ប្រចាំឆ្នាំ"
       featuredOption={
@@ -1148,7 +1179,10 @@ export default function BudgetViews({
             d.incomeExpense.viewSubMode = 'annual_2026';
           } else {
             d.incomeExpense.activeMonthKey = nextVal;
-            if (d.incomeExpense.viewSubMode === 'annual_2026') {
+            if (
+              d.incomeExpense.viewSubMode === 'annual_2026' ||
+              d.incomeExpense.viewSubMode === 'annual_comparison'
+            ) {
               d.incomeExpense.viewSubMode = 'monthly_ledger';
             }
           }
@@ -1157,69 +1191,98 @@ export default function BudgetViews({
     />
   );
 
-  const paperRightEdgeTabs =
-    viewSubMode === 'annual_2026' ? null : (
-      <div className="oa-paper-edge-stack">
-        {viewSubMode === 'eom_bank' ? (
-          <button
-            type="button"
-            className="oa-paper-edge-toggle-btn oa-edge-mode-back"
-            onClick={(e) => {
-              e.stopPropagation();
-              switchBudgetViewMode('monthly_ledger');
-            }}
-            title={`ត្រឡប់ទៅបញ្ជីចំណូល-ចំណាយ${monthFullTitle}`}
-          >
-            <span className="oa-edge-btn-icon" aria-hidden="true">↩️</span>
-            <span className="oa-edge-btn-label">ត្រឡប់</span>
-          </button>
-        ) : (
-          <button
-            type="button"
-            className="oa-paper-edge-toggle-btn oa-edge-mode-eom"
-            onClick={(e) => {
-              e.stopPropagation();
-              switchBudgetViewMode('eom_bank');
-            }}
-            title={`បើកតារាងថវិកាដំណាច់ខែ${monthFullTitle}`}
-          >
-            <span className="oa-edge-btn-icon" aria-hidden="true">🏦</span>
-            <span className="oa-edge-btn-label">ដំណាច់ខែ</span>
-          </button>
-        )}
+  const paperRightEdgeTabs = isAnnualScope ? (
+    <div className="oa-paper-edge-stack">
+      {viewSubMode === 'annual_comparison' ? (
+        <button
+          type="button"
+          className="oa-paper-edge-toggle-btn oa-edge-mode-back"
+          onClick={(e) => {
+            e.stopPropagation();
+            switchBudgetViewMode('annual_2026');
+          }}
+          title={`ត្រឡប់ទៅតារាងប្រចាំឆ្នាំ${activeYearKh}`}
+        >
+          <span className="oa-edge-btn-icon" aria-hidden="true">↩️</span>
+          <span className="oa-edge-btn-label">ត្រឡប់</span>
+        </button>
+      ) : (
+        <button
+          type="button"
+          className="oa-paper-edge-toggle-btn oa-edge-mode-eom"
+          onClick={(e) => {
+            e.stopPropagation();
+            switchBudgetViewMode('annual_comparison');
+          }}
+          title="មើលរបាយការណ៍ប្រៀបធៀបកើន/ថយប្រចាំឆ្នាំ"
+        >
+          <span className="oa-edge-btn-icon" aria-hidden="true">📈</span>
+          <span className="oa-edge-btn-label">កើន/ថយ</span>
+        </button>
+      )}
+    </div>
+  ) : (
+    <div className="oa-paper-edge-stack">
+      {viewSubMode === 'eom_bank' ? (
+        <button
+          type="button"
+          className="oa-paper-edge-toggle-btn oa-edge-mode-back"
+          onClick={(e) => {
+            e.stopPropagation();
+            switchBudgetViewMode('monthly_ledger');
+          }}
+          title={`ត្រឡប់ទៅបញ្ជីចំណូល-ចំណាយ${monthFullTitle}`}
+        >
+          <span className="oa-edge-btn-icon" aria-hidden="true">↩️</span>
+          <span className="oa-edge-btn-label">ត្រឡប់</span>
+        </button>
+      ) : (
+        <button
+          type="button"
+          className="oa-paper-edge-toggle-btn oa-edge-mode-eom"
+          onClick={(e) => {
+            e.stopPropagation();
+            switchBudgetViewMode('eom_bank');
+          }}
+          title={`បើកតារាងថវិកាដំណាច់ខែ${monthFullTitle}`}
+        >
+          <span className="oa-edge-btn-icon" aria-hidden="true">🏦</span>
+          <span className="oa-edge-btn-label">ដំណាច់ខែ</span>
+        </button>
+      )}
 
-        {viewSubMode === 'budget_request' ? (
-          <button
-            type="button"
-            className="oa-paper-edge-toggle-btn oa-edge-mode-back"
-            onClick={(e) => {
-              e.stopPropagation();
-              switchBudgetViewMode('monthly_ledger');
-            }}
-            title={`ត្រឡប់ទៅបញ្ជីចំណូល-ចំណាយ${monthFullTitle}`}
-          >
-            <span className="oa-edge-btn-icon" aria-hidden="true">↩️</span>
-            <span className="oa-edge-btn-label">ត្រឡប់</span>
-          </button>
-        ) : (
-          <button
-            type="button"
-            className="oa-paper-edge-toggle-btn oa-edge-mode-request"
-            onClick={(e) => {
-              e.stopPropagation();
-              switchBudgetViewMode('budget_request');
-            }}
-            title={`បើកលិខិតស្នើសុំថវិកាប្រចាំ${monthFullTitle}`}
-          >
-            <span className="oa-edge-btn-icon" aria-hidden="true">📝</span>
-            <span className="oa-edge-btn-label">ស្នើសុំថវិកា</span>
-          </button>
-        )}
-      </div>
-    );
+      {viewSubMode === 'budget_request' ? (
+        <button
+          type="button"
+          className="oa-paper-edge-toggle-btn oa-edge-mode-back"
+          onClick={(e) => {
+            e.stopPropagation();
+            switchBudgetViewMode('monthly_ledger');
+          }}
+          title={`ត្រឡប់ទៅបញ្ជីចំណូល-ចំណាយ${monthFullTitle}`}
+        >
+          <span className="oa-edge-btn-icon" aria-hidden="true">↩️</span>
+          <span className="oa-edge-btn-label">ត្រឡប់</span>
+        </button>
+      ) : (
+        <button
+          type="button"
+          className="oa-paper-edge-toggle-btn oa-edge-mode-request"
+          onClick={(e) => {
+            e.stopPropagation();
+            switchBudgetViewMode('budget_request');
+          }}
+          title={`បើកលិខិតស្នើសុំថវិកាប្រចាំ${monthFullTitle}`}
+        >
+          <span className="oa-edge-btn-icon" aria-hidden="true">📝</span>
+          <span className="oa-edge-btn-label">ស្នើសុំថវិកា</span>
+        </button>
+      )}
+    </div>
+  );
 
   // Mobile-Only Royal Balance Hero Card Summary (Zero impact on PC)
-  const isAnnualMode = viewSubMode === 'annual_2026';
+  const isAnnualMode = isAnnualScope;
   const annualTotalIncR = annualRows.reduce((s, r) => s + (Number(r.incomeRiel) || 0), 0);
   const annualTotalIncU = Number(
     annualRows.reduce((s, r) => s + (Number(r.incomeUsd) || 0), 0).toFixed(2)
@@ -1386,8 +1449,8 @@ export default function BudgetViews({
           <button
             type="button"
             role="tab"
-            aria-selected={viewSubMode === 'annual_2026'}
-            className={`oa-m-seg-btn ${viewSubMode === 'annual_2026' ? 'oa-is-active' : ''}`}
+            aria-selected={isAnnualScope}
+            className={`oa-m-seg-btn ${isAnnualScope ? 'oa-is-active' : ''}`}
             onClick={(e) => {
               e.stopPropagation();
               switchBudgetViewMode('annual_2026');
@@ -1397,6 +1460,37 @@ export default function BudgetViews({
             <span>ដំណាច់ឆ្នាំ</span>
           </button>
         </div>
+
+        {isAnnualScope && (
+          <div className="oa-m-seg-control oa-m-seg-2 oa-m-annual-subtoggle" role="tablist" aria-label="ប្ដូរទម្រង់ប្រចាំឆ្នាំ">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={viewSubMode === 'annual_2026'}
+              className={`oa-m-seg-btn ${viewSubMode === 'annual_2026' ? 'oa-is-active' : ''}`}
+              onClick={(e) => {
+                e.stopPropagation();
+                switchBudgetViewMode('annual_2026');
+              }}
+            >
+              <BarChart3 size={13} strokeWidth={2.2} />
+              <span>តារាងប្រចាំឆ្នាំ</span>
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={viewSubMode === 'annual_comparison'}
+              className={`oa-m-seg-btn ${viewSubMode === 'annual_comparison' ? 'oa-is-active' : ''}`}
+              onClick={(e) => {
+                e.stopPropagation();
+                switchBudgetViewMode('annual_comparison');
+              }}
+            >
+              <TrendingUp size={13} strokeWidth={2.2} />
+              <span>កើន/ថយ</span>
+            </button>
+          </div>
+        )}
 
         {extraActionNode && (
           <div className="oa-m-paper-action-row">{extraActionNode}</div>
@@ -1410,9 +1504,48 @@ export default function BudgetViews({
   // ==========================================================================
   if (activeSubTab === 'income_expense' && viewSubMode !== 'budget_request') {
     const currentOrientation =
-      viewSubMode === 'monthly_ledger' || viewSubMode === 'annual_2026'
+      viewSubMode === 'monthly_ledger' || isAnnualScope
         ? 'landscape'
         : 'portrait';
+
+    const annualCompCatalog = buildAnnualBudgetComparisonCatalog(
+      yearsArchive,
+      incomeExpense,
+      activeYear
+    );
+    const [annualCompYearA, annualCompYearB] =
+      Array.isArray(annualComparePair) &&
+      annualComparePair.length === 2 &&
+      annualComparePair[0] !== annualComparePair[1] &&
+      annualCompCatalog.years.includes(annualComparePair[0]) &&
+      annualCompCatalog.years.includes(annualComparePair[1])
+        ? annualComparePair
+        : getDefaultComparisonYearPair(annualCompCatalog.years, activeYear);
+    const annualCompYearAKh = toKhmerDigits(annualCompYearA);
+    const annualCompYearBKh = toKhmerDigits(annualCompYearB);
+    const annualCompData = buildAnnualBudgetComparisonData(
+      annualCompCatalog.byYear[annualCompYearA],
+      annualCompCatalog.byYear[annualCompYearB],
+      annualCompYearA,
+      annualCompYearB
+    );
+    const annualComparisonBar = (
+      <YearComparisonBar
+        availableYears={annualCompCatalog.years}
+        yearA={annualCompYearA}
+        yearB={annualCompYearB}
+        activeYear={activeYear}
+        onSelectPair={(a, b) => setAnnualComparePair([String(a), String(b)])}
+        modeToggle={{
+          value: annualCompareLayout,
+          options: [
+            { value: 'summary', label: 'សង្ខេបឆ្នាំ' },
+            { value: 'monthly', label: 'លម្អិត ១២ ខែ' }
+          ],
+          onChange: setAnnualCompareLayout
+        }}
+      />
+    );
 
     const modeSelectorControls = (
       <div className="oa-paper-toolbar-controls">
@@ -1421,7 +1554,7 @@ export default function BudgetViews({
     );
 
     const paperLeftEdgeTabs =
-      isHistoricalLocked || viewSubMode === 'annual_2026' ? null : (
+      isHistoricalLocked || isAnnualScope ? null : (
         <div className="oa-paper-edge-stack">
           <button
             type="button"
@@ -1453,7 +1586,9 @@ export default function BudgetViews({
         ? `ថវិកាសម្រាប់ដំណាច់${monthFullTitle}`
         : viewSubMode === 'annual_2026'
           ? `តារាងតាមដានថវិកា ចំណូល-ចំណាយ ប្រចាំឆ្នាំ${activeYearKh}`
-          : `បញ្ជីចំណូល-ចំណាយសម្រាប់${monthFullTitle}`;
+          : viewSubMode === 'annual_comparison'
+            ? `របាយការណ៍ប្រៀបធៀបថវិកាចំណូល-ចំណាយប្រចាំឆ្នាំ (${annualCompYearAKh}-${annualCompYearBKh})`
+            : `បញ្ជីចំណូល-ចំណាយសម្រាប់${monthFullTitle}`;
 
     const renderBudgetMobileSheet = () => {
       if (!isMobile || !editingRow) return null;
@@ -1798,6 +1933,7 @@ export default function BudgetViews({
           pdfFileName={`${budgetExportTitle}.pdf`}
           orientation={currentOrientation}
           headerControls={modeSelectorControls}
+          paperTopBar={viewSubMode === 'annual_comparison' ? annualComparisonBar : null}
           paperLeftControl={paperLeftEdgeTabs}
           paperLeftVariant="tabs"
           paperSideControl={paperRightEdgeTabs}
@@ -3099,6 +3235,207 @@ export default function BudgetViews({
                         })
                       }
                     />
+                  </div>
+                </div>
+              </div>
+            </>
+          )}
+
+          {viewSubMode === 'annual_comparison' && (
+            <>
+              <h1 className="oa-a4-doc-title" style={{ marginTop: '2px' }}>
+                {annualCompareLayout === 'monthly'
+                  ? `របាយការណ៍ប្រៀបធៀប ស្ដីពី ថវិកាចំណូល-ចំណាយប្រចាំឆ្នាំ តាមខែ (${annualCompYearAKh}–${annualCompYearBKh})`
+                  : `របាយការណ៍ប្រៀបធៀប ស្ដីពី ថវិកាចំណូល-ចំណាយប្រចាំឆ្នាំ (${annualCompYearAKh}–${annualCompYearBKh})`}
+              </h1>
+
+              {annualCompareLayout === 'summary' ? (
+                <table className="oa-cer-table oa-cer-dense">
+                  <thead>
+                    <tr>
+                      <th rowSpan={2}>ឆ្នាំ</th>
+                      <th colSpan={2} className="oa-col-bal-head">សមតុល្យដើមគ្រា</th>
+                      <th colSpan={2} className="oa-col-inc-head">ចំណូលសរុបប្រចាំឆ្នាំ</th>
+                      <th colSpan={2} className="oa-col-exp-head">ចំណាយសរុបប្រចាំឆ្នាំ</th>
+                      <th colSpan={2} className="oa-col-bal-head">នៅសល់ចុងឆ្នាំ</th>
+                    </tr>
+                    <tr>
+                      <th className="oa-col-bal-head">រៀល</th>
+                      <th className="oa-col-bal-head">ដុល្លារ</th>
+                      <th className="oa-col-inc-head">រៀល</th>
+                      <th className="oa-col-inc-head">ដុល្លារ</th>
+                      <th className="oa-col-exp-head">រៀល</th>
+                      <th className="oa-col-exp-head">ដុល្លារ</th>
+                      <th className="oa-col-bal-head">រៀល</th>
+                      <th className="oa-col-bal-head">ដុល្លារ</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {annualCompData.summaryRows.map((r, i) => (
+                      <tr key={`${r.year}-${i}`}>
+                        <td className="oa-cer-date" style={{ textAlign: 'center', fontWeight: 700 }}>
+                          {r.year}
+                        </td>
+                        <td className="oa-cer-num oa-col-bal" style={{ textAlign: 'right' }}>
+                          {formatRiel(r.openingRiel)}
+                        </td>
+                        <td className="oa-cer-num oa-col-bal" style={{ textAlign: 'right' }}>
+                          {formatUsd(r.openingUsd)}
+                        </td>
+                        <td className="oa-cer-num oa-col-inc" style={{ textAlign: 'right' }}>
+                          {formatRiel(r.totalIncomeRiel)}
+                        </td>
+                        <td className="oa-cer-num oa-col-inc" style={{ textAlign: 'right' }}>
+                          {formatUsd(r.totalIncomeUsd)}
+                        </td>
+                        <td className="oa-cer-num oa-col-exp" style={{ textAlign: 'right' }}>
+                          {formatRiel(r.totalExpenseRiel)}
+                        </td>
+                        <td className="oa-cer-num oa-col-exp" style={{ textAlign: 'right' }}>
+                          {formatUsd(r.totalExpenseUsd)}
+                        </td>
+                        <td
+                          className="oa-cer-num oa-col-bal-total"
+                          style={{ textAlign: 'right', fontWeight: 700 }}
+                        >
+                          {formatRiel(r.closingRiel)}
+                        </td>
+                        <td
+                          className="oa-cer-num oa-col-bal-total"
+                          style={{ textAlign: 'right', fontWeight: 700 }}
+                        >
+                          {formatUsd(r.closingUsd)}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              ) : (
+                <table className="oa-cer-table oa-cer-dense">
+                  <thead>
+                    <tr>
+                      <th rowSpan={2} style={{ width: '4.5%' }}>ល.រ</th>
+                      <th rowSpan={2} style={{ width: '11.5%' }}>ខែ</th>
+                      <th colSpan={3} className="oa-col-inc-head">ប្រៀបធៀបចំណូល (៛ / $)</th>
+                      <th colSpan={3} className="oa-col-exp-head">ប្រៀបធៀបចំណាយ (៛ / $)</th>
+                    </tr>
+                    <tr>
+                      <th className="oa-col-inc-head">ឆ្នាំ {annualCompYearAKh}</th>
+                      <th className="oa-col-inc-head">ឆ្នាំ {annualCompYearBKh}</th>
+                      <th className="oa-col-bal-head">កើន/ថយ</th>
+                      <th className="oa-col-exp-head">ឆ្នាំ {annualCompYearAKh}</th>
+                      <th className="oa-col-exp-head">ឆ្នាំ {annualCompYearBKh}</th>
+                      <th className="oa-col-bal-head">កើន/ថយ</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {annualCompData.monthlyRows.map((m) => (
+                      <tr key={m.monthIndex}>
+                        <td style={{ textAlign: 'center' }}>{toKhmerDigits(m.monthIndex)}</td>
+                        <td style={{ fontWeight: 600, whiteSpace: 'nowrap' }}>{m.monthLabel}</td>
+                        <td className="oa-col-inc" style={{ textAlign: 'right' }}>
+                          <span className="oa-nowrap-chunk">{formatRiel(m.incARiel)}</span>
+                          {m.incAUsd ? <>{' / '}<span className="oa-nowrap-chunk">{formatUsd(m.incAUsd)}</span></> : null}
+                        </td>
+                        <td className="oa-col-inc" style={{ textAlign: 'right' }}>
+                          <span className="oa-nowrap-chunk">{formatRiel(m.incBRiel)}</span>
+                          {m.incBUsd ? <>{' / '}<span className="oa-nowrap-chunk">{formatUsd(m.incBUsd)}</span></> : null}
+                        </td>
+                        <td
+                          className={m.incDiffRiel < 0 ? 'oa-col-exp-total' : 'oa-col-inc-total'}
+                          style={{ textAlign: 'right', fontWeight: 700 }}
+                        >
+                          <span className="oa-nowrap-chunk">{formatSignedRielCompact(m.incDiffRiel)}</span>
+                          {m.incDiffUsd !== 0 ? (
+                            <>{' / '}<span className="oa-nowrap-chunk">{formatSignedUsdCompact(m.incDiffUsd)}</span></>
+                          ) : null}
+                        </td>
+                        <td className="oa-col-exp" style={{ textAlign: 'right' }}>
+                          <span className="oa-nowrap-chunk">{formatRiel(m.expARiel)}</span>
+                          {m.expAUsd ? <>{' / '}<span className="oa-nowrap-chunk">{formatUsd(m.expAUsd)}</span></> : null}
+                        </td>
+                        <td className="oa-col-exp" style={{ textAlign: 'right' }}>
+                          <span className="oa-nowrap-chunk">{formatRiel(m.expBRiel)}</span>
+                          {m.expBUsd ? <>{' / '}<span className="oa-nowrap-chunk">{formatUsd(m.expBUsd)}</span></> : null}
+                        </td>
+                        <td
+                          className={m.expDiffRiel > 0 ? 'oa-col-exp-total' : 'oa-col-inc-total'}
+                          style={{ textAlign: 'right', fontWeight: 700 }}
+                        >
+                          <span className="oa-nowrap-chunk">{formatSignedRielCompact(m.expDiffRiel)}</span>
+                          {m.expDiffUsd !== 0 ? (
+                            <>{' / '}<span className="oa-nowrap-chunk">{formatSignedUsdCompact(m.expDiffUsd)}</span></>
+                          ) : null}
+                        </td>
+                      </tr>
+                    ))}
+                    <tr>
+                      <td colSpan={2} style={{ textAlign: 'center', fontWeight: 700 }}>
+                        សរុបប្រចាំឆ្នាំ
+                      </td>
+                      <td className="oa-col-inc-total" style={{ textAlign: 'right', fontWeight: 700 }}>
+                        <span className="oa-nowrap-chunk">{formatRiel(annualCompData.monthlyTotals.incARiel)}</span> /{' '}
+                        <span className="oa-nowrap-chunk">{formatUsd(annualCompData.monthlyTotals.incAUsd)}</span>
+                      </td>
+                      <td className="oa-col-inc-total" style={{ textAlign: 'right', fontWeight: 700 }}>
+                        <span className="oa-nowrap-chunk">{formatRiel(annualCompData.monthlyTotals.incBRiel)}</span> /{' '}
+                        <span className="oa-nowrap-chunk">{formatUsd(annualCompData.monthlyTotals.incBUsd)}</span>
+                      </td>
+                      <td className="oa-col-bal-total" style={{ textAlign: 'right', fontWeight: 700 }}>
+                        <span className="oa-nowrap-chunk">{formatSignedRielCompact(annualCompData.monthlyTotals.incDiffRiel)}</span> /{' '}
+                        <span className="oa-nowrap-chunk">{formatSignedUsdCompact(annualCompData.monthlyTotals.incDiffUsd)}</span>
+                      </td>
+                      <td className="oa-col-exp-total" style={{ textAlign: 'right', fontWeight: 700 }}>
+                        <span className="oa-nowrap-chunk">{formatRiel(annualCompData.monthlyTotals.expARiel)}</span> /{' '}
+                        <span className="oa-nowrap-chunk">{formatUsd(annualCompData.monthlyTotals.expAUsd)}</span>
+                      </td>
+                      <td className="oa-col-exp-total" style={{ textAlign: 'right', fontWeight: 700 }}>
+                        <span className="oa-nowrap-chunk">{formatRiel(annualCompData.monthlyTotals.expBRiel)}</span> /{' '}
+                        <span className="oa-nowrap-chunk">{formatUsd(annualCompData.monthlyTotals.expBUsd)}</span>
+                      </td>
+                      <td className="oa-col-bal-total" style={{ textAlign: 'right', fontWeight: 700 }}>
+                        <span className="oa-nowrap-chunk">{formatSignedRielCompact(annualCompData.monthlyTotals.expDiffRiel)}</span> /{' '}
+                        <span className="oa-nowrap-chunk">{formatSignedUsdCompact(annualCompData.monthlyTotals.expDiffUsd)}</span>
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
+              )}
+
+              <div
+                style={{
+                  display: 'grid',
+                  gridTemplateColumns: '1fr 1fr 1.18fr',
+                  gap: '12px',
+                  marginTop: '14px',
+                  textAlign: 'center',
+                  fontSize: '13.5px',
+                  lineHeight: 1.52
+                }}
+              >
+                <div style={{ paddingTop: '22px' }}>
+                  <div>បានឃើញ និង.......................</div>
+                  <div className="oa-moul-heading" style={{ fontSize: '13.5px', marginTop: '3px' }}>
+                    ព្រះគ្រូចៅអធិការ
+                  </div>
+                </div>
+                <div style={{ paddingTop: '22px' }}>
+                  <div>បានឃើញ និង.......................</div>
+                  <div className="oa-moul-heading" style={{ fontSize: '13.5px', marginTop: '3px' }}>
+                    ប្រធានគណៈកម្មការវត្ត
+                  </div>
+                  <div className="oa-moul-heading" style={{ marginTop: '38px', fontSize: '13px' }}>
+                    {incomeExpense.committeeChairman || 'ជួន សាវ៉ាន'}
+                  </div>
+                </div>
+                <div>
+                  <div>{annualLunarDate}</div>
+                  <div>{annualSolarDate}</div>
+                  <div className="oa-moul-heading" style={{ fontSize: '13.5px', marginTop: '3px' }}>
+                    អ្នកធ្វើរបាយការណ៍
+                  </div>
+                  <div className="oa-moul-heading" style={{ marginTop: '38px', fontSize: '13px' }}>
+                    {reporterShortName}
                   </div>
                 </div>
               </div>

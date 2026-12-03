@@ -2326,3 +2326,1213 @@ export function upsertCeremonyBalanceToMonthlyLedger(
     voucherNo: nextVoucherNo
   };
 }
+
+// ============================================================================
+// CROSS-YEAR CEREMONY COMPARISON HELPERS (Khmer New Year & Pchum Ben)
+// Supports automatic last-2-year comparison AND custom 2-year pair selection
+// ============================================================================
+
+const KNY_HISTORICAL_BY_YEAR = {
+  '2024': {
+    year: '2024',
+    kasangRiel: 4912000,
+    kasangUsd: 0,
+    phnomKhsachRiel: 2236000,
+    phnomKhsachUsd: 0,
+    bangsukolRiel: 6637500,
+    bangsukolUsd: 0,
+    totalRiel: 13785500,
+    totalUsd: 0
+  },
+  '2025': {
+    year: '2025',
+    kasangRiel: 4176000,
+    kasangUsd: 200,
+    phnomKhsachRiel: 3900000,
+    phnomKhsachUsd: 0,
+    bangsukolRiel: 5290500,
+    bangsukolUsd: 0,
+    totalRiel: 13366500,
+    totalUsd: 200
+  }
+};
+
+const PB_HISTORICAL_BY_YEAR = {
+  '2024': {
+    year: '2024',
+    kasangRiel: 39306000,
+    kasangUsd: 2153,
+    phnomKhsachRiel: 28243000,
+    phnomKhsachUsd: 30,
+    bangsukolRiel: 41762000,
+    bangsukolUsd: 233,
+    radioRiel: 4676500,
+    radioUsd: 0,
+    bayBattaboRiel: 4527000,
+    totalRiel: 118514500,
+    totalUsd: 2416
+  },
+  '2025': {
+    year: '2025',
+    kasangRiel: 46936900,
+    kasangUsd: 245,
+    phnomKhsachRiel: 25810000,
+    phnomKhsachUsd: 30,
+    bangsukolRiel: 38022500,
+    bangsukolUsd: 125,
+    radioRiel: 4108000,
+    radioUsd: 10,
+    bayBattaboRiel: 3126000,
+    totalRiel: 118003400,
+    totalUsd: 400
+  },
+  '2026': {
+    year: '2026',
+    kasangRiel: 62442000,
+    kasangUsd: 10145,
+    phnomKhsachRiel: 26322000,
+    phnomKhsachUsd: 35,
+    bangsukolRiel: 33967000,
+    bangsukolUsd: 40,
+    radioRiel: 2865500,
+    radioUsd: 0,
+    bayBattaboRiel: 3892600,
+    totalRiel: 129489100,
+    totalUsd: 10220
+  }
+};
+
+function khmerDigitsToLatinStr(input) {
+  const map = { '០': '0', '១': '1', '២': '2', '៣': '3', '៤': '4', '៥': '5', '៦': '6', '៧': '7', '៨': '8', '៩': '9' };
+  return String(input || '').replace(/[០-៩]/g, (ch) => map[ch] || ch);
+}
+
+function extractFourDigitYear(label) {
+  const m = khmerDigitsToLatinStr(label).match(/\b(20\d{2})\b/);
+  return m ? m[1] : '';
+}
+
+function roundUsd2(val) {
+  return Number((Number(val) || 0).toFixed(2));
+}
+
+function sumKnyBelaRowsForYear(yr, knyObj) {
+  const fallback =
+    !knyObj || !Array.isArray(knyObj.belaRows)
+      ? buildDefaultKnyYearData(yr, knyObj || null)
+      : null;
+  const rows = Array.isArray(knyObj?.belaRows) ? knyObj.belaRows : fallback?.belaRows || [];
+  const totals = rows.reduce(
+    (acc, r) => {
+      acc.kasangRiel += Number(r?.kasangRiel) || 0;
+      acc.kasangUsd = roundUsd2(acc.kasangUsd + (Number(r?.kasangUsd) || 0));
+      acc.phnomKhsachRiel += Number(r?.phnomKhsachRiel) || 0;
+      acc.phnomKhsachUsd = roundUsd2(acc.phnomKhsachUsd + (Number(r?.phnomKhsachUsd) || 0));
+      acc.bangsukolRiel += Number(r?.bangsukolRiel) || 0;
+      acc.bangsukolUsd = roundUsd2(acc.bangsukolUsd + (Number(r?.bangsukolUsd) || 0));
+      return acc;
+    },
+    {
+      year: String(yr),
+      kasangRiel: 0,
+      kasangUsd: 0,
+      phnomKhsachRiel: 0,
+      phnomKhsachUsd: 0,
+      bangsukolRiel: 0,
+      bangsukolUsd: 0
+    }
+  );
+  totals.totalRiel = totals.kasangRiel + totals.phnomKhsachRiel + totals.bangsukolRiel;
+  totals.totalUsd = roundUsd2(totals.kasangUsd + totals.phnomKhsachUsd + totals.bangsukolUsd);
+  return totals;
+}
+
+/**
+ * Build live + historical yearly totals map for Khmer New Year across 2024, 2025, 2026, 2027+.
+ */
+export function buildKnyYearlyComparisonCatalog(yearsArchive = {}, currentKny = null, activeYear = '2026') {
+  const byYear = {
+    '2024': { ...KNY_HISTORICAL_BY_YEAR['2024'] }
+  };
+
+  // Preserve any custom historical 2024 row if present in comparisonRows
+  const scanCompRows = (rows) => {
+    if (!Array.isArray(rows)) return;
+    rows.forEach((r) => {
+      const y = extractFourDigitYear(r?.year);
+      if (y === '2024') {
+        const kasangRiel = Number(r.kasangRiel) || 0;
+        const kasangUsd = roundUsd2(r.kasangUsd);
+        const phnomKhsachRiel = Number(r.phnomKhsachRiel) || 0;
+        const phnomKhsachUsd = roundUsd2(r.phnomKhsachUsd);
+        const bangsukolRiel = Number(r.bangsukolRiel) || 0;
+        const bangsukolUsd = roundUsd2(r.bangsukolUsd);
+        byYear['2024'] = {
+          year: '2024',
+          kasangRiel,
+          kasangUsd,
+          phnomKhsachRiel,
+          phnomKhsachUsd,
+          bangsukolRiel,
+          bangsukolUsd,
+          totalRiel: Number(r.totalRiel) || kasangRiel + phnomKhsachRiel + bangsukolRiel,
+          totalUsd:
+            r.totalUsd !== undefined
+              ? roundUsd2(r.totalUsd)
+              : roundUsd2(kasangUsd + phnomKhsachUsd + bangsukolUsd)
+        };
+      }
+    });
+  };
+  scanCompRows(currentKny?.comparisonRows);
+
+  const archiveKeys = sortYearsAsc(Object.keys(yearsArchive || {}));
+  archiveKeys.forEach((yr) => {
+    const kny = yearsArchive?.[yr]?.ceremonies?.khmer_new_year;
+    scanCompRows(kny?.comparisonRows);
+    byYear[yr] = sumKnyBelaRowsForYear(yr, kny);
+  });
+
+  if (activeYear && !byYear[String(activeYear)] && currentKny) {
+    byYear[String(activeYear)] = sumKnyBelaRowsForYear(String(activeYear), currentKny);
+  }
+  if (!byYear['2025']) {
+    byYear['2025'] = { ...KNY_HISTORICAL_BY_YEAR['2025'] };
+  }
+
+  return {
+    years: sortYearsAsc(Object.keys(byYear)),
+    byYear
+  };
+}
+
+function sumPbBelaRowsForYear(yr, pbObj) {
+  const rows = Array.isArray(pbObj?.belaRows) ? pbObj.belaRows : [];
+  const totals = rows.reduce(
+    (acc, r) => {
+      acc.kasangRiel += Number(r?.kasangRiel) || 0;
+      acc.kasangUsd = roundUsd2(acc.kasangUsd + (Number(r?.kasangUsd) || 0));
+      acc.phnomKhsachRiel += Number(r?.phnomKhsachRiel) || 0;
+      acc.phnomKhsachUsd = roundUsd2(acc.phnomKhsachUsd + (Number(r?.phnomKhsachUsd) || 0));
+      acc.bangsukolRiel += Number(r?.bangsukolRiel) || 0;
+      acc.bangsukolUsd = roundUsd2(acc.bangsukolUsd + (Number(r?.bangsukolUsd) || 0));
+      acc.radioRiel += Number(r?.radioRiel) || 0;
+      acc.radioUsd = roundUsd2(acc.radioUsd + (Number(r?.radioUsd) || 0));
+      acc.bayBattaboRiel += Number(r?.bayBattaboRiel) || 0;
+      return acc;
+    },
+    {
+      year: String(yr),
+      kasangRiel: 0,
+      kasangUsd: 0,
+      phnomKhsachRiel: 0,
+      phnomKhsachUsd: 0,
+      bangsukolRiel: 0,
+      bangsukolUsd: 0,
+      radioRiel: 0,
+      radioUsd: 0,
+      bayBattaboRiel: 0
+    }
+  );
+  totals.totalRiel =
+    totals.kasangRiel +
+    totals.phnomKhsachRiel +
+    totals.bangsukolRiel +
+    totals.radioRiel +
+    totals.bayBattaboRiel;
+  totals.totalUsd = roundUsd2(
+    totals.kasangUsd + totals.phnomKhsachUsd + totals.bangsukolUsd + totals.radioUsd
+  );
+  return totals;
+}
+
+/**
+ * Build live + historical yearly totals map for Pchum Ben across 2024, 2025, 2026, 2027+.
+ * Guards 2025 against the legacy cloned 2026 belaRows baseline so authentic 2025 history is preserved.
+ */
+export function buildPbYearlyComparisonCatalog(yearsArchive = {}, currentPb = null, activeYear = '2026') {
+  const byYear = {
+    '2024': { ...PB_HISTORICAL_BY_YEAR['2024'] },
+    '2025': { ...PB_HISTORICAL_BY_YEAR['2025'] },
+    '2026': { ...PB_HISTORICAL_BY_YEAR['2026'] }
+  };
+
+  const scanCompRows = (rows) => {
+    if (!Array.isArray(rows)) return;
+    rows.forEach((r) => {
+      const y = extractFourDigitYear(r?.year);
+      if (y === '2024' || y === '2025') {
+        const kasangRiel = Number(r.kasangRiel) || 0;
+        const kasangUsd = roundUsd2(r.kasangUsd);
+        const phnomKhsachRiel = Number(r.phnomKhsachRiel) || 0;
+        const phnomKhsachUsd = roundUsd2(r.phnomKhsachUsd);
+        const bangsukolRiel = Number(r.bangsukolRiel) || 0;
+        const bangsukolUsd = roundUsd2(r.bangsukolUsd);
+        const radioRiel = Number(r.radioRiel) || 0;
+        const radioUsd = roundUsd2(r.radioUsd);
+        const bayBattaboRiel = Number(r.bayBattaboRiel) || 0;
+        byYear[y] = {
+          year: y,
+          kasangRiel,
+          kasangUsd,
+          phnomKhsachRiel,
+          phnomKhsachUsd,
+          bangsukolRiel,
+          bangsukolUsd,
+          radioRiel,
+          radioUsd,
+          bayBattaboRiel,
+          totalRiel:
+            Number(r.totalRiel) ||
+            kasangRiel + phnomKhsachRiel + bangsukolRiel + radioRiel + bayBattaboRiel,
+          totalUsd:
+            r.totalUsd !== undefined
+              ? roundUsd2(r.totalUsd)
+              : roundUsd2(kasangUsd + phnomKhsachUsd + bangsukolUsd + radioUsd)
+        };
+      }
+    });
+  };
+  scanCompRows(currentPb?.comparisonRows);
+
+  const archiveKeys = sortYearsAsc(Object.keys(yearsArchive || {}));
+  archiveKeys.forEach((yr) => {
+    const pb = yearsArchive?.[yr]?.ceremonies?.pchum_ben;
+    scanCompRows(pb?.comparisonRows);
+    if (!pb || !Array.isArray(pb.belaRows) || pb.belaRows.length === 0) {
+      if (!byYear[yr]) {
+        byYear[yr] = sumPbBelaRowsForYear(yr, { belaRows: [] });
+      }
+      return;
+    }
+    const liveTotals = sumPbBelaRowsForYear(yr, pb);
+    // For 2025 only: if belaRows are still the untouched cloned 2026 baseline, preserve authentic 2025 totals
+    const isUntouched2026Clone =
+      yr === '2025' &&
+      liveTotals.kasangRiel === PB_HISTORICAL_BY_YEAR['2026'].kasangRiel &&
+      liveTotals.bangsukolRiel === PB_HISTORICAL_BY_YEAR['2026'].bangsukolRiel &&
+      liveTotals.totalRiel === PB_HISTORICAL_BY_YEAR['2026'].totalRiel;
+    if (!isUntouched2026Clone) {
+      byYear[yr] = liveTotals;
+    }
+  });
+
+  if (activeYear && !byYear[String(activeYear)] && currentPb) {
+    byYear[String(activeYear)] = sumPbBelaRowsForYear(String(activeYear), currentPb);
+  }
+
+  return {
+    years: sortYearsAsc(Object.keys(byYear)),
+    byYear
+  };
+}
+
+/**
+ * Default 2-year comparison pair: always compares the active year with its immediately preceding year
+ * (e.g. 2026 -> ['2025', '2026'], 2025 -> ['2024', '2025'], 2027 -> ['2026', '2027']).
+ */
+export function getDefaultComparisonYearPair(availableYears = [], activeYear = '2026') {
+  const sorted = sortYearsAsc(availableYears);
+  if (sorted.length < 2) {
+    const only = sorted[0] || String(activeYear || '2026');
+    return [only, only];
+  }
+  const idx = sorted.indexOf(String(activeYear));
+  if (idx >= 1) {
+    return [sorted[idx - 1], sorted[idx]];
+  }
+  return [sorted[sorted.length - 2], sorted[sorted.length - 1]];
+}
+
+/**
+ * Build up to 3 quick-select pairs around the latest / active 3-year window
+ * (e.g. ['2024','2025'], ['2025','2026'], ['2024','2026']).
+ */
+export function getQuickComparisonYearPairs(availableYears = [], activeYear = '2026') {
+  const sorted = sortYearsAsc(availableYears);
+  if (sorted.length < 2) return [];
+  if (sorted.length === 2) return [[sorted[0], sorted[1]]];
+
+  const activeIdx = sorted.indexOf(String(activeYear));
+  const endIdx = activeIdx >= 2 ? activeIdx : sorted.length - 1;
+  const startIdx = Math.max(0, endIdx - 2);
+  const w = sorted.slice(startIdx, startIdx + 3);
+  if (w.length < 3) {
+    return [[sorted[0], sorted[1]]];
+  }
+  return [
+    [w[0], w[1]],
+    [w[1], w[2]],
+    [w[0], w[2]]
+  ];
+}
+
+/**
+ * Compute dynamic 4-row Khmer New Year comparison table (Year A, Year B, Decrease, Increase).
+ */
+export function buildKnyComparisonRows(rowA = {}, rowB = {}, yearA = '2025', yearB = '2026') {
+  const shortA = toKhmerDigits(String(yearA).slice(-2));
+  const shortB = toKhmerDigits(String(yearB).slice(-2));
+  const fields = [
+    ['kasangRiel', false],
+    ['kasangUsd', true],
+    ['phnomKhsachRiel', false],
+    ['phnomKhsachUsd', true],
+    ['bangsukolRiel', false],
+    ['bangsukolUsd', true],
+    ['totalRiel', false],
+    ['totalUsd', true]
+  ];
+
+  const decRow = { kind: 'decrease', year: `ថយចុះ (${shortA}→${shortB})` };
+  const incRow = { kind: 'increase', year: `កើនឡើង (${shortA}→${shortB})` };
+  fields.forEach(([key, isUsd]) => {
+    const a = Number(rowA?.[key]) || 0;
+    const b = Number(rowB?.[key]) || 0;
+    decRow[key] = a > b ? (isUsd ? roundUsd2(a - b) : Math.round(a - b)) : 0;
+    incRow[key] = b > a ? (isUsd ? roundUsd2(b - a) : Math.round(b - a)) : 0;
+  });
+
+  return [
+    { kind: 'year', ...rowA, year: toKhmerDigits(String(yearA)) },
+    { kind: 'year', ...rowB, year: toKhmerDigits(String(yearB)) },
+    decRow,
+    incRow
+  ];
+}
+
+/**
+ * Compute dynamic Pchum Ben comparison table rows (Year A, Year B, signed diff A→B).
+ */
+export function buildPbComparisonData(rowA = {}, rowB = {}, yearA = '2025', yearB = '2026') {
+  const shortA = toKhmerDigits(String(yearA).slice(-2));
+  const shortB = toKhmerDigits(String(yearB).slice(-2));
+  const diff = (key, isUsd = false) => {
+    const d = (Number(rowB?.[key]) || 0) - (Number(rowA?.[key]) || 0);
+    return isUsd ? roundUsd2(d) : Math.round(d);
+  };
+
+  return {
+    yearRows: [
+      { ...rowA, year: toKhmerDigits(String(yearA)) },
+      { ...rowB, year: toKhmerDigits(String(yearB)) }
+    ],
+    diffRow: {
+      label: `កើន/ថយ (${shortA}→${shortB})`,
+      kasangRiel: diff('kasangRiel'),
+      kasangUsd: diff('kasangUsd', true),
+      phnomKhsachRiel: diff('phnomKhsachRiel'),
+      phnomKhsachUsd: diff('phnomKhsachUsd', true),
+      bangsukolRiel: diff('bangsukolRiel'),
+      bangsukolUsd: diff('bangsukolUsd', true),
+      radioRiel: diff('radioRiel'),
+      radioUsd: diff('radioUsd', true),
+      bayBattaboRiel: diff('bayBattaboRiel'),
+      totalRiel: diff('totalRiel'),
+      totalUsd: diff('totalUsd', true)
+    }
+  };
+}
+
+// ============================================================================
+// ANNUAL BUDGET, KATHIN, CHENG MENG & CUSTOM CEREMONY COMPARISON HELPERS
+// ============================================================================
+
+const KATHIN_2025_FALLBACK = {
+  year: '2025',
+  kasangRiel: 75890000,
+  kasangUsd: 1370,
+  monkRiel: 19724500,
+  monkUsd: 20,
+  otherRiel: 1140000,
+  otherUsd: 0,
+  totalRiel: 96754500,
+  totalUsd: 1390
+};
+
+const KATHIN_2026_BASELINE_TOTAL_RIEL = 79792400;
+const KATHIN_2026_BASELINE_TOTAL_USD = 2420;
+
+function sumKathinSummary2026(yr, ktObj) {
+  const rows = Array.isArray(ktObj?.summary2026) ? ktObj.summary2026 : [];
+  let kasangRiel = 0;
+  let kasangUsd = 0;
+  let monkRiel = 0;
+  let monkUsd = 0;
+  let otherRiel = 0;
+  let otherUsd = 0;
+
+  rows.forEach((row) => {
+    const r =
+      row?.totalRiel !== undefined
+        ? Number(row.totalRiel) || 0
+        : (Number(row?.cashRiel) || 0) + (Number(row?.qrRiel) || 0);
+    const u =
+      row?.totalUsd !== undefined
+        ? roundUsd2(row.totalUsd)
+        : roundUsd2((Number(row?.cashUsd) || 0) + (Number(row?.qrUsd) || 0));
+    const title = String(row?.title || '');
+    if (/ព្រះសង្ឃ/.test(title)) {
+      monkRiel += r;
+      monkUsd = roundUsd2(monkUsd + u);
+    } else if (/ចង្ហាន់/.test(title)) {
+      otherRiel += r;
+      otherUsd = roundUsd2(otherUsd + u);
+    } else {
+      kasangRiel += r;
+      kasangUsd = roundUsd2(kasangUsd + u);
+    }
+  });
+
+  // Fallback for 2027+ newly created years if summary2026 is all 0 but donors were entered in groupsData
+  const sumR = kasangRiel + monkRiel + otherRiel;
+  const sumU = roundUsd2(kasangUsd + monkUsd + otherUsd);
+  if (Number(yr) >= 2027 && sumR === 0 && sumU === 0 && ktObj?.groupsData) {
+    Object.values(ktObj.groupsData).forEach((grp) => {
+      (grp?.donors || []).forEach((d) => {
+        kasangRiel += (Number(d?.cashRiel) || 0) + (Number(d?.qrRiel) || 0);
+        kasangUsd = roundUsd2(kasangUsd + (Number(d?.cashUsd) || 0) + (Number(d?.qrUsd) || 0));
+      });
+    });
+  }
+
+  return {
+    year: String(yr),
+    kasangRiel,
+    kasangUsd,
+    monkRiel,
+    monkUsd,
+    otherRiel,
+    otherUsd,
+    totalRiel: kasangRiel + monkRiel + otherRiel,
+    totalUsd: roundUsd2(kasangUsd + monkUsd + otherUsd)
+  };
+}
+
+function sumKathin2025Sections(sections = []) {
+  if (!Array.isArray(sections) || sections.length === 0) {
+    return { ...KATHIN_2025_FALLBACK };
+  }
+  let kasangRiel = 0;
+  let kasangUsd = 0;
+  let monkRiel = 0;
+  let monkUsd = 0;
+  let otherRiel = 0;
+  let otherUsd = 0;
+
+  sections.forEach((sec) => {
+    const label = String(sec?.section || '');
+    const r = Number(sec?.totalRiel) || (Number(sec?.day1Riel) || 0) + (Number(sec?.day2Riel) || 0);
+    const u = roundUsd2(
+      sec?.totalUsd !== undefined
+        ? sec.totalUsd
+        : (Number(sec?.day1Usd) || 0) + (Number(sec?.day2Usd) || 0)
+    );
+    if (/ព្រះសង្ឃ/.test(label)) {
+      monkRiel += r;
+      monkUsd = roundUsd2(monkUsd + u);
+    } else if (/កសាង|សង្កត់ត្រៃ/.test(label)) {
+      kasangRiel += r;
+      kasangUsd = roundUsd2(kasangUsd + u);
+    } else {
+      otherRiel += r;
+      otherUsd = roundUsd2(otherUsd + u);
+    }
+  });
+
+  return {
+    year: '2025',
+    kasangRiel,
+    kasangUsd,
+    monkRiel,
+    monkUsd,
+    otherRiel,
+    otherUsd,
+    totalRiel: kasangRiel + monkRiel + otherRiel,
+    totalUsd: roundUsd2(kasangUsd + monkUsd + otherUsd)
+  };
+}
+
+/**
+ * Build live + historical yearly totals catalog for Kathin across 2025, 2026, 2027+.
+ * Guards 2025 against untouched cloned 2026 summary2026 so authentic 2025 sections are preserved.
+ */
+export function buildKathinYearlyComparisonCatalog(yearsArchive = {}, currentKt = null, activeYear = '2026') {
+  const byYear = {};
+  const archiveKeys = sortYearsAsc(Object.keys(yearsArchive || {}));
+
+  const sections2025Source =
+    yearsArchive?.['2025']?.ceremonies?.kathin?.summary2025Sections ||
+    yearsArchive?.['2026']?.ceremonies?.kathin?.summary2025Sections ||
+    currentKt?.summary2025Sections;
+
+  archiveKeys.forEach((yr) => {
+    const kt = yearsArchive?.[yr]?.ceremonies?.kathin;
+    if (yr === '2025') {
+      const liveSum = sumKathinSummary2026('2025', kt);
+      const isUntouched2026Clone =
+        liveSum.totalRiel === KATHIN_2026_BASELINE_TOTAL_RIEL &&
+        liveSum.totalUsd === KATHIN_2026_BASELINE_TOTAL_USD;
+      if (isUntouched2026Clone || (liveSum.totalRiel === 0 && liveSum.totalUsd === 0)) {
+        byYear['2025'] = sumKathin2025Sections(sections2025Source);
+      } else {
+        byYear['2025'] = liveSum;
+      }
+      return;
+    }
+    byYear[yr] = sumKathinSummary2026(yr, kt);
+  });
+
+  if (!byYear['2025'] && sections2025Source) {
+    byYear['2025'] = sumKathin2025Sections(sections2025Source);
+  }
+  if (activeYear && !byYear[String(activeYear)] && currentKt) {
+    byYear[String(activeYear)] = sumKathinSummary2026(String(activeYear), currentKt);
+  }
+
+  return {
+    years: sortYearsAsc(Object.keys(byYear)),
+    byYear
+  };
+}
+
+/**
+ * Compute dynamic 4-row Kathin comparison table (Year A, Year B, Decrease, Increase).
+ */
+export function buildKathinComparisonRows(rowA = {}, rowB = {}, yearA = '2025', yearB = '2026') {
+  const shortA = toKhmerDigits(String(yearA).slice(-2));
+  const shortB = toKhmerDigits(String(yearB).slice(-2));
+  const fields = [
+    ['kasangRiel', false],
+    ['kasangUsd', true],
+    ['monkRiel', false],
+    ['monkUsd', true],
+    ['otherRiel', false],
+    ['otherUsd', true],
+    ['totalRiel', false],
+    ['totalUsd', true]
+  ];
+
+  const decRow = { kind: 'decrease', year: `ថយចុះ (${shortA}→${shortB})` };
+  const incRow = { kind: 'increase', year: `កើនឡើង (${shortA}→${shortB})` };
+  fields.forEach(([key, isUsd]) => {
+    const a = Number(rowA?.[key]) || 0;
+    const b = Number(rowB?.[key]) || 0;
+    decRow[key] = a > b ? (isUsd ? roundUsd2(a - b) : Math.round(a - b)) : 0;
+    incRow[key] = b > a ? (isUsd ? roundUsd2(b - a) : Math.round(b - a)) : 0;
+  });
+
+  return [
+    { kind: 'year', ...rowA, year: toKhmerDigits(String(yearA)) },
+    { kind: 'year', ...rowB, year: toKhmerDigits(String(yearB)) },
+    decRow,
+    incRow
+  ];
+}
+
+function normalizeCeremonyMatchKey(cer) {
+  const raw = String(cer?.shortTitle || cer?.name || '')
+    .replace(/ឆ្នាំ\s*[០-៩0-9]{4}/g, '')
+    .replace(/[០-៩0-9]{4}/g, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .toLowerCase();
+  return raw;
+}
+
+function sumSimpleCeremonyTotals(yr, cerObj, isChengMeng = false) {
+  const yearStr = String(yr);
+  const rawItems = Array.isArray(cerObj?.items) ? cerObj.items : [];
+  const rawDonors = Array.isArray(cerObj?.donors) ? cerObj.donors : [];
+
+  // For legacy Cheng Meng where both cm-2025-* and cm-2026-* were cloned into 2025 & 2026 archives,
+  // filter items cleanly by year tag so 2025 shows only 2025 items and 2026 shows only 2026 items.
+  const hasMixedLegacyYears =
+    isChengMeng &&
+    rawItems.some((it) => String(it?.id || '').startsWith('cm-2025-')) &&
+    rawItems.some((it) => String(it?.id || '').startsWith('cm-2026-'));
+
+  const filteredItems = hasMixedLegacyYears
+    ? rawItems.filter((it) => {
+        const idStr = String(it?.id || '');
+        const dateYear = extractFourDigitYear(it?.date || it?.description || '');
+        if (idStr.startsWith(`cm-${yearStr}-`)) return true;
+        if (/^cm-20\d{2}-/.test(idStr)) return false;
+        if (dateYear) return dateYear === yearStr;
+        return true;
+      })
+    : rawItems;
+
+  let incomeRiel = 0;
+  let incomeUsd = 0;
+  let expenseRiel = 0;
+  let expenseUsd = 0;
+
+  filteredItems.forEach((it) => {
+    const r = Number(it?.amountRiel) || 0;
+    const u = roundUsd2(it?.amountUsd);
+    if (it?.type === 'expense') {
+      expenseRiel += r;
+      expenseUsd = roundUsd2(expenseUsd + u);
+    } else {
+      incomeRiel += r;
+      incomeUsd = roundUsd2(incomeUsd + u);
+    }
+  });
+
+  // Include direct donor list contributions
+  rawDonors.forEach((d) => {
+    incomeRiel += Number(d?.amountRiel) || 0;
+    incomeUsd = roundUsd2(incomeUsd + (Number(d?.amountUsd) || 0));
+  });
+
+  return {
+    year: yearStr,
+    incomeRiel,
+    incomeUsd,
+    expenseRiel,
+    expenseUsd,
+    netRiel: incomeRiel - expenseRiel,
+    netUsd: roundUsd2(incomeUsd - expenseUsd)
+  };
+}
+
+/**
+ * Build cross-year comparison catalog for Cheng Meng or any Custom Ceremony across all archived years.
+ */
+export function buildSimpleCeremonyComparisonCatalog(
+  yearsArchive = {},
+  ceremonyKey = 'cheng_meng',
+  currentCeremony = null,
+  activeYear = '2026',
+  isCustom = false
+) {
+  const byYear = {};
+  const archiveKeys = sortYearsAsc(Object.keys(yearsArchive || {}));
+  const matchNameKey = isCustom ? normalizeCeremonyMatchKey(currentCeremony) : '';
+
+  archiveKeys.forEach((yr) => {
+    const cers = yearsArchive?.[yr]?.ceremonies;
+    let targetCer = null;
+    if (isCustom) {
+      const list = Array.isArray(cers?.customList) ? cers.customList : [];
+      targetCer =
+        list.find((c) => c?.id === ceremonyKey) ||
+        (matchNameKey ? list.find((c) => normalizeCeremonyMatchKey(c) === matchNameKey) : null) ||
+        null;
+    } else {
+      targetCer = cers?.[ceremonyKey] || null;
+    }
+    byYear[yr] = sumSimpleCeremonyTotals(yr, targetCer, !isCustom && ceremonyKey === 'cheng_meng');
+  });
+
+  if (activeYear && !byYear[String(activeYear)] && currentCeremony) {
+    byYear[String(activeYear)] = sumSimpleCeremonyTotals(
+      String(activeYear),
+      currentCeremony,
+      !isCustom && ceremonyKey === 'cheng_meng'
+    );
+  }
+
+  return {
+    years: sortYearsAsc(Object.keys(byYear)),
+    byYear
+  };
+}
+
+/**
+ * Compute dynamic 4-row Cheng Meng / Custom Ceremony comparison table (Year A, Year B, Decrease, Increase).
+ */
+export function buildSimpleCeremonyComparisonRows(rowA = {}, rowB = {}, yearA = '2025', yearB = '2026') {
+  const shortA = toKhmerDigits(String(yearA).slice(-2));
+  const shortB = toKhmerDigits(String(yearB).slice(-2));
+  const fields = [
+    ['incomeRiel', false],
+    ['incomeUsd', true],
+    ['expenseRiel', false],
+    ['expenseUsd', true],
+    ['netRiel', false],
+    ['netUsd', true]
+  ];
+
+  const decRow = { kind: 'decrease', year: `ថយចុះ (${shortA}→${shortB})` };
+  const incRow = { kind: 'increase', year: `កើនឡើង (${shortA}→${shortB})` };
+  fields.forEach(([key, isUsd]) => {
+    const a = Number(rowA?.[key]) || 0;
+    const b = Number(rowB?.[key]) || 0;
+    decRow[key] = a > b ? (isUsd ? roundUsd2(a - b) : Math.round(a - b)) : 0;
+    incRow[key] = b > a ? (isUsd ? roundUsd2(b - a) : Math.round(b - a)) : 0;
+  });
+
+  return [
+    { kind: 'year', ...rowA, year: toKhmerDigits(String(yearA)) },
+    { kind: 'year', ...rowB, year: toKhmerDigits(String(yearB)) },
+    decRow,
+    incRow
+  ];
+}
+
+function summarizeAnnualBudgetYear(yr, ieObj) {
+  const ie = ieObj || {};
+  const monthsData = ie.monthsData || {};
+  const monthKeys = Object.keys(monthsData);
+  const annualRows =
+    String(yr) === '2025' && Array.isArray(ie.annualRows) && ie.annualRows.length > 0
+      ? ie.annualRows
+      : buildAnnualRowsFromMonths(monthsData, String(yr));
+
+  const openingRiel =
+    ie.annualOpeningRiel !== undefined
+      ? Number(ie.annualOpeningRiel) || 0
+      : Number((monthsData[monthKeys[0]] || {}).openingRiel) || 0;
+  const openingUsd =
+    ie.annualOpeningUsd !== undefined
+      ? roundUsd2(ie.annualOpeningUsd)
+      : roundUsd2((monthsData[monthKeys[0]] || {}).openingUsd);
+
+  let totalIncomeRiel = 0;
+  let totalIncomeUsd = 0;
+  let totalExpenseRiel = 0;
+  let totalExpenseUsd = 0;
+  const byMonth = {};
+
+  annualRows.forEach((row, idx) => {
+    const incR = Number(row?.incomeRiel) || 0;
+    const incU = roundUsd2(row?.incomeUsd);
+    const expR = Number(row?.expenseRiel) || 0;
+    const expU = roundUsd2(row?.expenseUsd);
+    totalIncomeRiel += incR;
+    totalIncomeUsd = roundUsd2(totalIncomeUsd + incU);
+    totalExpenseRiel += expR;
+    totalExpenseUsd = roundUsd2(totalExpenseUsd + expU);
+
+    // Resolve month index 1..12 from Khmer month name or DD/MM/YYYY date
+    let mIdx = getMonthIndexFromKey(row?.month || '');
+    if (!mIdx && row?.date) {
+      const dm = String(row.date).match(/^\d{1,2}\/(\d{1,2})\/\d{4}$/);
+      if (dm) mIdx = Number(dm[1]);
+    }
+    if (!mIdx) mIdx = Math.min(12, idx + 1);
+    if (!byMonth[mIdx]) {
+      byMonth[mIdx] = { incomeRiel: 0, incomeUsd: 0, expenseRiel: 0, expenseUsd: 0 };
+    }
+    byMonth[mIdx].incomeRiel += incR;
+    byMonth[mIdx].incomeUsd = roundUsd2(byMonth[mIdx].incomeUsd + incU);
+    byMonth[mIdx].expenseRiel += expR;
+    byMonth[mIdx].expenseUsd = roundUsd2(byMonth[mIdx].expenseUsd + expU);
+  });
+
+  const closingRiel =
+    annualRows.length > 0 ? Number(annualRows[annualRows.length - 1].balanceRiel) || 0 : openingRiel;
+  const closingUsd =
+    annualRows.length > 0 ? roundUsd2(annualRows[annualRows.length - 1].balanceUsd) : openingUsd;
+
+  return {
+    year: String(yr),
+    openingRiel,
+    openingUsd,
+    totalIncomeRiel,
+    totalIncomeUsd,
+    totalExpenseRiel,
+    totalExpenseUsd,
+    closingRiel,
+    closingUsd,
+    byMonth
+  };
+}
+
+/**
+ * Build cross-year Annual Budget comparison catalog across all years in yearsArchive (2025, 2026, 2027+).
+ */
+export function buildAnnualBudgetComparisonCatalog(
+  yearsArchive = {},
+  currentIncomeExpense = null,
+  activeYear = '2026'
+) {
+  const byYear = {};
+  const archiveKeys = sortYearsAsc(Object.keys(yearsArchive || {}));
+
+  archiveKeys.forEach((yr) => {
+    byYear[yr] = summarizeAnnualBudgetYear(yr, yearsArchive?.[yr]?.incomeExpense);
+  });
+
+  if (activeYear && !byYear[String(activeYear)] && currentIncomeExpense) {
+    byYear[String(activeYear)] = summarizeAnnualBudgetYear(String(activeYear), currentIncomeExpense);
+  }
+
+  return {
+    years: sortYearsAsc(Object.keys(byYear)),
+    byYear
+  };
+}
+
+/**
+ * Compute both 4-row Annual Summary comparison AND 12-month Jan..Dec detailed comparison between yearA and yearB.
+ */
+export function buildAnnualBudgetComparisonData(dataA = {}, dataB = {}, yearA = '2025', yearB = '2026') {
+  const shortA = toKhmerDigits(String(yearA).slice(-2));
+  const shortB = toKhmerDigits(String(yearB).slice(-2));
+  const summaryFields = [
+    ['openingRiel', false],
+    ['openingUsd', true],
+    ['totalIncomeRiel', false],
+    ['totalIncomeUsd', true],
+    ['totalExpenseRiel', false],
+    ['totalExpenseUsd', true],
+    ['closingRiel', false],
+    ['closingUsd', true]
+  ];
+
+  const decRow = { kind: 'decrease', year: `ថយចុះ (${shortA}→${shortB})` };
+  const incRow = { kind: 'increase', year: `កើនឡើង (${shortA}→${shortB})` };
+  summaryFields.forEach(([key, isUsd]) => {
+    const a = Number(dataA?.[key]) || 0;
+    const b = Number(dataB?.[key]) || 0;
+    decRow[key] = a > b ? (isUsd ? roundUsd2(a - b) : Math.round(a - b)) : 0;
+    incRow[key] = b > a ? (isUsd ? roundUsd2(b - a) : Math.round(b - a)) : 0;
+  });
+
+  const summaryRows = [
+    { kind: 'year', ...dataA, year: toKhmerDigits(String(yearA)) },
+    { kind: 'year', ...dataB, year: toKhmerDigits(String(yearB)) },
+    decRow,
+    incRow
+  ];
+
+  const monthlyRows = [];
+  for (let mIdx = 1; mIdx <= 12; mIdx += 1) {
+    const mA = dataA?.byMonth?.[mIdx] || { incomeRiel: 0, incomeUsd: 0, expenseRiel: 0, expenseUsd: 0 };
+    const mB = dataB?.byMonth?.[mIdx] || { incomeRiel: 0, incomeUsd: 0, expenseRiel: 0, expenseUsd: 0 };
+    monthlyRows.push({
+      monthIndex: mIdx,
+      monthLabel: `ខែ${KHMER_MONTHS[mIdx - 1]}`,
+      incARiel: mA.incomeRiel,
+      incAUsd: mA.incomeUsd,
+      incBRiel: mB.incomeRiel,
+      incBUsd: mB.incomeUsd,
+      incDiffRiel: Math.round(mB.incomeRiel - mA.incomeRiel),
+      incDiffUsd: roundUsd2(mB.incomeUsd - mA.incomeUsd),
+      expARiel: mA.expenseRiel,
+      expAUsd: mA.expenseUsd,
+      expBRiel: mB.expenseRiel,
+      expBUsd: mB.expenseUsd,
+      expDiffRiel: Math.round(mB.expenseRiel - mA.expenseRiel),
+      expDiffUsd: roundUsd2(mB.expenseUsd - mA.expenseUsd)
+    });
+  }
+
+  return {
+    summaryRows,
+    monthlyRows,
+    monthlyTotals: {
+      incARiel: Number(dataA?.totalIncomeRiel) || 0,
+      incAUsd: roundUsd2(dataA?.totalIncomeUsd),
+      incBRiel: Number(dataB?.totalIncomeRiel) || 0,
+      incBUsd: roundUsd2(dataB?.totalIncomeUsd),
+      incDiffRiel: Math.round((Number(dataB?.totalIncomeRiel) || 0) - (Number(dataA?.totalIncomeRiel) || 0)),
+      incDiffUsd: roundUsd2((Number(dataB?.totalIncomeUsd) || 0) - (Number(dataA?.totalIncomeUsd) || 0)),
+      expARiel: Number(dataA?.totalExpenseRiel) || 0,
+      expAUsd: roundUsd2(dataA?.totalExpenseUsd),
+      expBRiel: Number(dataB?.totalExpenseRiel) || 0,
+      expBUsd: roundUsd2(dataB?.totalExpenseUsd),
+      expDiffRiel: Math.round((Number(dataB?.totalExpenseRiel) || 0) - (Number(dataA?.totalExpenseRiel) || 0)),
+      expDiffUsd: roundUsd2((Number(dataB?.totalExpenseUsd) || 0) - (Number(dataA?.totalExpenseUsd) || 0))
+    }
+  };
+}
+
+function sumCeremonyExplicitExpenses(cerObj, shiftsOrGroupsKey = null) {
+  if (!cerObj || typeof cerObj !== 'object') return { riel: 0, usd: 0 };
+  let riel = 0;
+  let usd = 0;
+  (cerObj.expenses || []).forEach((ex) => {
+    riel += Number(ex?.amountRiel ?? ex?.expenseRiel) || 0;
+    usd = roundUsd2(usd + (Number(ex?.amountUsd ?? ex?.expenseUsd) || 0));
+  });
+  if (shiftsOrGroupsKey && cerObj[shiftsOrGroupsKey]) {
+    Object.values(cerObj[shiftsOrGroupsKey]).forEach((bucket) => {
+      (bucket?.donors || []).forEach((d) => {
+        riel += Number(d?.expenseRiel) || 0;
+        usd = roundUsd2(usd + (Number(d?.expenseUsd) || 0));
+      });
+    });
+  }
+  return { riel, usd };
+}
+
+function calcPercentChange(baseVal, targetVal) {
+  const a = Number(baseVal) || 0;
+  const b = Number(targetVal) || 0;
+  if (a === 0) return null;
+  return Number((((b - a) / Math.abs(a)) * 100).toFixed(1));
+}
+
+/**
+ * Build unified cross-year comparison catalog for ALL Ceremonies (Income, Expense, Net Balance)
+ * across 2024, 2025, 2026, 2027+ for OverallStatisticsView -> ស្ថិតិពិធីបុណ្យ -> កើន/ថយ.
+ */
+export function buildAllCeremoniesComparisonCatalog(yearsArchive = {}, activeYear = '2026') {
+  const archiveKeys = sortYearsAsc(Object.keys(yearsArchive || {}));
+  const activeCers = yearsArchive?.[String(activeYear)]?.ceremonies || {};
+
+  const pbCat = buildPbYearlyComparisonCatalog(yearsArchive, activeCers.pchum_ben, activeYear);
+  const ktCat = buildKathinYearlyComparisonCatalog(yearsArchive, activeCers.kathin, activeYear);
+  const knyCat = buildKnyYearlyComparisonCatalog(yearsArchive, activeCers.khmer_new_year, activeYear);
+  const cmCat = buildSimpleCeremonyComparisonCatalog(
+    yearsArchive,
+    'cheng_meng',
+    activeCers.cheng_meng,
+    activeYear,
+    false
+  );
+
+  const allYears = sortYearsAsc([
+    ...archiveKeys,
+    ...pbCat.years,
+    ...ktCat.years,
+    ...knyCat.years,
+    ...cmCat.years
+  ]);
+
+  // Discover all unique custom ceremonies across every archived year
+  const customMap = new Map();
+  archiveKeys.forEach((yr) => {
+    const list = yearsArchive?.[yr]?.ceremonies?.customList || [];
+    list.forEach((c) => {
+      if (!c) return;
+      const normKey = normalizeCeremonyMatchKey(c) || c.id;
+      if (!customMap.has(normKey)) {
+        customMap.set(normKey, {
+          id: c.id,
+          icon: c.icon || '🪷',
+          label: c.name || c.shortTitle || 'ពិធីបុណ្យថ្មី',
+          shortLabel: c.shortTitle || c.name || 'ពិធីបុណ្យថ្មី',
+          sample: c
+        });
+      }
+    });
+  });
+
+  const ceremonyDefs = [
+    {
+      id: 'pchum_ben',
+      icon: '🌾',
+      label: 'បុណ្យកាន់បិណ្ឌ និងភ្ជុំបិណ្ឌ',
+      shortLabel: 'ភ្ជុំបិណ្ឌ',
+      getYearMetrics: (yr) => {
+        const row = pbCat.byYear[yr] || {};
+        const incR = Number(row.totalRiel) || 0;
+        const incU = roundUsd2(row.totalUsd);
+        const pbRaw = yearsArchive?.[yr]?.ceremonies?.pchum_ben;
+        const exp = yr === '2024' ? { riel: 0, usd: 0 } : sumCeremonyExplicitExpenses(pbRaw, 'shiftsData');
+        return {
+          incomeRiel: incR,
+          incomeUsd: incU,
+          expenseRiel: exp.riel,
+          expenseUsd: exp.usd,
+          balanceRiel: incR - exp.riel,
+          balanceUsd: roundUsd2(incU - exp.usd)
+        };
+      }
+    },
+    {
+      id: 'kathin',
+      icon: '☸️',
+      label: 'បុណ្យកឋិនទានសាមគ្គី',
+      shortLabel: 'កឋិនទាន',
+      getYearMetrics: (yr) => {
+        const row = ktCat.byYear[yr] || {};
+        const incR = Number(row.totalRiel) || 0;
+        const incU = roundUsd2(row.totalUsd);
+        const ktRaw = yearsArchive?.[yr]?.ceremonies?.kathin;
+        const exp = yr === '2024' ? { riel: 0, usd: 0 } : sumCeremonyExplicitExpenses(ktRaw, 'groupsData');
+        return {
+          incomeRiel: incR,
+          incomeUsd: incU,
+          expenseRiel: exp.riel,
+          expenseUsd: exp.usd,
+          balanceRiel: incR - exp.riel,
+          balanceUsd: roundUsd2(incU - exp.usd)
+        };
+      }
+    },
+    {
+      id: 'khmer_new_year',
+      icon: '🌴',
+      label: 'បុណ្យចូលឆ្នាំថ្មីប្រពៃណីជាតិខ្មែរ',
+      shortLabel: 'ចូលឆ្នាំខ្មែរ',
+      getYearMetrics: (yr) => {
+        const row = knyCat.byYear[yr] || {};
+        const incR = Number(row.totalRiel) || 0;
+        const incU = roundUsd2(row.totalUsd);
+        const knyRaw = yearsArchive?.[yr]?.ceremonies?.khmer_new_year;
+        let expR = 0;
+        let expU = 0;
+        if (yr !== '2024' && knyRaw) {
+          if (knyRaw.expenseRiel !== undefined || knyRaw.expenseUsd !== undefined) {
+            expR = Number(knyRaw.expenseRiel) || 0;
+            expU = roundUsd2(knyRaw.expenseUsd);
+          } else {
+            const fb = buildDefaultKnyYearData(yr, knyRaw);
+            expR = Number(fb.expenseRiel) || 0;
+            expU = roundUsd2(fb.expenseUsd);
+          }
+        }
+        return {
+          incomeRiel: incR,
+          incomeUsd: incU,
+          expenseRiel: expR,
+          expenseUsd: expU,
+          balanceRiel: incR - expR,
+          balanceUsd: roundUsd2(incU - expU)
+        };
+      }
+    },
+    {
+      id: 'cheng_meng',
+      icon: '🕯️',
+      label: 'ពិធីបុណ្យឆេងម៉េង',
+      shortLabel: 'ឆេងម៉េង',
+      getYearMetrics: (yr) => {
+        const row = cmCat.byYear[yr] || {};
+        const incR = Number(row.incomeRiel) || 0;
+        const incU = roundUsd2(row.incomeUsd);
+        const expR = Number(row.expenseRiel) || 0;
+        const expU = roundUsd2(row.expenseUsd);
+        return {
+          incomeRiel: incR,
+          incomeUsd: incU,
+          expenseRiel: expR,
+          expenseUsd: expU,
+          balanceRiel: incR - expR,
+          balanceUsd: roundUsd2(incU - expU)
+        };
+      }
+    }
+  ];
+
+  customMap.forEach((meta) => {
+    const customCat = buildSimpleCeremonyComparisonCatalog(
+      yearsArchive,
+      meta.id,
+      meta.sample,
+      activeYear,
+      true
+    );
+    ceremonyDefs.push({
+      id: meta.id,
+      icon: meta.icon,
+      label: meta.label,
+      shortLabel: meta.shortLabel,
+      isCustom: true,
+      getYearMetrics: (yr) => {
+        const row = customCat.byYear[yr] || {};
+        const incR = Number(row.incomeRiel) || 0;
+        const incU = roundUsd2(row.incomeUsd);
+        const expR = Number(row.expenseRiel) || 0;
+        const expU = roundUsd2(row.expenseUsd);
+        return {
+          incomeRiel: incR,
+          incomeUsd: incU,
+          expenseRiel: expR,
+          expenseUsd: expU,
+          balanceRiel: incR - expR,
+          balanceUsd: roundUsd2(incU - expU)
+        };
+      }
+    });
+  });
+
+  return {
+    years: allYears,
+    ceremonyDefs
+  };
+}
+
+/**
+ * Compute side-by-side Income, Expense, and Net Balance comparison for ALL Ceremonies between yearA & yearB.
+ */
+export function buildAllCeremoniesComparisonData(catalog, yearA = '2025', yearB = '2026') {
+  const defs = catalog?.ceremonyDefs || [];
+  const yA = String(yearA);
+  const yB = String(yearB);
+
+  const totals = {
+    incomeARiel: 0,
+    incomeAUsd: 0,
+    expenseARiel: 0,
+    expenseAUsd: 0,
+    balanceARiel: 0,
+    balanceAUsd: 0,
+    incomeBRiel: 0,
+    incomeBUsd: 0,
+    expenseBRiel: 0,
+    expenseBUsd: 0,
+    balanceBRiel: 0,
+    balanceBUsd: 0
+  };
+
+  const rows = defs.map((def) => {
+    const a = def.getYearMetrics(yA);
+    const b = def.getYearMetrics(yB);
+
+    totals.incomeARiel += a.incomeRiel;
+    totals.incomeAUsd = roundUsd2(totals.incomeAUsd + a.incomeUsd);
+    totals.expenseARiel += a.expenseRiel;
+    totals.expenseAUsd = roundUsd2(totals.expenseAUsd + a.expenseUsd);
+    totals.balanceARiel += a.balanceRiel;
+    totals.balanceAUsd = roundUsd2(totals.balanceAUsd + a.balanceUsd);
+
+    totals.incomeBRiel += b.incomeRiel;
+    totals.incomeBUsd = roundUsd2(totals.incomeBUsd + b.incomeUsd);
+    totals.expenseBRiel += b.expenseRiel;
+    totals.expenseBUsd = roundUsd2(totals.expenseBUsd + b.expenseUsd);
+    totals.balanceBRiel += b.balanceRiel;
+    totals.balanceBUsd = roundUsd2(totals.balanceBUsd + b.balanceUsd);
+
+    return {
+      id: def.id,
+      icon: def.icon,
+      label: def.label,
+      shortLabel: def.shortLabel,
+      isCustom: Boolean(def.isCustom),
+      incomeARiel: a.incomeRiel,
+      incomeAUsd: a.incomeUsd,
+      expenseARiel: a.expenseRiel,
+      expenseAUsd: a.expenseUsd,
+      balanceARiel: a.balanceRiel,
+      balanceAUsd: a.balanceUsd,
+      incomeBRiel: b.incomeRiel,
+      incomeBUsd: b.incomeUsd,
+      expenseBRiel: b.expenseRiel,
+      expenseBUsd: b.expenseUsd,
+      balanceBRiel: b.balanceRiel,
+      balanceBUsd: b.balanceUsd,
+      incomeDiffRiel: Math.round(b.incomeRiel - a.incomeRiel),
+      incomeDiffUsd: roundUsd2(b.incomeUsd - a.incomeUsd),
+      incomePct: calcPercentChange(a.incomeRiel, b.incomeRiel),
+      expenseDiffRiel: Math.round(b.expenseRiel - a.expenseRiel),
+      expenseDiffUsd: roundUsd2(b.expenseUsd - a.expenseUsd),
+      expensePct: calcPercentChange(a.expenseRiel, b.expenseRiel),
+      balanceDiffRiel: Math.round(b.balanceRiel - a.balanceRiel),
+      balanceDiffUsd: roundUsd2(b.balanceUsd - a.balanceUsd),
+      balancePct: calcPercentChange(a.balanceRiel, b.balanceRiel)
+    };
+  });
+
+  return {
+    rows,
+    totals: {
+      ...totals,
+      incomeDiffRiel: Math.round(totals.incomeBRiel - totals.incomeARiel),
+      incomeDiffUsd: roundUsd2(totals.incomeBUsd - totals.incomeAUsd),
+      incomePct: calcPercentChange(totals.incomeARiel, totals.incomeBRiel),
+      expenseDiffRiel: Math.round(totals.expenseBRiel - totals.expenseARiel),
+      expenseDiffUsd: roundUsd2(totals.expenseBUsd - totals.expenseAUsd),
+      expensePct: calcPercentChange(totals.expenseARiel, totals.expenseBRiel),
+      balanceDiffRiel: Math.round(totals.balanceBRiel - totals.balanceARiel),
+      balanceDiffUsd: roundUsd2(totals.balanceBUsd - totals.balanceAUsd),
+      balancePct: calcPercentChange(totals.balanceARiel, totals.balanceBRiel)
+    }
+  };
+}

@@ -14,6 +14,7 @@ import {
 import A4SheetScaler, { WatKhemavanHeader } from './A4SheetScaler';
 import RoyalPopoverSelect from './RoyalPopoverSelect';
 import CeremonyToolbarSwitcher from './CeremonyMenuDropdown';
+import YearComparisonBar from './YearComparisonBar';
 import { CeremonyDonorSearchBar, QuickAddDonorModal } from './CeremonyDonorTools';
 import MobileBottomSheetEditor, {
   MobileSheetMoneyInput,
@@ -27,8 +28,36 @@ import InlinePaperCell, {
 } from './InlinePaperCell';
 import { formatRiel, formatUsd, toKhmerDigits } from '../utils/khmerUtils';
 import { getTodayDDMMYYYY } from '../utils/khmerCalendar';
-import { buildDefaultKnyYearData, getVisibleCeremonyIds } from '../utils/yearDataManager';
+import {
+  buildDefaultKnyYearData,
+  buildKathinComparisonRows,
+  buildKathinYearlyComparisonCatalog,
+  buildKnyComparisonRows,
+  buildKnyYearlyComparisonCatalog,
+  buildPbComparisonData,
+  buildPbYearlyComparisonCatalog,
+  buildSimpleCeremonyComparisonCatalog,
+  buildSimpleCeremonyComparisonRows,
+  getDefaultComparisonYearPair,
+  getVisibleCeremonyIds
+} from '../utils/yearDataManager';
 import { registerInlineEditFlusher } from '../utils/inlineEditGuard';
+
+function formatSignedRiel(val) {
+  const n = Math.round(Number(val) || 0);
+  if (n === 0) return '0\u00A0៛';
+  return `${n > 0 ? '+' : '-'}${Math.abs(n).toLocaleString('en-US')}\u00A0៛`;
+}
+
+function formatSignedUsd(val) {
+  const n = Number((Number(val) || 0).toFixed(2));
+  if (n === 0) return '$0';
+  const abs = Math.abs(n);
+  const absStr = Number.isInteger(abs)
+    ? abs.toLocaleString('en-US')
+    : abs.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  return `${n > 0 ? '+' : '-'}$${absStr}`;
+}
 
 /**
  * Wat Khemavan (Boeng Snay) 4 Ceremonies — Pure Paper-First Full-Row Inline Editing (/mp)
@@ -40,6 +69,7 @@ import { registerInlineEditFlusher } from '../utils/inlineEditGuard';
 export default function CeremonyViews({
   activeSubTab,
   appState,
+  yearsArchive = null,
   mutateAppState,
   isMobile = false,
   mobileCenterActionRef = null,
@@ -60,6 +90,7 @@ export default function CeremonyViews({
         : visibleCeremonyIds[0];
 
   const [searchQuery, setSearchQuery] = useState('');
+  const [comparePairByCeremony, setComparePairByCeremony] = useState({});
   const [addDonorModal, setAddDonorModal] = useState(null); // { ceremony: 'pchum_ben' | 'kathin', initialName: string }
   const [highlightedDonorId, setHighlightedDonorId] = useState(null);
   const [ktRequisitesReturnMode, setKtRequisitesReturnMode] = useState('summary_all');
@@ -68,6 +99,31 @@ export default function CeremonyViews({
   const [ktGroupError, setKtGroupError] = useState('');
   const ktGroupInputRef = useRef(null);
   const highlightTimerRef = useRef(null);
+
+  useEffect(() => {
+    setComparePairByCeremony({});
+  }, [activeYear]);
+
+  const resolveComparisonPair = (ceremonyId, availableYears) => {
+    const saved = comparePairByCeremony[ceremonyId];
+    if (
+      Array.isArray(saved) &&
+      saved.length === 2 &&
+      saved[0] !== saved[1] &&
+      availableYears.includes(saved[0]) &&
+      availableYears.includes(saved[1])
+    ) {
+      return saved;
+    }
+    return getDefaultComparisonYearPair(availableYears, activeYear);
+  };
+
+  const setComparisonPair = (ceremonyId, nextA, nextB) => {
+    setComparePairByCeremony((prev) => ({
+      ...prev,
+      [ceremonyId]: [String(nextA), String(nextB)]
+    }));
+  };
 
   useEffect(() => {
     setSearchQuery('');
@@ -684,13 +740,33 @@ export default function CeremonyViews({
       </div>
     );
 
+    const pbCompCatalog = buildPbYearlyComparisonCatalog(yearsArchive, pb, activeYear);
+    const [pbCompYearA, pbCompYearB] = resolveComparisonPair('pchum_ben', pbCompCatalog.years);
+    const pbCompYearAKh = toKhmerDigits(pbCompYearA);
+    const pbCompYearBKh = toKhmerDigits(pbCompYearB);
+    const pbCompData = buildPbComparisonData(
+      pbCompCatalog.byYear[pbCompYearA],
+      pbCompCatalog.byYear[pbCompYearB],
+      pbCompYearA,
+      pbCompYearB
+    );
+    const pbComparisonBar = (
+      <YearComparisonBar
+        availableYears={pbCompCatalog.years}
+        yearA={pbCompYearA}
+        yearB={pbCompYearB}
+        activeYear={activeYear}
+        onSelectPair={(a, b) => setComparisonPair('pchum_ben', a, b)}
+      />
+    );
+
     const pbExportTitle =
       docMode === 'bela_summary'
         ? `បញ្ជីបេឡាបច្ច័យកាន់បិណ្ឌ និងភ្ជុំបិណ្ឌទាំង ១៥ វេន ឆ្នាំ${activeYearKh}`
         : docMode === 'announcement_card'
           ? `ទឹកប្រាក់ប្រកាសសម្រាប់${activeShiftKey} បុណ្យភ្ជុំបិណ្ឌ ឆ្នាំ${activeYearKh}`
           : docMode === 'year_comparison'
-            ? `របាយការណ៍សង្ខេបប្រាក់ចំណូលបុណ្យកាន់បិណ្ឌ និងភ្ជុំបិណ្ឌ ឆ្នាំ${activeYearKh}`
+            ? `របាយការណ៍ប្រៀបធៀបប្រាក់ចំណូលបុណ្យកាន់បិណ្ឌ និងភ្ជុំបិណ្ឌ (${pbCompYearAKh}-${pbCompYearBKh})`
             : `បញ្ជីបេឡាបច្ច័យកសាងបុណ្យភ្ជុំបិណ្ឌ ${activeShiftKey} ឆ្នាំ${activeYearKh}`;
 
     const pbMobileSubModeBar = !isMobile ? null : (
@@ -769,7 +845,7 @@ export default function CeremonyViews({
           pdfFileName={`${pbExportTitle}.pdf`}
           orientation={pbOrientation}
           headerControls={pbHeaderControls}
-          paperTopBar={pbTopSearchBar}
+          paperTopBar={docMode === 'year_comparison' ? pbComparisonBar : pbTopSearchBar}
           paperLeftControl={pbLeftEdgeTabs}
           paperLeftVariant="tabs"
           paperSideControl={pbRightEdgeTabs}
@@ -1335,7 +1411,7 @@ export default function CeremonyViews({
           {docMode === 'year_comparison' && (
             <>
               <h1 className="oa-a4-doc-title" style={{ marginTop: '2px' }}>
-                របាយការណ៍សង្ខេប ស្ដីពី ប្រាក់ចំណូលបុណ្យកាន់បិណ្ឌ និងភ្ជុំបិណ្ឌ (ឆ្នាំ២០២៤–២០២៦)
+                របាយការណ៍ប្រៀបធៀប ស្ដីពី ប្រាក់ចំណូលបុណ្យកាន់បិណ្ឌ និងភ្ជុំបិណ្ឌ (ឆ្នាំ{pbCompYearAKh}–{pbCompYearBKh})
               </h1>
 
               <table className="oa-cer-table oa-cer-dense">
@@ -1351,8 +1427,8 @@ export default function CeremonyViews({
                   </tr>
                 </thead>
                 <tbody>
-                  {(pb.comparisonRows || []).map((r, i) => (
-                    <tr key={i}>
+                  {pbCompData.yearRows.map((r, i) => (
+                    <tr key={`${r.year}-${i}`}>
                       <td className="oa-cer-date" style={{ textAlign: 'center', fontWeight: 700 }}>{r.year}</td>
                       <td className="oa-col-inc" style={{ textAlign: 'right' }}>
                         <span className="oa-nowrap-chunk">{formatRiel(r.kasangRiel)}</span> /{' '}
@@ -1374,23 +1450,38 @@ export default function CeremonyViews({
                       </td>
                     </tr>
                   ))}
-                  <tr>
-                    <td className="oa-cer-date" style={{ textAlign: 'center', fontWeight: 700 }}>កើន/ថយ (២៥-&gt;២៦)</td>
-                    <td className="oa-col-inc-total" style={{ textAlign: 'right', fontWeight: 700 }}>
-                      <span className="oa-nowrap-chunk">{'+15,505,100\u00A0៛'}</span> / <span className="oa-nowrap-chunk">+$9,900</span>
-                    </td>
-                    <td className="oa-col-inc-total" style={{ textAlign: 'right', fontWeight: 700 }}>
-                      <span className="oa-nowrap-chunk">{'+512,000\u00A0៛'}</span> / <span className="oa-nowrap-chunk">+$5</span>
-                    </td>
-                    <td className="oa-col-exp-total" style={{ textAlign: 'right' }}>
-                      <span className="oa-nowrap-chunk">{'-4,055,500\u00A0៛'}</span> / <span className="oa-nowrap-chunk">-$85</span>
-                    </td>
-                    <td className="oa-cer-num oa-col-exp-total" style={{ textAlign: 'right' }}>{'-1,242,500\u00A0៛'}</td>
-                    <td className="oa-cer-num oa-col-inc-total" style={{ textAlign: 'right' }}>{'+766,600\u00A0៛'}</td>
-                    <td className="oa-col-bal-total" style={{ textAlign: 'right', fontWeight: 700 }}>
-                      <span className="oa-nowrap-chunk">{'+11,485,700\u00A0៛'}</span> / <span className="oa-nowrap-chunk">+$9,820</span>
-                    </td>
-                  </tr>
+                  {(() => {
+                    const df = pbCompData.diffRow;
+                    const diffTone = (rVal, uVal = 0) =>
+                      rVal < 0 || (rVal === 0 && uVal < 0) ? 'oa-col-exp-total' : 'oa-col-inc-total';
+                    return (
+                      <tr>
+                        <td className="oa-cer-date" style={{ textAlign: 'center', fontWeight: 700 }}>{df.label}</td>
+                        <td className={diffTone(df.kasangRiel, df.kasangUsd)} style={{ textAlign: 'right', fontWeight: 700 }}>
+                          <span className="oa-nowrap-chunk">{formatSignedRiel(df.kasangRiel)}</span> /{' '}
+                          <span className="oa-nowrap-chunk">{formatSignedUsd(df.kasangUsd)}</span>
+                        </td>
+                        <td className={diffTone(df.phnomKhsachRiel, df.phnomKhsachUsd)} style={{ textAlign: 'right', fontWeight: 700 }}>
+                          <span className="oa-nowrap-chunk">{formatSignedRiel(df.phnomKhsachRiel)}</span> /{' '}
+                          <span className="oa-nowrap-chunk">{formatSignedUsd(df.phnomKhsachUsd)}</span>
+                        </td>
+                        <td className={diffTone(df.bangsukolRiel, df.bangsukolUsd)} style={{ textAlign: 'right', fontWeight: 700 }}>
+                          <span className="oa-nowrap-chunk">{formatSignedRiel(df.bangsukolRiel)}</span> /{' '}
+                          <span className="oa-nowrap-chunk">{formatSignedUsd(df.bangsukolUsd)}</span>
+                        </td>
+                        <td className={`oa-cer-num ${diffTone(df.radioRiel)}`} style={{ textAlign: 'right', fontWeight: 700 }}>
+                          {formatSignedRiel(df.radioRiel)}
+                        </td>
+                        <td className={`oa-cer-num ${diffTone(df.bayBattaboRiel)}`} style={{ textAlign: 'right', fontWeight: 700 }}>
+                          {formatSignedRiel(df.bayBattaboRiel)}
+                        </td>
+                        <td className="oa-col-bal-total" style={{ textAlign: 'right', fontWeight: 700 }}>
+                          <span className="oa-nowrap-chunk">{formatSignedRiel(df.totalRiel)}</span> /{' '}
+                          <span className="oa-nowrap-chunk">{formatSignedUsd(df.totalUsd)}</span>
+                        </td>
+                      </tr>
+                    );
+                  })()}
                 </tbody>
               </table>
               <div style={{ marginTop: '8px', fontWeight: 700 }}>
@@ -1859,7 +1950,8 @@ export default function CeremonyViews({
 
     const ktOrientation = docMode === 'monk_requisites' ? 'portrait' : 'landscape';
     const KATHIN_SUMMARY_VALUE = '__KATHIN_SUMMARY__';
-    const isKtSummaryScope = docMode === 'summary_all' || docMode === 'monk_requisites';
+    const isKtSummaryScope =
+      docMode === 'summary_all' || docMode === 'monk_requisites' || docMode === 'year_comparison';
     const totalKtDonorsCount = allKtDonors.length;
 
     const switchKtDocMode = (targetMode) => {
@@ -1872,32 +1964,88 @@ export default function CeremonyViews({
     const ktRightEdgeTabs = (
       <div className="oa-paper-edge-stack">
         {docMode === 'monk_requisites' ? (
-          <button
-            type="button"
-            className="oa-paper-edge-toggle-btn oa-edge-mode-back"
-            onClick={(e) => {
-              e.stopPropagation();
-              switchKtDocMode(ktRequisitesReturnMode || 'summary_all');
-            }}
-            title="ត្រឡប់ទៅបញ្ជីមុន"
-          >
-            <span className="oa-edge-btn-icon" aria-hidden="true">↩️</span>
-            <span className="oa-edge-btn-label">ត្រឡប់</span>
-          </button>
+          <>
+            <button
+              type="button"
+              className="oa-paper-edge-toggle-btn oa-edge-mode-back"
+              onClick={(e) => {
+                e.stopPropagation();
+                switchKtDocMode(ktRequisitesReturnMode || 'summary_all');
+              }}
+              title="ត្រឡប់ទៅបញ្ជីមុន"
+            >
+              <span className="oa-edge-btn-icon" aria-hidden="true">↩️</span>
+              <span className="oa-edge-btn-label">ត្រឡប់</span>
+            </button>
+            <button
+              type="button"
+              className="oa-paper-edge-toggle-btn oa-edge-mode-eom"
+              onClick={(e) => {
+                e.stopPropagation();
+                switchKtDocMode('year_comparison');
+              }}
+              title="មើលរបាយការណ៍ប្រៀបធៀបកើន/ថយប្រចាំឆ្នាំ"
+            >
+              <span className="oa-edge-btn-icon" aria-hidden="true">📈</span>
+              <span className="oa-edge-btn-label">កើន/ថយ</span>
+            </button>
+          </>
+        ) : docMode === 'year_comparison' ? (
+          <>
+            <button
+              type="button"
+              className="oa-paper-edge-toggle-btn oa-edge-mode-back"
+              onClick={(e) => {
+                e.stopPropagation();
+                switchKtDocMode('summary_all');
+              }}
+              title="ត្រឡប់ទៅបញ្ជីសរុបកឋិនទាន"
+            >
+              <span className="oa-edge-btn-icon" aria-hidden="true">↩️</span>
+              <span className="oa-edge-btn-label">ត្រឡប់</span>
+            </button>
+            <button
+              type="button"
+              className="oa-paper-edge-toggle-btn oa-edge-mode-request"
+              onClick={(e) => {
+                e.stopPropagation();
+                setKtRequisitesReturnMode('summary_all');
+                switchKtDocMode('monk_requisites');
+              }}
+              title="បើកបញ្ជីបរិក្ខារព្រះសង្ឃ"
+            >
+              <span className="oa-edge-btn-icon" aria-hidden="true">🧺</span>
+              <span className="oa-edge-btn-label">បរិក្ខារព្រះសង្ឃ</span>
+            </button>
+          </>
         ) : (
-          <button
-            type="button"
-            className="oa-paper-edge-toggle-btn oa-edge-mode-request"
-            onClick={(e) => {
-              e.stopPropagation();
-              setKtRequisitesReturnMode(docMode);
-              switchKtDocMode('monk_requisites');
-            }}
-            title="បើកបញ្ជីបរិក្ខារព្រះសង្ឃ"
-          >
-            <span className="oa-edge-btn-icon" aria-hidden="true">🧺</span>
-            <span className="oa-edge-btn-label">បរិក្ខារព្រះសង្ឃ</span>
-          </button>
+          <>
+            <button
+              type="button"
+              className="oa-paper-edge-toggle-btn oa-edge-mode-request"
+              onClick={(e) => {
+                e.stopPropagation();
+                setKtRequisitesReturnMode(docMode);
+                switchKtDocMode('monk_requisites');
+              }}
+              title="បើកបញ្ជីបរិក្ខារព្រះសង្ឃ"
+            >
+              <span className="oa-edge-btn-icon" aria-hidden="true">🧺</span>
+              <span className="oa-edge-btn-label">បរិក្ខារព្រះសង្ឃ</span>
+            </button>
+            <button
+              type="button"
+              className="oa-paper-edge-toggle-btn oa-edge-mode-eom"
+              onClick={(e) => {
+                e.stopPropagation();
+                switchKtDocMode('year_comparison');
+              }}
+              title="មើលរបាយការណ៍ប្រៀបធៀបកើន/ថយប្រចាំឆ្នាំ"
+            >
+              <span className="oa-edge-btn-icon" aria-hidden="true">📈</span>
+              <span className="oa-edge-btn-label">កើន/ថយ</span>
+            </button>
+          </>
         )}
       </div>
     );
@@ -1917,7 +2065,7 @@ export default function CeremonyViews({
     };
 
     const ktLeftEdgeTabs =
-      isMobile || isHistoricalLocked || docMode === 'summary_all' ? null : (
+      isMobile || isHistoricalLocked || docMode === 'summary_all' || docMode === 'year_comparison' ? null : (
         <div className="oa-paper-edge-stack">
           {docMode === 'donor_list' ? (
             <button
@@ -2096,24 +2244,46 @@ export default function CeremonyViews({
       </div>
     );
 
+    const ktCompCatalog = buildKathinYearlyComparisonCatalog(yearsArchive, kt, activeYear);
+    const [ktCompYearA, ktCompYearB] = resolveComparisonPair('kathin', ktCompCatalog.years);
+    const ktCompYearAKh = toKhmerDigits(ktCompYearA);
+    const ktCompYearBKh = toKhmerDigits(ktCompYearB);
+    const ktCompRows = buildKathinComparisonRows(
+      ktCompCatalog.byYear[ktCompYearA],
+      ktCompCatalog.byYear[ktCompYearB],
+      ktCompYearA,
+      ktCompYearB
+    );
+    const ktComparisonBar = (
+      <YearComparisonBar
+        availableYears={ktCompCatalog.years}
+        yearA={ktCompYearA}
+        yearB={ktCompYearB}
+        activeYear={activeYear}
+        onSelectPair={(a, b) => setComparisonPair('kathin', a, b)}
+      />
+    );
+
     const ktExportTitle =
       docMode === 'summary_all'
         ? `បញ្ជីសរុបបច្ច័យបុណ្យកឋិនទានសាមគ្គី ឆ្នាំ${activeYearKh}`
         : docMode === 'monk_requisites'
           ? `របាយការណ៍ប្រាក់ចំណូលសរុប និងបរិក្ខារព្រះសង្ឃ បុណ្យកឋិនទាន ឆ្នាំ${activeYearKh}`
-          : currentGroup.title?.trim() ||
-            `បញ្ជីសប្បុរសជនបុណ្យកឋិនទាន ${activeGroupKey} ឆ្នាំ${activeYearKh}`;
+          : docMode === 'year_comparison'
+            ? `របាយការណ៍ប្រៀបធៀបប្រាក់ចំណូលបុណ្យកឋិនទានសាមគ្គី (${ktCompYearAKh}-${ktCompYearBKh})`
+            : currentGroup.title?.trim() ||
+              `បញ្ជីសប្បុរសជនបុណ្យកឋិនទាន ${activeGroupKey} ឆ្នាំ${activeYearKh}`;
 
     const ktMobileSubModeBar = !isMobile ? null : (
-      <div className="oa-m-seg-control oa-m-seg-2" role="tablist" aria-label="ប្ដូរទម្រង់បុណ្យកឋិនទាន">
+      <div className="oa-m-seg-control" role="tablist" aria-label="ប្ដូរទម្រង់បុណ្យកឋិនទាន">
         <button
           type="button"
           role="tab"
-          aria-selected={docMode !== 'monk_requisites'}
-          className={`oa-m-seg-btn ${docMode !== 'monk_requisites' ? 'oa-is-active' : ''}`}
+          aria-selected={docMode === 'summary_all' || docMode === 'donor_list'}
+          className={`oa-m-seg-btn ${docMode === 'summary_all' || docMode === 'donor_list' ? 'oa-is-active' : ''}`}
           onClick={(e) => {
             e.stopPropagation();
-            if (docMode === 'monk_requisites') {
+            if (docMode === 'monk_requisites' || docMode === 'year_comparison') {
               switchKtDocMode(ktRequisitesReturnMode || 'summary_all');
             }
           }}
@@ -2129,13 +2299,29 @@ export default function CeremonyViews({
           onClick={(e) => {
             e.stopPropagation();
             if (docMode !== 'monk_requisites') {
-              setKtRequisitesReturnMode(docMode);
+              if (docMode !== 'year_comparison') setKtRequisitesReturnMode(docMode);
               switchKtDocMode('monk_requisites');
             }
           }}
         >
           <Package size={14} strokeWidth={2.2} />
-          <span>បរិក្ខារព្រះសង្ឃ</span>
+          <span>បរិក្ខារ</span>
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={docMode === 'year_comparison'}
+          className={`oa-m-seg-btn ${docMode === 'year_comparison' ? 'oa-is-active' : ''}`}
+          onClick={(e) => {
+            e.stopPropagation();
+            if (docMode !== 'year_comparison') {
+              if (docMode !== 'monk_requisites') setKtRequisitesReturnMode(docMode);
+              switchKtDocMode('year_comparison');
+            }
+          }}
+        >
+          <TrendingUp size={14} strokeWidth={2.2} />
+          <span>កើន/ថយ</span>
         </button>
       </div>
     );
@@ -2152,7 +2338,7 @@ export default function CeremonyViews({
           pdfFileName={`${ktExportTitle}.pdf`}
           orientation={ktOrientation}
           headerControls={ktHeaderControls}
-          paperTopBar={ktTopSearchBar}
+          paperTopBar={docMode === 'year_comparison' ? ktComparisonBar : ktTopSearchBar}
           paperLeftControl={ktLeftEdgeTabs}
           paperLeftVariant="tabs"
           paperSideControl={ktRightEdgeTabs}
@@ -2748,6 +2934,106 @@ export default function CeremonyViews({
                   })}
                 </tbody>
               </table>
+            </>
+          )}
+
+          {docMode === 'year_comparison' && (
+            <>
+              <h1 className="oa-a4-doc-title" style={{ marginTop: '2px' }}>
+                របាយការណ៍ប្រៀបធៀប ស្ដីពី ប្រាក់ចំណូលបុណ្យកឋិនទានសាមគ្គី ({ktCompYearAKh}–{ktCompYearBKh})
+              </h1>
+
+              <table className="oa-cer-table oa-cer-dense">
+                <thead>
+                  <tr>
+                    <th rowSpan={2}>ឆ្នាំ</th>
+                    <th colSpan={2} className="oa-col-inc-head">កសាង / សង្កត់ត្រៃ</th>
+                    <th colSpan={2} className="oa-col-inc-head">ប្រគេនព្រះសង្ឃ</th>
+                    <th colSpan={2} className="oa-col-inc-head">ចង្ហាន់ / ផ្សេងៗ</th>
+                    <th colSpan={2} className="oa-col-bal-head">សរុបប្រចាំឆ្នាំ</th>
+                  </tr>
+                  <tr>
+                    <th className="oa-col-inc-head">រៀល</th>
+                    <th className="oa-col-inc-head">ដុល្លារ</th>
+                    <th className="oa-col-inc-head">រៀល</th>
+                    <th className="oa-col-inc-head">ដុល្លារ</th>
+                    <th className="oa-col-inc-head">រៀល</th>
+                    <th className="oa-col-inc-head">ដុល្លារ</th>
+                    <th className="oa-col-bal-head">រៀល</th>
+                    <th className="oa-col-bal-head">ដុល្លារ</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {ktCompRows.map((r, i) => (
+                    <tr key={`${r.year}-${i}`}>
+                      <td className="oa-cer-date" style={{ textAlign: 'center', fontWeight: 700 }}>
+                        {r.year}
+                      </td>
+                      <td className="oa-cer-num oa-col-inc" style={{ textAlign: 'right' }}>
+                        {formatRiel(r.kasangRiel)}
+                      </td>
+                      <td className="oa-cer-num oa-col-inc" style={{ textAlign: 'right' }}>
+                        {formatUsd(r.kasangUsd)}
+                      </td>
+                      <td className="oa-cer-num oa-col-inc" style={{ textAlign: 'right' }}>
+                        {formatRiel(r.monkRiel)}
+                      </td>
+                      <td className="oa-cer-num oa-col-inc" style={{ textAlign: 'right' }}>
+                        {formatUsd(r.monkUsd)}
+                      </td>
+                      <td className="oa-cer-num oa-col-inc" style={{ textAlign: 'right' }}>
+                        {formatRiel(r.otherRiel)}
+                      </td>
+                      <td className="oa-cer-num oa-col-inc" style={{ textAlign: 'right' }}>
+                        {formatUsd(r.otherUsd)}
+                      </td>
+                      <td
+                        className="oa-cer-num oa-col-bal-total"
+                        style={{ textAlign: 'right', fontWeight: 700 }}
+                      >
+                        {formatRiel(r.totalRiel)}
+                      </td>
+                      <td
+                        className="oa-cer-num oa-col-bal-total"
+                        style={{ textAlign: 'right', fontWeight: 700 }}
+                      >
+                        {formatUsd(r.totalUsd)}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+
+              <div
+                style={{
+                  display: 'grid',
+                  gridTemplateColumns: '1fr 1fr 1fr',
+                  gap: '14px',
+                  marginTop: '20px',
+                  textAlign: 'center',
+                  fontSize: '12.5px'
+                }}
+              >
+                <div>
+                  <div>បានឃើញ និងឯកភាព</div>
+                  <div className="oa-moul-heading" style={{ fontSize: '13px', marginTop: '4px' }}>
+                    ព្រះគ្រូចៅអធិការ
+                  </div>
+                </div>
+                <div>
+                  <div>បានឃើញ និង.................</div>
+                  <div className="oa-moul-heading" style={{ fontSize: '13px', marginTop: '4px' }}>
+                    គណៈកម្មការវត្ត
+                  </div>
+                </div>
+                <div>
+                  <div>វត្តខេមវ័ន, ថ្ងៃទី...... ខែវិច្ឆិកា ឆ្នាំ{activeYearKh}</div>
+                  <div className="oa-moul-heading" style={{ fontSize: '13px', marginTop: '4px' }}>
+                    អ្នកធ្វើរបាយការណ៍
+                  </div>
+                  <div style={{ marginTop: '40px', fontWeight: 700 }}>ភិក្ខុ យូ ផានិត</div>
+                </div>
+              </div>
             </>
           )}
         </A4SheetScaler>
@@ -3471,7 +3757,7 @@ export default function CeremonyViews({
                 e.stopPropagation();
                 switchKnyDocMode('year_comparison');
               }}
-              title="មើលរបាយការណ៍ប្រៀបធៀបកើន/ថយ (២៤-២៥)"
+              title="មើលរបាយការណ៍ប្រៀបធៀបកើន/ថយប្រចាំឆ្នាំ"
             >
               <span className="oa-edge-btn-icon" aria-hidden="true">📈</span>
               <span className="oa-edge-btn-label">កើន/ថយ</span>
@@ -3642,13 +3928,33 @@ export default function CeremonyViews({
       </div>
     );
 
+    const knyCompCatalog = buildKnyYearlyComparisonCatalog(yearsArchive, kny, activeYear);
+    const [knyCompYearA, knyCompYearB] = resolveComparisonPair('khmer_new_year', knyCompCatalog.years);
+    const knyCompYearAKh = toKhmerDigits(knyCompYearA);
+    const knyCompYearBKh = toKhmerDigits(knyCompYearB);
+    const knyCompRows = buildKnyComparisonRows(
+      knyCompCatalog.byYear[knyCompYearA],
+      knyCompCatalog.byYear[knyCompYearB],
+      knyCompYearA,
+      knyCompYearB
+    );
+    const knyComparisonBar = (
+      <YearComparisonBar
+        availableYears={knyCompCatalog.years}
+        yearA={knyCompYearA}
+        yearB={knyCompYearB}
+        activeYear={activeYear}
+        onSelectPair={(a, b) => setComparisonPair('khmer_new_year', a, b)}
+      />
+    );
+
     const knyExportTitle =
       docMode === 'bela_summary'
         ? `បញ្ជីបេឡាបច្ច័យបុណ្យចូលឆ្នាំខ្មែរ ទាំង ៣ ផ្នែក ឆ្នាំ${activeYearKh}`
         : docMode === 'announcement_card'
           ? `ទឹកប្រាក់ប្រកាសសម្រាប់${activeDayKey} បុណ្យចូលឆ្នាំខ្មែរ ឆ្នាំ${activeYearKh}`
           : docMode === 'year_comparison'
-            ? `របាយការណ៍សង្ខេបប្រាក់ចំណូលបុណ្យចូលឆ្នាំប្រពៃណីជាតិខ្មែរ ឆ្នាំ${activeYearKh}`
+            ? `របាយការណ៍ប្រៀបធៀបប្រាក់ចំណូលបុណ្យចូលឆ្នាំប្រពៃណីជាតិខ្មែរ (${knyCompYearAKh}-${knyCompYearBKh})`
             : `បញ្ជីឈ្មោះសប្បុរសជនបុណ្យចូលឆ្នាំខ្មែរ ${activeDayKey} ឆ្នាំ${activeYearKh}`;
 
     const knyMobileSubModeBar = !isMobile ? null : (
@@ -3758,7 +4064,7 @@ export default function CeremonyViews({
           pdfFileName={`${knyExportTitle}.pdf`}
           orientation={knyOrientation}
           headerControls={knyHeaderControls}
-          paperTopBar={knyTopSearchBar}
+          paperTopBar={docMode === 'year_comparison' ? knyComparisonBar : knyTopSearchBar}
           paperLeftControl={knyLeftEdgeTabs}
           paperLeftVariant="tabs"
           paperSideControl={knyRightEdgeTabs}
@@ -4484,7 +4790,7 @@ export default function CeremonyViews({
           {docMode === 'year_comparison' && (
             <>
               <h1 className="oa-a4-doc-title" style={{ marginTop: '2px' }}>
-                របាយការណ៍សង្ខេប ស្ដីពី ប្រាក់ចំណូលបុណ្យចូលឆ្នាំប្រពៃណីជាតិខ្មែរ (២០២៤–២០២៥)
+                របាយការណ៍ប្រៀបធៀប ស្ដីពី ប្រាក់ចំណូលបុណ្យចូលឆ្នាំប្រពៃណីជាតិខ្មែរ ({knyCompYearAKh}–{knyCompYearBKh})
               </h1>
 
               <table className="oa-cer-table oa-cer-dense">
@@ -4508,8 +4814,8 @@ export default function CeremonyViews({
                   </tr>
                 </thead>
                 <tbody>
-                  {(kny.comparisonRows || []).map((r, i) => (
-                    <tr key={i}>
+                  {knyCompRows.map((r, i) => (
+                    <tr key={`${r.year}-${i}`}>
                       <td className="oa-cer-date" style={{ textAlign: 'center', fontWeight: 700 }}>
                         {r.year}
                       </td>
@@ -4797,11 +5103,13 @@ export default function CeremonyViews({
   const simpleDocMode =
     ceremony?.docMode === 'bela_all'
       ? 'bela_all'
-      : isKny && ceremony?.docMode === 'comparison_24_25'
-        ? 'comparison_24_25'
+      : ceremony?.docMode === 'year_comparison' || ceremony?.docMode === 'comparison_24_25'
+        ? 'year_comparison'
         : 'donors';
   const effectiveCeremonyOrientation =
-    simpleDocMode === 'donors' ? 'landscape' : ceremonyOrientation;
+    simpleDocMode === 'donors' || simpleDocMode === 'year_comparison'
+      ? 'landscape'
+      : ceremonyOrientation;
 
   const getTargetCeremony = (draft) => {
     if (isCustomCeremony) {
@@ -5076,14 +5384,14 @@ export default function CeremonyViews({
     if (isHistoricalLocked) return;
     if (editingRow) commitSimpleRow(editingRow);
     const targetMode = simpleDocMode === 'bela_all' ? 'bela_all' : 'donors';
-    if (simpleDocMode === 'comparison_24_25') {
+    if (simpleDocMode === 'year_comparison') {
       switchSimpleDocMode('donors');
     }
     setAddDonorModal({ ceremony: ceremonyKey, targetMode, initialName: '' });
   };
 
   const simpleLeftEdgeTabs =
-    isMobile || isHistoricalLocked || simpleDocMode === 'comparison_24_25' ? null : (
+    isMobile || isHistoricalLocked || simpleDocMode === 'year_comparison' ? null : (
       <div className="oa-paper-edge-stack">
         <button
           type="button"
@@ -5126,6 +5434,19 @@ export default function CeremonyViews({
           <span className="oa-edge-btn-icon" aria-hidden="true">📊</span>
           <span className="oa-edge-btn-label">បញ្ជីសង្ខេប</span>
         </button>
+      ) : simpleDocMode === 'year_comparison' ? (
+        <button
+          type="button"
+          className="oa-paper-edge-toggle-btn oa-edge-mode-back"
+          onClick={(e) => {
+            e.stopPropagation();
+            switchSimpleDocMode('bela_all');
+          }}
+          title={`ត្រឡប់ទៅបញ្ជីសង្ខេប (${ceremonyShortTitle})`}
+        >
+          <span className="oa-edge-btn-icon" aria-hidden="true">↩️</span>
+          <span className="oa-edge-btn-label">ត្រឡប់</span>
+        </button>
       ) : (
         <button
           type="button"
@@ -5141,36 +5462,65 @@ export default function CeremonyViews({
         </button>
       )}
 
-      {isKny &&
-        (simpleDocMode === 'comparison_24_25' ? (
-          <button
-            type="button"
-            className="oa-paper-edge-toggle-btn oa-edge-mode-request"
-            onClick={(e) => {
-              e.stopPropagation();
-              switchSimpleDocMode('bela_all');
-            }}
-            title={`មើលទម្រង់សង្ខេប (${ceremonyShortTitle})`}
-          >
-            <span className="oa-edge-btn-icon" aria-hidden="true">📊</span>
-            <span className="oa-edge-btn-label">បញ្ជីសង្ខេប</span>
-          </button>
-        ) : (
-          <button
-            type="button"
-            className="oa-paper-edge-toggle-btn oa-edge-mode-eom"
-            onClick={(e) => {
-              e.stopPropagation();
-              switchSimpleDocMode('comparison_24_25');
-            }}
-            title="មើលរបាយការណ៍ប្រៀបធៀបកើន/ថយ (២៤-២៥)"
-          >
-            <span className="oa-edge-btn-icon" aria-hidden="true">📈</span>
-            <span className="oa-edge-btn-label">កើន/ថយ</span>
-          </button>
-        ))}
+      {simpleDocMode === 'year_comparison' ? (
+        <button
+          type="button"
+          className="oa-paper-edge-toggle-btn oa-edge-mode-request"
+          onClick={(e) => {
+            e.stopPropagation();
+            switchSimpleDocMode('donors');
+          }}
+          title={`បើកបញ្ជីឈ្មោះសប្បុរសជន (${ceremonyShortTitle})`}
+        >
+          <span className="oa-edge-btn-icon" aria-hidden="true">👥</span>
+          <span className="oa-edge-btn-label">សប្បុរសជន</span>
+        </button>
+      ) : (
+        <button
+          type="button"
+          className="oa-paper-edge-toggle-btn oa-edge-mode-eom"
+          onClick={(e) => {
+            e.stopPropagation();
+            switchSimpleDocMode('year_comparison');
+          }}
+          title={`មើលរបាយការណ៍ប្រៀបធៀបកើន/ថយប្រចាំឆ្នាំ (${ceremonyShortTitle})`}
+        >
+          <span className="oa-edge-btn-icon" aria-hidden="true">📈</span>
+          <span className="oa-edge-btn-label">កើន/ថយ</span>
+        </button>
+      )}
     </div>
   );
+
+  const simpleCompCatalog = buildSimpleCeremonyComparisonCatalog(
+    yearsArchive,
+    ceremonyKey,
+    ceremony,
+    activeYear,
+    isCustomCeremony
+  );
+  const [simpleCompYearA, simpleCompYearB] = resolveComparisonPair(
+    ceremonyKey,
+    simpleCompCatalog.years
+  );
+  const simpleCompYearAKh = toKhmerDigits(simpleCompYearA);
+  const simpleCompYearBKh = toKhmerDigits(simpleCompYearB);
+  const simpleCompRows = buildSimpleCeremonyComparisonRows(
+    simpleCompCatalog.byYear[simpleCompYearA],
+    simpleCompCatalog.byYear[simpleCompYearB],
+    simpleCompYearA,
+    simpleCompYearB
+  );
+  const simpleComparisonBar =
+    simpleDocMode === 'year_comparison' ? (
+      <YearComparisonBar
+        availableYears={simpleCompCatalog.years}
+        yearA={simpleCompYearA}
+        yearB={simpleCompYearB}
+        activeYear={activeYear}
+        onSelectPair={(a, b) => setComparisonPair(ceremonyKey, a, b)}
+      />
+    ) : null;
 
   const simpleYearSuffix =
     String(ceremony.name || '').includes(activeYearKh) ||
@@ -5178,16 +5528,23 @@ export default function CeremonyViews({
       ? ''
       : ` ឆ្នាំ${activeYearKh}`;
 
+  const simpleCompDisplayName =
+    ceremonyKey === 'cheng_meng'
+      ? 'បុណ្យឆេងម៉េង'
+      : ceremonyShortTitle.startsWith('បុណ្យ') || ceremonyShortTitle.startsWith('ពិធី')
+        ? ceremonyShortTitle
+        : `ពិធីបុណ្យ${ceremonyShortTitle}`;
+
   const simpleExportTitle =
-    simpleDocMode === 'comparison_24_25'
-      ? 'របាយការណ៍សង្ខេបប្រាក់ចំណូលបុណ្យចូលឆ្នាំប្រពៃណីជាតិខ្មែរ'
+    simpleDocMode === 'year_comparison'
+      ? `របាយការណ៍ប្រៀបធៀបប្រាក់ចំណូល-ចំណាយ${simpleCompDisplayName} (${simpleCompYearAKh}-${simpleCompYearBKh})`
       : simpleDocMode === 'donors'
         ? `បញ្ជីឈ្មោះសប្បុរសជន ${ceremony.name}${simpleYearSuffix}`
         : `បញ្ជីបេឡាចំណូល-ចំណាយ ${ceremony.name}${simpleYearSuffix}`;
 
   const simpleMobileSubModeBar = !isMobile ? null : (
     <div
-      className={`oa-m-seg-control ${isKny ? '' : 'oa-m-seg-2'}`}
+      className="oa-m-seg-control"
       role="tablist"
       aria-label={`ប្ដូរទម្រង់${ceremonyShortTitle}`}
     >
@@ -5217,21 +5574,19 @@ export default function CeremonyViews({
         <ClipboardList size={14} strokeWidth={2.2} />
         <span>សង្ខេប</span>
       </button>
-      {isKny && (
-        <button
-          type="button"
-          role="tab"
-          aria-selected={simpleDocMode === 'comparison_24_25'}
-          className={`oa-m-seg-btn ${simpleDocMode === 'comparison_24_25' ? 'oa-is-active' : ''}`}
-          onClick={(e) => {
-            e.stopPropagation();
-            switchSimpleDocMode('comparison_24_25');
-          }}
-        >
-          <TrendingUp size={14} strokeWidth={2.2} />
-          <span>កើន/ថយ</span>
-        </button>
-      )}
+      <button
+        type="button"
+        role="tab"
+        aria-selected={simpleDocMode === 'year_comparison'}
+        className={`oa-m-seg-btn ${simpleDocMode === 'year_comparison' ? 'oa-is-active' : ''}`}
+        onClick={(e) => {
+          e.stopPropagation();
+          switchSimpleDocMode('year_comparison');
+        }}
+      >
+        <TrendingUp size={14} strokeWidth={2.2} />
+        <span>កើន/ថយ</span>
+      </button>
     </div>
   );
 
@@ -5249,7 +5604,7 @@ export default function CeremonyViews({
         pdfFileName={`${simpleExportTitle}.pdf`}
         orientation={effectiveCeremonyOrientation}
         headerControls={simpleHeaderControls}
-        paperTopBar={simpleTopSearchBar}
+        paperTopBar={simpleComparisonBar || simpleTopSearchBar}
         paperLeftControl={simpleLeftEdgeTabs}
         paperLeftVariant="tabs"
         paperSideControl={simpleRightEdgeTabs}
@@ -5262,46 +5617,41 @@ export default function CeremonyViews({
         />
 
         <h1 className="oa-a4-doc-title" style={{ marginTop: '2px' }}>
-          {simpleDocMode === 'comparison_24_25'
-            ? 'របាយការណ៍សង្ខេប ស្ដីពី ប្រាក់ចំណូលបុណ្យចូលឆ្នាំប្រពៃណីជាតិខ្មែរ (២០២៤–២០២៥)'
+          {simpleDocMode === 'year_comparison'
+            ? `របាយការណ៍ប្រៀបធៀប ស្ដីពី ប្រាក់ចំណូល-ចំណាយ${simpleCompDisplayName} (${simpleCompYearAKh}–${simpleCompYearBKh})`
             : simpleDocMode === 'donors'
               ? `បញ្ជីបេឡា ឈ្មោះសប្បុរសជន ${ceremony.name}`
               : `បញ្ជីបេឡាចំណូល-ចំណាយ ${ceremony.name}`}
         </h1>
 
-        {simpleDocMode === 'comparison_24_25' ? (
+        {simpleDocMode === 'year_comparison' ? (
           <table className="oa-cer-table oa-cer-dense">
             <thead>
               <tr>
                 <th rowSpan={2}>ឆ្នាំ</th>
-                <th colSpan={2} className="oa-col-inc-head">បច្ច័យកសាង</th>
-                <th colSpan={2} className="oa-col-inc-head">ភ្នំខ្សាច់+រាប់បាត្រ</th>
-                <th colSpan={2} className="oa-col-inc-head">បង្សុកូល</th>
-                <th colSpan={2} className="oa-col-bal-head">សរុបប្រចាំឆ្នាំ</th>
+                <th colSpan={2} className="oa-col-inc-head">ចំណូលសរុប</th>
+                <th colSpan={2} className="oa-col-exp-head">ចំណាយសរុប</th>
+                <th colSpan={2} className="oa-col-bal-head">នៅសល់សុទ្ធ</th>
               </tr>
               <tr>
                 <th className="oa-col-inc-head">រៀល</th>
                 <th className="oa-col-inc-head">ដុល្លារ</th>
-                <th className="oa-col-inc-head">រៀល</th>
-                <th className="oa-col-inc-head">ដុល្លារ</th>
-                <th className="oa-col-inc-head">រៀល</th>
-                <th className="oa-col-inc-head">ដុល្លារ</th>
+                <th className="oa-col-exp-head">រៀល</th>
+                <th className="oa-col-exp-head">ដុល្លារ</th>
                 <th className="oa-col-bal-head">រៀល</th>
                 <th className="oa-col-bal-head">ដុល្លារ</th>
               </tr>
             </thead>
             <tbody>
-              {(ceremony.comparisonRows || []).map((r, i) => (
-                <tr key={i}>
+              {simpleCompRows.map((r, i) => (
+                <tr key={`${r.year}-${i}`}>
                   <td className="oa-cer-date" style={{ textAlign: 'center', fontWeight: 700 }}>{r.year}</td>
-                  <td className="oa-cer-num oa-col-inc" style={{ textAlign: 'right' }}>{formatRiel(r.kasangRiel)}</td>
-                  <td className="oa-cer-num oa-col-inc" style={{ textAlign: 'right' }}>{formatUsd(r.kasangUsd)}</td>
-                  <td className="oa-cer-num oa-col-inc" style={{ textAlign: 'right' }}>{formatRiel(r.phnomKhsachRiel)}</td>
-                  <td className="oa-cer-num oa-col-inc" style={{ textAlign: 'right' }}>{formatUsd(r.phnomKhsachUsd)}</td>
-                  <td className="oa-cer-num oa-col-inc" style={{ textAlign: 'right' }}>{formatRiel(r.bangsukolRiel)}</td>
-                  <td className="oa-cer-num oa-col-inc" style={{ textAlign: 'right' }}>{formatUsd(r.bangsukolUsd)}</td>
-                  <td className="oa-cer-num oa-col-bal-total" style={{ textAlign: 'right', fontWeight: 700 }}>{formatRiel(r.totalRiel)}</td>
-                  <td className="oa-cer-num oa-col-bal-total" style={{ textAlign: 'right', fontWeight: 700 }}>{formatUsd(r.totalUsd)}</td>
+                  <td className="oa-cer-num oa-col-inc" style={{ textAlign: 'right' }}>{formatRiel(r.incomeRiel)}</td>
+                  <td className="oa-cer-num oa-col-inc" style={{ textAlign: 'right' }}>{formatUsd(r.incomeUsd)}</td>
+                  <td className="oa-cer-num oa-col-exp" style={{ textAlign: 'right' }}>{formatRiel(r.expenseRiel)}</td>
+                  <td className="oa-cer-num oa-col-exp" style={{ textAlign: 'right' }}>{formatUsd(r.expenseUsd)}</td>
+                  <td className="oa-cer-num oa-col-bal-total" style={{ textAlign: 'right', fontWeight: 700 }}>{formatRiel(r.netRiel)}</td>
+                  <td className="oa-cer-num oa-col-bal-total" style={{ textAlign: 'right', fontWeight: 700 }}>{formatUsd(r.netUsd)}</td>
                 </tr>
               ))}
             </tbody>

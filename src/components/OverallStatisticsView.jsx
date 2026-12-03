@@ -6,6 +6,8 @@ import {
   CalendarRange,
   Check,
   ChevronDown,
+  ChevronLeft,
+  ChevronRight,
   ChevronUp,
   FileSpreadsheet,
   FileText,
@@ -36,13 +38,20 @@ import {
 } from '../utils/khmerUtils';
 import { getTodayDDMMYYYY } from '../utils/khmerCalendar';
 import {
+  buildAllCeremoniesComparisonCatalog,
+  buildAllCeremoniesComparisonData,
+  buildAnnualBudgetComparisonCatalog,
+  buildAnnualBudgetComparisonData,
   CEREMONY_ALL_TRANSFER_ID,
   findCeremonyLedgerTransfers,
   getAdminDocFingerprint,
   getAutoTransferTargetMonth,
+  getDefaultComparisonYearPair,
   upsertCeremonyBalanceToMonthlyLedger
 } from '../utils/yearDataManager';
 import RoyalPopoverSelect from './RoyalPopoverSelect';
+import YearComparisonBar from './YearComparisonBar';
+import StatsA4Paper from './StatsA4Paper';
 import '../styles/statisticsDetailed.css';
 
 /**
@@ -354,7 +363,8 @@ function StatsYearDropdown({
         onClick={() => setOpen((v) => !v)}
         title="ជ្រើសរើសឆ្នាំ"
       >
-        <span>📅 ឆ្នាំ {activeYearKh}</span>
+        <span className="oa-ak-sec-label-full">📅 ឆ្នាំ {activeYearKh}</span>
+        <span className="oa-ak-sec-label-short">{activeYearKh}</span>
         <ChevronDown size={14} className={`oa-ak-chevron ${open ? 'oa-is-open' : ''}`} />
       </button>
 
@@ -404,6 +414,55 @@ function StatsYearDropdown({
   );
 }
 
+function formatSignedStatRiel(val) {
+  const n = Math.round(Number(val) || 0);
+  if (n === 0) return '0 ៛';
+  return `${n > 0 ? '+' : '-'}${Math.abs(n).toLocaleString('en-US')} ៛`;
+}
+
+function formatSignedStatUsd(val) {
+  const n = Number((Number(val) || 0).toFixed(2));
+  if (n === 0) return '$0';
+  const abs = Math.abs(n);
+  const absStr = Number.isInteger(abs)
+    ? abs.toLocaleString('en-US')
+    : abs.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  return `${n > 0 ? '+' : '-'}$${absStr}`;
+}
+
+function formatStatPctBadge(pct) {
+  if (pct === null || pct === undefined || !Number.isFinite(pct)) return '—';
+  const sign = pct > 0 ? '+' : '';
+  return `${sign}${pct}%`;
+}
+
+function SignedMoneyStack({ riel = 0, usd = 0, invertTone = false }) {
+  const r = Math.round(Number(riel) || 0);
+  const u = Number((Number(usd) || 0).toFixed(2));
+  const primary = r !== 0 ? r : u;
+  const isUp = primary > 0;
+  const isDown = primary < 0;
+  const toneClass =
+    primary === 0
+      ? 'oa-yoy-flat'
+      : invertTone
+        ? isUp
+          ? 'oa-yoy-down'
+          : 'oa-yoy-up'
+        : isUp
+          ? 'oa-yoy-up'
+          : 'oa-yoy-down';
+  return (
+    <div className={`oa-ak-money-stack oa-yoy-diff-stack ${toneClass}`}>
+      <span className="oa-ak-m-riel">
+        {isUp ? '▲ ' : isDown ? '▼ ' : ''}
+        {formatSignedStatRiel(r)}
+      </span>
+      {u !== 0 && <span className="oa-ak-m-usd">{formatSignedStatUsd(u)}</span>}
+    </div>
+  );
+}
+
 export default function OverallStatisticsView({
   multiYearState,
   isHistoricalLocked,
@@ -418,10 +477,14 @@ export default function OverallStatisticsView({
   const [sectionMode, setSectionMode] = useState('finance');
 
   // 1. Clean Sub-View Toggles inside each Section
-  // Finance: 'summary' (តាមខែ) | 'details' (បញ្ជីលម្អិត) | 'expenses' (ប្រភេទចំណាយ & អ្នកទទួលបន្ទុក)
+  // Finance: 'summary' (តាមខែ) | 'details' (បញ្ជីលម្អិត) | 'comparison' (កើន/ថយ) | 'expenses' (ប្រភេទចំណាយ & អ្នកទទួលបន្ទុក)
   const [financeSubView, setFinanceSubView] = useState('summary');
-  const [ceremonySubView, setCeremonySubView] = useState('summary'); // 'summary' | 'details'
+  const [ceremonySubView, setCeremonySubView] = useState('summary'); // 'summary' | 'details' | 'comparison'
   const [personsSubView, setPersonsSubView] = useState('categories'); // 'categories' | 'persons'
+  const [financeComparePair, setFinanceComparePair] = useState(null);
+  const [financeCompareMetric, setFinanceCompareMetric] = useState('both'); // 'both' | 'income' | 'expense'
+  const [ceremonyComparePair, setCeremonyComparePair] = useState(null);
+  const [ceremonyCompareMetric, setCeremonyCompareMetric] = useState('both'); // 'both' | 'income' | 'expense' | 'balance'
 
   // 2. Unified Period State ('year' | 'semester1' | 'semester2' | 'month')
   const [periodMode, setPeriodMode] = useState('year');
@@ -439,6 +502,16 @@ export default function OverallStatisticsView({
   const [ceremonyVisibleLimit, setCeremonyVisibleLimit] = useState(80);
   const [ceremonyTransferToast, setCeremonyTransferToast] = useState(null);
   const transferToastTimerRef = useRef(null);
+  const cerCardsGridRef = useRef(null);
+
+  const scrollCeremonyCards = (dir) => {
+    const el = cerCardsGridRef.current;
+    if (!el) return;
+    const firstCard = el.querySelector('.oa-cer-box');
+    const gap = parseFloat(window.getComputedStyle(el).gap) || 12;
+    const step = firstCard ? firstCard.getBoundingClientRect().width + gap : Math.max(180, el.clientWidth / 4);
+    el.scrollBy({ left: dir * step, behavior: 'smooth' });
+  };
 
   useEffect(() => {
     return () => {
@@ -454,8 +527,9 @@ export default function OverallStatisticsView({
     }, 8000);
   };
 
-  // 5. Responsible Persons & Categories Filters + Mountain/Graph Stage Mode
-  const [expenseStageMode, setExpenseStageMode] = useState('mountain'); // 'mountain' | 'graph'
+  // 5. Responsible Persons & Categories Filters + Mountain/Graph/Comparison Stage Mode
+  const [expenseStageMode, setExpenseStageMode] = useState('mountain'); // 'mountain' | 'graph' | 'comparison'
+  const [expenseComparePair, setExpenseComparePair] = useState(null);
   const [graphChartStyle, setGraphChartStyle] = useState('area'); // 'area' | 'bar'
   const [activeGraphIdx, setActiveGraphIdx] = useState(null);
   const [personCatFilter, setPersonCatFilter] = useState('all');
@@ -496,10 +570,256 @@ export default function OverallStatisticsView({
     }
   }, [summary.effectiveMonthKey, summary.availableMonths, selectedMonthKey]);
 
-  // Reset ceremony pagination when search/filter changes
+  // Reset ceremony pagination & comparison overrides when active year changes
   useEffect(() => {
     setCeremonyVisibleLimit(80);
   }, [ceremonyFilter, ceremonyTypeFilter, ceremonySearch, summary.activeYear]);
+
+  useEffect(() => {
+    setFinanceComparePair(null);
+    setCeremonyComparePair(null);
+    setExpenseComparePair(null);
+  }, [summary.activeYear]);
+
+  // Cross-year Finance Comparison (Income, Expense, Closing Balance — 2 selected years, default last 2 years)
+  const financeCompCatalog = useMemo(
+    () =>
+      buildAnnualBudgetComparisonCatalog(
+        multiYearState?.yearsArchive,
+        multiYearState?.yearsArchive?.[summary.activeYear]?.incomeExpense,
+        summary.activeYear
+      ),
+    [multiYearState?.yearsArchive, summary.activeYear]
+  );
+
+  const [finCompYearA, finCompYearB] = useMemo(() => {
+    if (
+      Array.isArray(financeComparePair) &&
+      financeComparePair.length === 2 &&
+      financeComparePair[0] !== financeComparePair[1] &&
+      financeCompCatalog.years.includes(financeComparePair[0]) &&
+      financeCompCatalog.years.includes(financeComparePair[1])
+    ) {
+      return financeComparePair;
+    }
+    return getDefaultComparisonYearPair(financeCompCatalog.years, summary.activeYear);
+  }, [financeComparePair, financeCompCatalog.years, summary.activeYear]);
+
+  const finCompYearAKh = toKhmerDigits(finCompYearA);
+  const finCompYearBKh = toKhmerDigits(finCompYearB);
+  const finCompData = useMemo(
+    () =>
+      buildAnnualBudgetComparisonData(
+        financeCompCatalog.byYear[finCompYearA],
+        financeCompCatalog.byYear[finCompYearB],
+        finCompYearA,
+        finCompYearB
+      ),
+    [financeCompCatalog, finCompYearA, finCompYearB]
+  );
+
+  const finCompKpis = useMemo(() => {
+    const a = financeCompCatalog.byYear[finCompYearA] || {};
+    const b = financeCompCatalog.byYear[finCompYearB] || {};
+    const pct = (va, vb) =>
+      Number(va) ? Number((((Number(vb || 0) - Number(va)) / Math.abs(Number(va))) * 100).toFixed(1)) : null;
+    return {
+      incARiel: Number(a.totalIncomeRiel) || 0,
+      incAUsd: Number(a.totalIncomeUsd) || 0,
+      incBRiel: Number(b.totalIncomeRiel) || 0,
+      incBUsd: Number(b.totalIncomeUsd) || 0,
+      incDiffRiel: Math.round((Number(b.totalIncomeRiel) || 0) - (Number(a.totalIncomeRiel) || 0)),
+      incDiffUsd: Number(((Number(b.totalIncomeUsd) || 0) - (Number(a.totalIncomeUsd) || 0)).toFixed(2)),
+      incPct: pct(a.totalIncomeRiel, b.totalIncomeRiel),
+      expARiel: Number(a.totalExpenseRiel) || 0,
+      expAUsd: Number(a.totalExpenseUsd) || 0,
+      expBRiel: Number(b.totalExpenseRiel) || 0,
+      expBUsd: Number(b.totalExpenseUsd) || 0,
+      expDiffRiel: Math.round((Number(b.totalExpenseRiel) || 0) - (Number(a.totalExpenseRiel) || 0)),
+      expDiffUsd: Number(((Number(b.totalExpenseUsd) || 0) - (Number(a.totalExpenseUsd) || 0)).toFixed(2)),
+      expPct: pct(a.totalExpenseRiel, b.totalExpenseRiel),
+      closeARiel: Number(a.closingRiel) || 0,
+      closeAUsd: Number(a.closingUsd) || 0,
+      closeBRiel: Number(b.closingRiel) || 0,
+      closeBUsd: Number(b.closingUsd) || 0,
+      closeDiffRiel: Math.round((Number(b.closingRiel) || 0) - (Number(a.closingRiel) || 0)),
+      closeDiffUsd: Number(((Number(b.closingUsd) || 0) - (Number(a.closingUsd) || 0)).toFixed(2)),
+      closePct: pct(a.closingRiel, b.closingRiel)
+    };
+  }, [financeCompCatalog, finCompYearA, finCompYearB]);
+
+  // Cross-year All-Ceremonies Comparison (Income, Expense, Net Balance across 2024, 2025, 2026, 2027+)
+  const ceremonyCompCatalog = useMemo(
+    () => buildAllCeremoniesComparisonCatalog(multiYearState?.yearsArchive, summary.activeYear),
+    [multiYearState?.yearsArchive, summary.activeYear]
+  );
+
+  const [cerCompYearA, cerCompYearB] = useMemo(() => {
+    if (
+      Array.isArray(ceremonyComparePair) &&
+      ceremonyComparePair.length === 2 &&
+      ceremonyComparePair[0] !== ceremonyComparePair[1] &&
+      ceremonyCompCatalog.years.includes(ceremonyComparePair[0]) &&
+      ceremonyCompCatalog.years.includes(ceremonyComparePair[1])
+    ) {
+      return ceremonyComparePair;
+    }
+    return getDefaultComparisonYearPair(ceremonyCompCatalog.years, summary.activeYear);
+  }, [ceremonyComparePair, ceremonyCompCatalog.years, summary.activeYear]);
+
+  const cerCompYearAKh = toKhmerDigits(cerCompYearA);
+  const cerCompYearBKh = toKhmerDigits(cerCompYearB);
+  const cerCompData = useMemo(
+    () => buildAllCeremoniesComparisonData(ceremonyCompCatalog, cerCompYearA, cerCompYearB),
+    [ceremonyCompCatalog, cerCompYearA, cerCompYearB]
+  );
+
+  // Cross-year Expense Categories (5 Categories) Comparison — respects periodMode (Full Year / S1 / S2 / Same Month)
+  const [expCompYearA, expCompYearB] = useMemo(() => {
+    if (
+      Array.isArray(expenseComparePair) &&
+      expenseComparePair.length === 2 &&
+      expenseComparePair[0] !== expenseComparePair[1] &&
+      financeCompCatalog.years.includes(expenseComparePair[0]) &&
+      financeCompCatalog.years.includes(expenseComparePair[1])
+    ) {
+      return expenseComparePair;
+    }
+    return getDefaultComparisonYearPair(financeCompCatalog.years, summary.activeYear);
+  }, [expenseComparePair, financeCompCatalog.years, summary.activeYear]);
+
+  const expCompYearAKh = toKhmerDigits(expCompYearA);
+  const expCompYearBKh = toKhmerDigits(expCompYearB);
+  const hasComparableExpenseYears =
+    financeCompCatalog.years.length >= 2 && expCompYearA !== expCompYearB;
+
+  const expenseCatCompData = useMemo(() => {
+    const emptyRes = {
+      rows: [],
+      byId: {},
+      totals: {
+        countA: 0,
+        rielA: 0,
+        usdA: 0,
+        countB: 0,
+        rielB: 0,
+        usdB: 0,
+        diffCount: 0,
+        diffRiel: 0,
+        diffUsd: 0,
+        pct: null
+      }
+    };
+    if (!multiYearState?.yearsArchive || !expCompYearA || !expCompYearB) return emptyRes;
+
+    const getSummaryForYear = (yr) => {
+      const yrBundle = multiYearState.yearsArchive?.[yr];
+      const yrMonths = yrBundle?.incomeExpense?.monthsData || {};
+      const yrMonthKeys = Object.keys(yrMonths);
+
+      if (periodMode === 'month' && selectedMonthKey) {
+        const monthPrefix = String(selectedMonthKey).split(' ')[0] || '';
+        const matchedKey = yrMonthKeys.find((k) => String(k).split(' ')[0] === monthPrefix);
+        if (!matchedKey) {
+          return {
+            finance: { totalExpenseRiel: 0, totalExpenseUsd: 0, expenseEntryCount: 0 },
+            personsAndCategories: { expenseCategories: [] }
+          };
+        }
+        return buildDetailedSummary(
+          { ...multiYearState, activeYear: yr },
+          { periodMode: 'month', selectedMonthKey: matchedKey }
+        );
+      }
+
+      return buildDetailedSummary(
+        { ...multiYearState, activeYear: yr },
+        { periodMode, selectedMonthKey: '' }
+      );
+    };
+
+    const sumA = getSummaryForYear(expCompYearA);
+    const sumB = getSummaryForYear(expCompYearB);
+    const mapA = new Map((sumA?.personsAndCategories?.expenseCategories || []).map((c) => [c.id, c]));
+    const mapB = new Map((sumB?.personsAndCategories?.expenseCategories || []).map((c) => [c.id, c]));
+
+    const pct = (a, b) =>
+      Number(a) > 0 ? Number((((Number(b || 0) - Number(a)) / Math.abs(Number(a))) * 100).toFixed(1)) : null;
+
+    let countA = 0;
+    let rielA = 0;
+    let usdA = 0;
+    let countB = 0;
+    let rielB = 0;
+    let usdB = 0;
+
+    const byId = {};
+    const rows = ALL_EXPENSE_CATEGORIES.map((cat) => {
+      const ca = mapA.get(cat.id) || { count: 0, riel: 0, usd: 0 };
+      const cb = mapB.get(cat.id) || { count: 0, riel: 0, usd: 0 };
+      const cA = Number(ca.count) || 0;
+      const rA = Number(ca.riel) || 0;
+      const uA = Number((Number(ca.usd) || 0).toFixed(2));
+      const cB = Number(cb.count) || 0;
+      const rB = Number(cb.riel) || 0;
+      const uB = Number((Number(cb.usd) || 0).toFixed(2));
+
+      countA += cA;
+      rielA += rA;
+      usdA = Number((usdA + uA).toFixed(2));
+      countB += cB;
+      rielB += rB;
+      usdB = Number((usdB + uB).toFixed(2));
+
+      const rowObj = {
+        id: cat.id,
+        icon: cat.icon,
+        label: cat.label,
+        shortLabel: cat.shortLabel,
+        color: cat.color,
+        countA: cA,
+        rielA: rA,
+        usdA: uA,
+        countB: cB,
+        rielB: rB,
+        usdB: uB,
+        diffCount: cB - cA,
+        diffRiel: Math.round(rB - rA),
+        diffUsd: Number((uB - uA).toFixed(2)),
+        pct: pct(rA, rB)
+      };
+      byId[cat.id] = rowObj;
+      return rowObj;
+    }).sort((x, y) => y.rielB - x.rielB || y.rielA - x.rielA);
+
+    return {
+      rows,
+      byId,
+      totals: {
+        countA,
+        rielA,
+        usdA,
+        countB,
+        rielB,
+        usdB,
+        diffCount: countB - countA,
+        diffRiel: Math.round(rielB - rielA),
+        diffUsd: Number((usdB - usdA).toFixed(2)),
+        pct: pct(rielA, rielB)
+      }
+    };
+  }, [multiYearState, expCompYearA, expCompYearB, periodMode, selectedMonthKey]);
+
+  const expensePeriodShortLabel =
+    periodMode === 'year'
+      ? 'ពេញមួយឆ្នាំ'
+      : periodMode === 'semester1'
+        ? 'ឆមាសទី ១'
+        : periodMode === 'semester2'
+          ? 'ឆមាសទី ២'
+          : selectedMonthKey
+            ? `ខែ${String(selectedMonthKey).split(' ')[0]}`
+            : 'ប្រចាំខែ';
 
   const { finance, ceremonies, adminLetters, personsAndCategories } = summary;
   const safeAdminLetters = adminLetters || { totalCount: 0, byType: [], records: [] };
@@ -605,11 +925,11 @@ export default function OverallStatisticsView({
   };
   const isMultiMonth = periodMode !== 'month';
 
-  // Effective Finance sub-view: single month supports 'details' and 'expenses' (no multi-month summary)
+  // Effective Finance sub-view: single month supports 'details', 'comparison', and 'expenses'
   const activeFinanceView = isMultiMonth
     ? financeSubView
-    : financeSubView === 'expenses'
-      ? 'expenses'
+    : financeSubView === 'expenses' || financeSubView === 'comparison'
+      ? financeSubView
       : 'details';
 
   // Period short label for natural Khmer readability
@@ -1151,6 +1471,147 @@ export default function OverallStatisticsView({
     const RIEL_FMT = '#,##0" ៛"';
     const USD_FMT = '"$"#,##0.00';
 
+    // 1A-ExpYoY. Finance -> Expense Categories Cross-Year Comparison
+    if (
+      sectionMode === 'finance' &&
+      activeFinanceView === 'expenses' &&
+      expenseStageMode === 'comparison'
+    ) {
+      await exportStatisticsToExcelXlsx({
+        filename: `ស្ថិតិប្រៀបធៀបប្រភេទចំណាយទាំង៥ (${expCompYearAKh}-${expCompYearBKh}).xlsx`,
+        sheetName: `ប្រភេទចំណាយ ${expCompYearA}-${expCompYearB}`,
+        title: `ស្ថិតិប្រៀបធៀបប្រភេទចំណាយទាំង ៥ (${expCompYearAKh}–${expCompYearBKh})`,
+        subtitle: `វត្តខេមវ័ន (បឹងស្នាយ) • ${expensePeriodShortLabel}`,
+        accentHex: 'B45309',
+        kpis: [
+          {
+            label: `ចំណាយសរុប ឆ្នាំ ${expCompYearAKh}`,
+            value: `${formatRiel(expenseCatCompData.totals.rielA)} / ${formatUsd(expenseCatCompData.totals.usdA)}`
+          },
+          {
+            label: `ចំណាយសរុប ឆ្នាំ ${expCompYearBKh}`,
+            value: `${formatRiel(expenseCatCompData.totals.rielB)} / ${formatUsd(expenseCatCompData.totals.usdB)}`
+          },
+          {
+            label: `កើន/ថយ ចំណាយ (${expCompYearAKh}→${expCompYearBKh})`,
+            value: `${formatSignedStatRiel(expenseCatCompData.totals.diffRiel)} / ${formatSignedStatUsd(expenseCatCompData.totals.diffUsd)} (${formatStatPctBadge(expenseCatCompData.totals.pct)})`
+          }
+        ],
+        headers: [
+          'ល.រ',
+          'ប្រភេទចំណាយ',
+          `លើក (${expCompYearAKh})`,
+          `ឆ្នាំ ${expCompYearAKh} (៛)`,
+          `ឆ្នាំ ${expCompYearAKh} ($)`,
+          `លើក (${expCompYearBKh})`,
+          `ឆ្នាំ ${expCompYearBKh} (៛)`,
+          `ឆ្នាំ ${expCompYearBKh} ($)`,
+          'កើន/ថយ (៛)',
+          'កើន/ថយ ($)',
+          'ភាគរយ'
+        ],
+        rows: expenseCatCompData.rows.map((r, idx) => [
+          idx + 1,
+          r.shortLabel,
+          r.countA,
+          r.rielA,
+          r.usdA,
+          r.countB,
+          r.rielB,
+          r.usdB,
+          r.diffRiel,
+          r.diffUsd,
+          formatStatPctBadge(r.pct)
+        ]),
+        totalsRow: [
+          '',
+          'សរុបចំណាយទាំង ៥ ប្រភេទ',
+          expenseCatCompData.totals.countA,
+          expenseCatCompData.totals.rielA,
+          expenseCatCompData.totals.usdA,
+          expenseCatCompData.totals.countB,
+          expenseCatCompData.totals.rielB,
+          expenseCatCompData.totals.usdB,
+          expenseCatCompData.totals.diffRiel,
+          expenseCatCompData.totals.diffUsd,
+          formatStatPctBadge(expenseCatCompData.totals.pct)
+        ],
+        alignments: ['center', 'left', 'center', 'right', 'right', 'center', 'right', 'right', 'right', 'right', 'center'],
+        numFmts: ['', '', '#,##0', RIEL_FMT, USD_FMT, '#,##0', RIEL_FMT, USD_FMT, RIEL_FMT, USD_FMT, '']
+      });
+      return;
+    }
+
+    // 1A-YoY. Finance -> Cross-Year Comparison (Income & Expense by Month)
+    if (sectionMode === 'finance' && activeFinanceView === 'comparison') {
+      await exportStatisticsToExcelXlsx({
+        filename: `ស្ថិតិប្រៀបធៀបចំណូល-ចំណាយប្រចាំឆ្នាំ (${finCompYearAKh}-${finCompYearBKh}).xlsx`,
+        sheetName: `ប្រៀបធៀប ${finCompYearA}-${finCompYearB}`,
+        title: `ស្ថិតិប្រៀបធៀបចំណូល-ចំណាយប្រចាំឆ្នាំ (${finCompYearAKh}–${finCompYearBKh}) — វត្តខេមវ័ន`,
+        subtitle: `ប្រៀបធៀប ឆ្នាំ ${finCompYearAKh} និង ឆ្នាំ ${finCompYearBKh}`,
+        accentHex: '0D0A6E',
+        kpis: [
+          {
+            label: `កើន/ថយ ចំណូល (${finCompYearAKh}→${finCompYearBKh})`,
+            value: `${formatSignedStatRiel(finCompKpis.incDiffRiel)} / ${formatSignedStatUsd(finCompKpis.incDiffUsd)}`
+          },
+          {
+            label: `កើន/ថយ ចំណាយ (${finCompYearAKh}→${finCompYearBKh})`,
+            value: `${formatSignedStatRiel(finCompKpis.expDiffRiel)} / ${formatSignedStatUsd(finCompKpis.expDiffUsd)}`
+          },
+          {
+            label: `កើន/ថយ សមតុល្យចុងឆ្នាំ`,
+            value: `${formatSignedStatRiel(finCompKpis.closeDiffRiel)} / ${formatSignedStatUsd(finCompKpis.closeDiffUsd)}`
+          }
+        ],
+        headers: [
+          'ល.រ',
+          'ខែ',
+          `ចំណូល ${finCompYearAKh} (៛)`,
+          `ចំណូល ${finCompYearAKh} ($)`,
+          `ចំណូល ${finCompYearBKh} (៛)`,
+          `ចំណូល ${finCompYearBKh} ($)`,
+          'កើន/ថយ ចំណូល (៛)',
+          `ចំណាយ ${finCompYearAKh} (៛)`,
+          `ចំណាយ ${finCompYearAKh} ($)`,
+          `ចំណាយ ${finCompYearBKh} (៛)`,
+          `ចំណាយ ${finCompYearBKh} ($)`,
+          'កើន/ថយ ចំណាយ (៛)'
+        ],
+        rows: finCompData.monthlyRows.map((m) => [
+          m.monthIndex,
+          m.monthLabel,
+          m.incARiel,
+          m.incAUsd,
+          m.incBRiel,
+          m.incBUsd,
+          m.incDiffRiel,
+          m.expARiel,
+          m.expAUsd,
+          m.expBRiel,
+          m.expBUsd,
+          m.expDiffRiel
+        ]),
+        totalsRow: [
+          '',
+          'សរុបប្រចាំឆ្នាំ',
+          finCompData.monthlyTotals.incARiel,
+          finCompData.monthlyTotals.incAUsd,
+          finCompData.monthlyTotals.incBRiel,
+          finCompData.monthlyTotals.incBUsd,
+          finCompData.monthlyTotals.incDiffRiel,
+          finCompData.monthlyTotals.expARiel,
+          finCompData.monthlyTotals.expAUsd,
+          finCompData.monthlyTotals.expBRiel,
+          finCompData.monthlyTotals.expBUsd,
+          finCompData.monthlyTotals.expDiffRiel
+        ],
+        alignments: ['center', 'left', 'right', 'right', 'right', 'right', 'right', 'right', 'right', 'right', 'right', 'right'],
+        numFmts: ['', '', RIEL_FMT, USD_FMT, RIEL_FMT, USD_FMT, RIEL_FMT, RIEL_FMT, USD_FMT, RIEL_FMT, USD_FMT, RIEL_FMT]
+      });
+      return;
+    }
+
     // 1A. Finance -> Monthly Summary (matches the 6-col Monthly Summary table shown on screen)
     if (sectionMode === 'finance' && activeFinanceView === 'summary') {
       const mRows = finance.monthlyBreakdown || [];
@@ -1294,6 +1755,76 @@ export default function OverallStatisticsView({
           'right'
         ],
         numFmts: ['', '', '', '', '', '', '', '', RIEL_FMT, USD_FMT, RIEL_FMT, USD_FMT]
+      });
+      return;
+    }
+
+    // 2A-YoY. Ceremonies -> Cross-Year Comparison (Income, Expense, Balance across all ceremonies)
+    if (sectionMode === 'ceremonies' && ceremonySubView === 'comparison') {
+      await exportStatisticsToExcelXlsx({
+        filename: `ស្ថិតិប្រៀបធៀបកម្មវិធីបុណ្យ (${cerCompYearAKh}-${cerCompYearBKh}).xlsx`,
+        sheetName: `ប្រៀបធៀបបុណ្យ ${cerCompYearA}-${cerCompYearB}`,
+        title: `ស្ថិតិប្រៀបធៀបចំណូល-ចំណាយកម្មវិធីបុណ្យ (${cerCompYearAKh}–${cerCompYearBKh})`,
+        subtitle: `វត្តខេមវ័ន (បឹងស្នាយ) • ${toKhmerDigits(cerCompData.rows.length)} កម្មវិធីបុណ្យ`,
+        accentHex: '1D4ED8',
+        kpis: [
+          {
+            label: `កើន/ថយ ចំណូលបុណ្យ`,
+            value: `${formatSignedStatRiel(cerCompData.totals.incomeDiffRiel)} / ${formatSignedStatUsd(cerCompData.totals.incomeDiffUsd)}`
+          },
+          {
+            label: `កើន/ថយ ចំណាយបុណ្យ`,
+            value: `${formatSignedStatRiel(cerCompData.totals.expenseDiffRiel)} / ${formatSignedStatUsd(cerCompData.totals.expenseDiffUsd)}`
+          },
+          {
+            label: `កើន/ថយ សមតុល្យបុណ្យ`,
+            value: `${formatSignedStatRiel(cerCompData.totals.balanceDiffRiel)} / ${formatSignedStatUsd(cerCompData.totals.balanceDiffUsd)}`
+          }
+        ],
+        headers: [
+          'ល.រ',
+          'កម្មវិធីបុណ្យ',
+          `ចំណូល ${cerCompYearAKh} (៛)`,
+          `ចំណូល ${cerCompYearAKh} ($)`,
+          `ចំណូល ${cerCompYearBKh} (៛)`,
+          `ចំណូល ${cerCompYearBKh} ($)`,
+          'កើន/ថយ ចំណូល (៛)',
+          `ចំណាយ ${cerCompYearAKh} (៛)`,
+          `ចំណាយ ${cerCompYearBKh} (៛)`,
+          'កើន/ថយ ចំណាយ (៛)',
+          `សមតុល្យ ${cerCompYearAKh} (៛)`,
+          `សមតុល្យ ${cerCompYearBKh} (៛)`
+        ],
+        rows: cerCompData.rows.map((r, idx) => [
+          idx + 1,
+          r.label,
+          r.incomeARiel,
+          r.incomeAUsd,
+          r.incomeBRiel,
+          r.incomeBUsd,
+          r.incomeDiffRiel,
+          r.expenseARiel,
+          r.expenseBRiel,
+          r.expenseDiffRiel,
+          r.balanceARiel,
+          r.balanceBRiel
+        ]),
+        totalsRow: [
+          '',
+          'សរុបកម្មវិធីបុណ្យទាំងអស់',
+          cerCompData.totals.incomeARiel,
+          cerCompData.totals.incomeAUsd,
+          cerCompData.totals.incomeBRiel,
+          cerCompData.totals.incomeBUsd,
+          cerCompData.totals.incomeDiffRiel,
+          cerCompData.totals.expenseARiel,
+          cerCompData.totals.expenseBRiel,
+          cerCompData.totals.expenseDiffRiel,
+          cerCompData.totals.balanceARiel,
+          cerCompData.totals.balanceBRiel
+        ],
+        alignments: ['center', 'left', 'right', 'right', 'right', 'right', 'right', 'right', 'right', 'right', 'right', 'right'],
+        numFmts: ['', '', RIEL_FMT, USD_FMT, RIEL_FMT, USD_FMT, RIEL_FMT, RIEL_FMT, RIEL_FMT, RIEL_FMT, RIEL_FMT, RIEL_FMT]
       });
       return;
     }
@@ -1610,7 +2141,8 @@ export default function OverallStatisticsView({
             onClick={() => setSectionMode('ceremonies')}
           >
             <span className="oa-ak-sec-emoji" aria-hidden="true">🪷</span>
-            <span className="oa-ak-sec-label">កម្មវិធីបុណ្យទាំងអស់</span>
+            <span className="oa-ak-sec-label oa-ak-sec-label-full">កម្មវិធីបុណ្យទាំងអស់</span>
+            <span className="oa-ak-sec-label oa-ak-sec-label-short">ពិធីបុណ្យ</span>
           </button>
 
           <button
@@ -1715,7 +2247,8 @@ export default function OverallStatisticsView({
               title="ទាញយកទិន្នន័យជាឯកសារ Microsoft Excel (.xlsx)"
             >
               <FileSpreadsheet size={15} />
-              <span>Export Excel</span>
+              <span className="oa-ak-sec-label-full">Export Excel</span>
+              <span className="oa-ak-sec-label-short">Excel</span>
             </button>
 
             <button
@@ -1748,7 +2281,12 @@ export default function OverallStatisticsView({
                 <div className="oa-ak-kpi-val">{formatRiel(finance.totalIncomeRiel)}</div>
                 <div className="oa-ak-kpi-usd">{formatUsd(finance.totalIncomeUsd)}</div>
                 <div className="oa-ak-kpi-sub">
-                  ប្រាក់ចូលសរុប • {toKhmerDigits(finance.incomeEntryCount)} លើក
+                  <span className="oa-ak-sec-label-full">
+                    ប្រាក់ចូលសរុប • {toKhmerDigits(finance.incomeEntryCount)} លើក
+                  </span>
+                  <span className="oa-ak-sec-label-short">
+                    {toKhmerDigits(finance.incomeEntryCount)} លើក
+                  </span>
                 </div>
               </div>
               <div className="oa-ak-kpi-icon">
@@ -1781,9 +2319,17 @@ export default function OverallStatisticsView({
                 <div className="oa-ak-kpi-val">{formatRiel(finance.totalExpenseRiel)}</div>
                 <div className="oa-ak-kpi-usd">{formatUsd(finance.totalExpenseUsd)}</div>
                 <div className="oa-ak-kpi-sub">
-                  ប្រាក់ចេញសរុប • {toKhmerDigits(finance.expenseEntryCount)} លើក •{' '}
-                  <span className="oa-ak-kpi-link-hint">
-                    {activeFinanceView === 'expenses' ? 'កំពុងវិភាគចំណាយ ✓' : 'ចុចវិភាគចំណាយ →'}
+                  <span className="oa-ak-sec-label-full">
+                    ប្រាក់ចេញសរុប • {toKhmerDigits(finance.expenseEntryCount)} លើក •{' '}
+                    <span className="oa-ak-kpi-link-hint">
+                      {activeFinanceView === 'expenses' ? 'កំពុងវិភាគចំណាយ ✓' : 'ចុចវិភាគចំណាយ →'}
+                    </span>
+                  </span>
+                  <span className="oa-ak-sec-label-short">
+                    {toKhmerDigits(finance.expenseEntryCount)} លើក •{' '}
+                    <span className="oa-ak-kpi-link-hint">
+                      {activeFinanceView === 'expenses' ? 'កំពុងមើល ✓' : 'វិភាគ →'}
+                    </span>
                   </span>
                 </div>
               </div>
@@ -1794,7 +2340,7 @@ export default function OverallStatisticsView({
 
             {/* CARD 3: ប្រាក់នៅសល់សរុប (With clear carried-over explanation) */}
             <div
-              className={`oa-ak-kpi-card oa-ak-kpi-display ${
+              className={`oa-ak-kpi-card oa-ak-kpi-display oa-ak-kpi-balance ${
                 finance.isDeficit ? 'oa-ak-kpi-red' : 'oa-ak-kpi-blue'
               }`}
             >
@@ -1804,7 +2350,14 @@ export default function OverallStatisticsView({
                 </div>
                 <div className="oa-ak-kpi-val">{formatRiel(finance.endingBalanceRiel)}</div>
                 <div className="oa-ak-kpi-usd">{formatUsd(finance.endingBalanceUsd)}</div>
-                <div className="oa-ak-kpi-sub">{openingText}</div>
+                <div className="oa-ak-kpi-sub">
+                  <span className="oa-ak-sec-label-full">{openingText}</span>
+                  <span className="oa-ak-sec-label-short">
+                    {finance.openingRiel !== 0
+                      ? `សល់មុន៖ ${formatRiel(finance.openingRiel)}`
+                      : 'សមតុល្យសរុប'}
+                  </span>
+                </div>
               </div>
               <div className="oa-ak-kpi-icon">
                 <Scale size={22} />
@@ -1812,9 +2365,9 @@ export default function OverallStatisticsView({
             </div>
           </div>
 
-          {/* UNIFIED FINANCE SUB-VIEW BAR (សង្ខេបតាមខែ | បញ្ជីលម្អិត | ប្រភេទចំណាយ & អ្នកទទួលបន្ទុក) */}
+          {/* UNIFIED FINANCE SUB-VIEW BAR (សង្ខេបតាមខែ | បញ្ជីលម្អិត | កើន/ថយ | ប្រភេទចំណាយ & អ្នកទទួលបន្ទុក) */}
           <div
-            className={`oa-ak-finance-subbar oa-no-print ${!isMultiMonth ? 'oa-subbar-2-items' : ''}`}
+            className={`oa-ak-finance-subbar oa-no-print ${!isMultiMonth ? 'oa-subbar-3-items' : 'oa-subbar-4-items'}`}
             role="tablist"
             aria-label="ប្ដូរទម្រង់មើលចំណូល-ចំណាយ"
           >
@@ -1843,40 +2396,61 @@ export default function OverallStatisticsView({
             <button
               type="button"
               role="tab"
+              aria-selected={activeFinanceView === 'comparison'}
+              className={`oa-ak-subbar-btn ${activeFinanceView === 'comparison' ? 'oa-is-active' : ''}`}
+              onClick={() => setFinanceSubView('comparison')}
+            >
+              <TrendingUp size={15} />
+              <span>កើន/ថយ</span>
+            </button>
+            <button
+              type="button"
+              role="tab"
               aria-selected={activeFinanceView === 'expenses'}
               className={`oa-ak-subbar-btn oa-ak-subbar-expenses ${activeFinanceView === 'expenses' ? 'oa-is-active' : ''}`}
               onClick={() => setFinanceSubView('expenses')}
             >
               <Users size={15} />
-              <span>ប្រភេទចំណាយ & អ្នកទទួលបន្ទុក</span>
+              <span className="oa-ak-sec-label-full">ប្រភេទចំណាយ & អ្នកទទួលបន្ទុក</span>
+              <span className="oa-ak-sec-label-short">ប្រភេទចំណាយ</span>
             </button>
           </div>
 
-          {/* UNIFIED CLEAN TABLE CARD (Monthly Summary or Detailed Ledger) */}
+          {/* UNIFIED CLEAN TABLE CARD (Monthly Summary, Detailed Ledger, or Cross-Year YoY Comparison) */}
           {activeFinanceView !== 'expenses' && (
-          <div className="oa-ak-table-card">
-            <div className="oa-ak-table-card-head">
+          <div className="oa-ak-table-card oa-ak-a4-card-host">
+            <div className="oa-ak-table-card-head oa-no-print">
               <div className="oa-ak-table-title-wrap">
                 <strong>
                   {activeFinanceView === 'summary'
                     ? `📊 សង្ខេបចំណូល-ចំណាយតាមខែ (${summary.periodLabel})`
-                    : `📋 បញ្ជីចំណូល-ចំណាយលម្អិត (${summary.periodLabel})`}
+                    : activeFinanceView === 'comparison'
+                      ? '📈 ប្រៀបធៀបកើន/ថយ ចំណូល-ចំណាយប្រចាំឆ្នាំ'
+                      : `📋 បញ្ជីចំណូល-ចំណាយលម្អិត (${summary.periodLabel})`}
                 </strong>
                 <span className="oa-ak-table-hint">
                   {activeFinanceView === 'summary'
                     ? 'ចុចលើជួរខែណាមួយ ដើម្បីមើលបញ្ជីបុងលម្អិតខែនោះ'
-                    : 'អាចស្វែងរកតាមបរិយាយ លេខបុង ឬឈ្មោះអ្នកទទួលបន្ទុក'}
+                    : activeFinanceView === 'comparison'
+                      ? 'ធៀបចំណូល ចំណាយ និងសមតុល្យចុងឆ្នាំឆ្លងឆ្នាំស្វ័យប្រវត្តិ (លំនាំដើម ២ ឆ្នាំចុងក្រោយ)'
+                      : 'អាចស្វែងរកតាមបរិយាយ លេខបុង ឬឈ្មោះអ្នកទទួលបន្ទុក'}
                 </span>
               </div>
             </div>
 
-            {/* VIEW A: CLEAN 6-COLUMN MONTHLY SUMMARY */}
+            {/* VIEW A: CLEAN 6-COLUMN MONTHLY SUMMARY ON OFFICIAL A4 PAPER */}
             {activeFinanceView === 'summary' && (
-              <div className="oa-ak-table-scroll">
+              <StatsA4Paper
+                docTitle={`របាយការណ៍សង្ខេប ចំណូល-ចំណាយតាមខែ (${summary.periodLabel})`}
+                docSubtitle={`ចំណូលសរុប៖ ${formatRiel(finance.totalIncomeRiel)}${finance.totalIncomeUsd ? ` / ${formatUsd(finance.totalIncomeUsd)}` : ''}  •  ចំណាយសរុប៖ ${formatRiel(finance.totalExpenseRiel)}${finance.totalExpenseUsd ? ` / ${formatUsd(finance.totalExpenseUsd)}` : ''}  •  ប្រាក់នៅសល់៖ ${formatRiel(finance.endingBalanceRiel)}${finance.endingBalanceUsd ? ` / ${formatUsd(finance.endingBalanceUsd)}` : ''}`}
+                pdfFileName={`សង្ខេបចំណូលចំណាយតាមខែ-${summary.activeYear}.pdf`}
+                orientation="portrait"
+                activeYearKh={summary.activeYearKh}
+              >
                 {finance.monthlyBreakdown.length === 0 ? (
                   <div className="oa-ak-empty-td">មិនទាន់មានទិន្នន័យចំណូល-ចំណាយក្នុងកំឡុងពេលនេះទេ។</div>
                 ) : (
-                  <table className="oa-ak-table">
+                  <table className="oa-ak-table oa-ak-monthly-table">
                     <thead>
                       <tr>
                         <th style={{ width: 52, textAlign: 'center' }}>ល.រ</th>
@@ -1885,7 +2459,8 @@ export default function OverallStatisticsView({
                         <th style={{ textAlign: 'right' }}>ចំណាយ</th>
                         <th style={{ textAlign: 'right' }}>ប្រាក់នៅសល់</th>
                         <th style={{ width: 96, textAlign: 'center' }} className="oa-no-print">
-                          បញ្ជី A4
+                          <span className="oa-ak-sec-label-full">បញ្ជី A4</span>
+                          <span className="oa-ak-sec-label-short">A4</span>
                         </th>
                       </tr>
                     </thead>
@@ -1922,8 +2497,10 @@ export default function OverallStatisticsView({
                               type="button"
                               className="oa-ak-row-link-btn"
                               onClick={() => onJumpToMonth(m.monthKey)}
+                              title={`បើកបញ្ជី A4 ខែ${m.monthKey}`}
                             >
-                              📒 បើក
+                              <span className="oa-ak-sec-label-full">📒 បើក</span>
+                              <span className="oa-ak-sec-label-short">📒</span>
                             </button>
                           </td>
                         </tr>
@@ -1957,7 +2534,7 @@ export default function OverallStatisticsView({
                     </tfoot>
                   </table>
                 )}
-              </div>
+              </StatsA4Paper>
             )}
 
             {/* VIEW B: SEARCHABLE DETAILED LEDGER (Only shown when user switches to Details or picks 1 month) */}
@@ -2030,18 +2607,25 @@ export default function OverallStatisticsView({
                   </div>
                 )}
 
-                <div className="oa-ak-table-scroll">
-                  <table className="oa-ak-table">
+                <StatsA4Paper
+                  docTitle={`បញ្ជីចំណូល-ចំណាយលម្អិត (${summary.periodLabel})`}
+                  docSubtitle={`សរុបបង្ហាញ៖ ${toKhmerDigits(displayedFinanceEntries.length)} លើក  •  ចំណូល៖ ${formatRiel(filteredFinanceTotals.incR)}${filteredFinanceTotals.incU ? ` / ${formatUsd(filteredFinanceTotals.incU)}` : ''}  •  ចំណាយ៖ ${formatRiel(filteredFinanceTotals.expR)}${filteredFinanceTotals.expU ? ` / ${formatUsd(filteredFinanceTotals.expU)}` : ''}`}
+                  pdfFileName={`បញ្ជីចំណូលចំណាយលម្អិត-${summary.activeYear}.pdf`}
+                  orientation="landscape"
+                  activeYearKh={summary.activeYearKh}
+                >
+                  <table className="oa-ak-table oa-ak-detail-table oa-ak-compact-3col-m">
                     <thead>
                       <tr>
                         <th style={{ width: 50, textAlign: 'center' }}>ល.រ</th>
-                        <th style={{ width: 88, textAlign: 'center' }}>ប្រភេទ</th>
-                        {isMultiMonth && <th style={{ width: 96, textAlign: 'center' }}>ខែ</th>}
-                        <th style={{ width: 118, textAlign: 'center' }}>ថ្ងៃខែ / បុង</th>
+                        <th style={{ width: 88, textAlign: 'center' }} className="oa-ak-col-hide-m">ប្រភេទ</th>
+                        {isMultiMonth && <th style={{ width: 96, textAlign: 'center' }} className="oa-ak-col-hide-m">ខែ</th>}
+                        <th style={{ width: 118, textAlign: 'center' }} className="oa-ak-col-hide-m">ថ្ងៃខែ / បុង</th>
                         <th>បរិយាយ</th>
-                        <th style={{ width: 130 }}>អ្នកទទួលបន្ទុក</th>
-                        <th style={{ width: 140, textAlign: 'right' }}>ចំណូល</th>
-                        <th style={{ width: 140, textAlign: 'right' }}>ចំណាយ</th>
+                        <th style={{ width: 130 }} className="oa-ak-col-hide-m">អ្នកទទួលបន្ទុក</th>
+                        <th style={{ width: 140, textAlign: 'right' }} className="oa-ak-col-hide-m">ចំណូល</th>
+                        <th style={{ width: 140, textAlign: 'right' }} className="oa-ak-col-hide-m">ចំណាយ</th>
+                        <th style={{ textAlign: 'right' }} className="oa-ak-col-only-m">ទឹកប្រាក់</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -2055,7 +2639,7 @@ export default function OverallStatisticsView({
                         displayedFinanceEntries.map((item, idx) => (
                           <tr key={item.id || idx}>
                             <td className="oa-td-center oa-td-muted">{toKhmerDigits(idx + 1)}</td>
-                            <td className="oa-td-center">
+                            <td className="oa-td-center oa-ak-col-hide-m">
                               <span
                                 className={`oa-ak-type-badge ${
                                   item.kind === 'income' ? 'oa-badge-inc' : 'oa-badge-exp'
@@ -2065,9 +2649,9 @@ export default function OverallStatisticsView({
                               </span>
                             </td>
                             {isMultiMonth && (
-                              <td className="oa-td-center oa-td-muted">ខែ{item.shortMonth}</td>
+                              <td className="oa-td-center oa-td-muted oa-ak-col-hide-m">ខែ{item.shortMonth}</td>
                             )}
-                            <td className="oa-td-center">
+                            <td className="oa-td-center oa-ak-col-hide-m">
                               <div className="oa-td-muted">{item.date || '—'}</div>
                               {item.voucherNo && (
                                 <div className="oa-td-voucher oa-td-mini-sub">
@@ -2076,14 +2660,46 @@ export default function OverallStatisticsView({
                               )}
                             </td>
                             <td className="oa-td-desc">
-                              <div>{item.cleanDesc || '—'}</div>
+                              <div className="oa-m-desc-title">{item.cleanDesc || '—'}</div>
                               {item.kind !== 'income' && (
-                                <span className="oa-ak-cat-inline">
+                                <span className="oa-ak-cat-inline oa-ak-col-hide-m">
                                   {item.categoryIcon} {item.categoryShort}
                                 </span>
                               )}
+                              <div className="oa-m-row-meta">
+                                <span
+                                  className={`oa-ak-type-badge ${
+                                    item.kind === 'income' ? 'oa-badge-inc' : 'oa-badge-exp'
+                                  }`}
+                                >
+                                  {item.kind === 'income' ? 'ចំណូល' : 'ចំណាយ'}
+                                </span>
+                                {item.date && <span className="oa-m-meta-txt">{item.date}</span>}
+                                {item.voucherNo && (
+                                  <span className="oa-m-meta-voucher">#{formatVoucherNo(item.voucherNo)}</span>
+                                )}
+                                {item.kind !== 'income' && (
+                                  <span className="oa-m-meta-cat">
+                                    {item.categoryIcon} {item.categoryShort}
+                                  </span>
+                                )}
+                                {item.person && (
+                                  <button
+                                    type="button"
+                                    className="oa-ak-person-chip"
+                                    onClick={() => {
+                                      setFinanceSubView('expenses');
+                                      setPersonsSubView('persons');
+                                      setPersonSearch(item.person);
+                                      setExpandedPerson(item.person);
+                                    }}
+                                  >
+                                    {item.person}
+                                  </button>
+                                )}
+                              </div>
                             </td>
-                            <td>
+                            <td className="oa-ak-col-hide-m">
                               {item.person ? (
                                 <button
                                   type="button"
@@ -2102,11 +2718,22 @@ export default function OverallStatisticsView({
                                 <span className="oa-td-dash">—</span>
                               )}
                             </td>
-                            <td className="oa-td-right oa-td-inc">
+                            <td className="oa-td-right oa-td-inc oa-ak-col-hide-m">
                               <MoneyStack riel={item.incomeRiel} usd={item.incomeUsd} />
                             </td>
-                            <td className="oa-td-right oa-td-exp">
+                            <td className="oa-td-right oa-td-exp oa-ak-col-hide-m">
                               <MoneyStack riel={item.expenseRiel} usd={item.expenseUsd} />
+                            </td>
+                            <td
+                              className={`oa-td-right oa-ak-col-only-m ${
+                                item.kind === 'income' ? 'oa-td-inc' : 'oa-td-exp'
+                              }`}
+                            >
+                              {item.kind === 'income' ? (
+                                <MoneyStack riel={item.incomeRiel} usd={item.incomeUsd} />
+                              ) : (
+                                <MoneyStack riel={item.expenseRiel} usd={item.expenseUsd} />
+                              )}
                             </td>
                           </tr>
                         ))
@@ -2114,7 +2741,7 @@ export default function OverallStatisticsView({
                     </tbody>
                     {displayedFinanceEntries.length > 0 && (
                       <tfoot>
-                        <tr className="oa-ak-tfoot-row">
+                        <tr className="oa-ak-tfoot-row oa-ak-tfoot-desktop">
                           <td colSpan={isMultiMonth ? 6 : 5} className="oa-td-bold">
                             សរុប ({toKhmerDigits(displayedFinanceEntries.length)} លើក)
                           </td>
@@ -2131,11 +2758,309 @@ export default function OverallStatisticsView({
                             />
                           </td>
                         </tr>
+                        <tr className="oa-ak-tfoot-row oa-ak-tfoot-mobile">
+                          <td colSpan={2} className="oa-td-bold">
+                            សរុប ({toKhmerDigits(displayedFinanceEntries.length)} លើក)
+                          </td>
+                          <td className="oa-td-right">
+                            <div className="oa-td-inc">
+                              <MoneyStack riel={filteredFinanceTotals.incR} usd={filteredFinanceTotals.incU} />
+                            </div>
+                            <div className="oa-td-exp" style={{ marginTop: 3 }}>
+                              <MoneyStack riel={filteredFinanceTotals.expR} usd={filteredFinanceTotals.expU} />
+                            </div>
+                          </td>
+                        </tr>
                       </tfoot>
                     )}
                   </table>
-                </div>
+                </StatsA4Paper>
               </>
+            )}
+
+            {/* VIEW C: CROSS-YEAR FINANCE COMPARISON (ចំណូល & ចំណាយ + សមតុល្យ) */}
+            {activeFinanceView === 'comparison' && (
+              <div className="oa-ak-yoy-panel">
+                <div className="oa-ak-yoy-toolbar oa-no-print">
+                  <YearComparisonBar
+                    availableYears={financeCompCatalog.years}
+                    yearA={finCompYearA}
+                    yearB={finCompYearB}
+                    activeYear={summary.activeYear}
+                    onSelectPair={(a, b) => setFinanceComparePair([String(a), String(b)])}
+                    modeToggle={{
+                      value: financeCompareMetric,
+                      options: [
+                        { value: 'both', label: 'ចំណូល & ចំណាយ' },
+                        { value: 'income', label: 'ចំណូល' },
+                        { value: 'expense', label: 'ចំណាយ' }
+                      ],
+                      onChange: setFinanceCompareMetric
+                    }}
+                  />
+                </div>
+
+                <div className="oa-ak-yoy-kpi-grid">
+                  <div className="oa-ak-yoy-kpi-card oa-yoy-card-inc">
+                    <div className="oa-yoy-kpi-top">
+                      <span className="oa-yoy-kpi-label">
+                        <span className="oa-ak-sec-label-full">💰 ចំណូលសរុប ({finCompYearAKh}→{finCompYearBKh})</span>
+                        <span className="oa-ak-sec-label-short">💰 ចំណូល</span>
+                      </span>
+                      <span className={`oa-yoy-pct-pill ${finCompKpis.incDiffRiel < 0 ? 'oa-is-neg' : 'oa-is-pos'}`}>
+                        {formatStatPctBadge(finCompKpis.incPct)}
+                      </span>
+                    </div>
+                    <div className="oa-yoy-kpi-pair">
+                      <div>
+                        <small>ឆ្នាំ {finCompYearAKh}</small>
+                        <MoneyStack riel={finCompKpis.incARiel} usd={finCompKpis.incAUsd} />
+                      </div>
+                      <div>
+                        <small>ឆ្នាំ {finCompYearBKh}</small>
+                        <MoneyStack riel={finCompKpis.incBRiel} usd={finCompKpis.incBUsd} />
+                      </div>
+                    </div>
+                    <div className="oa-yoy-kpi-diff-row">
+                      <span>កើន/ថយ៖</span>
+                      <SignedMoneyStack riel={finCompKpis.incDiffRiel} usd={finCompKpis.incDiffUsd} />
+                    </div>
+                  </div>
+
+                  <div className="oa-ak-yoy-kpi-card oa-yoy-card-exp">
+                    <div className="oa-yoy-kpi-top">
+                      <span className="oa-yoy-kpi-label">
+                        <span className="oa-ak-sec-label-full">💸 ចំណាយសរុប ({finCompYearAKh}→{finCompYearBKh})</span>
+                        <span className="oa-ak-sec-label-short">💸 ចំណាយ</span>
+                      </span>
+                      <span className={`oa-yoy-pct-pill ${finCompKpis.expDiffRiel > 0 ? 'oa-is-neg' : 'oa-is-pos'}`}>
+                        {formatStatPctBadge(finCompKpis.expPct)}
+                      </span>
+                    </div>
+                    <div className="oa-yoy-kpi-pair">
+                      <div>
+                        <small>ឆ្នាំ {finCompYearAKh}</small>
+                        <MoneyStack riel={finCompKpis.expARiel} usd={finCompKpis.expAUsd} />
+                      </div>
+                      <div>
+                        <small>ឆ្នាំ {finCompYearBKh}</small>
+                        <MoneyStack riel={finCompKpis.expBRiel} usd={finCompKpis.expBUsd} />
+                      </div>
+                    </div>
+                    <div className="oa-yoy-kpi-diff-row">
+                      <span>កើន/ថយ៖</span>
+                      <SignedMoneyStack riel={finCompKpis.expDiffRiel} usd={finCompKpis.expDiffUsd} invertTone />
+                    </div>
+                  </div>
+
+                  <div className="oa-ak-yoy-kpi-card oa-yoy-card-bal">
+                    <div className="oa-yoy-kpi-top">
+                      <span className="oa-yoy-kpi-label">
+                        <span className="oa-ak-sec-label-full">⚖️ សមតុល្យចុងឆ្នាំ ({finCompYearAKh}→{finCompYearBKh})</span>
+                        <span className="oa-ak-sec-label-short">⚖️ សមតុល្យ</span>
+                      </span>
+                      <span className={`oa-yoy-pct-pill ${finCompKpis.closeDiffRiel < 0 ? 'oa-is-neg' : 'oa-is-pos'}`}>
+                        {formatStatPctBadge(finCompKpis.closePct)}
+                      </span>
+                    </div>
+                    <div className="oa-yoy-kpi-pair">
+                      <div>
+                        <small>ឆ្នាំ {finCompYearAKh}</small>
+                        <MoneyStack riel={finCompKpis.closeARiel} usd={finCompKpis.closeAUsd} />
+                      </div>
+                      <div>
+                        <small>ឆ្នាំ {finCompYearBKh}</small>
+                        <MoneyStack riel={finCompKpis.closeBRiel} usd={finCompKpis.closeBUsd} />
+                      </div>
+                    </div>
+                    <div className="oa-yoy-kpi-diff-row">
+                      <span>កើន/ថយ៖</span>
+                      <SignedMoneyStack riel={finCompKpis.closeDiffRiel} usd={finCompKpis.closeDiffUsd} />
+                    </div>
+                  </div>
+                </div>
+
+                <StatsA4Paper
+                  docTitle={`របាយការណ៍ប្រៀបធៀបកើន/ថយ ចំណូល-ចំណាយប្រចាំឆ្នាំ (${finCompYearAKh}–${finCompYearBKh})`}
+                  docSubtitle={
+                    financeCompareMetric === 'both'
+                      ? `ប្រៀបធៀប ចំណូល និង ចំណាយ ទាំង ១២ ខែ រវាងឆ្នាំ ${finCompYearAKh} និង ឆ្នាំ ${finCompYearBKh}`
+                      : financeCompareMetric === 'income'
+                        ? `ប្រៀបធៀប ចំណូល ទាំង ១២ ខែ រវាងឆ្នាំ ${finCompYearAKh} និង ឆ្នាំ ${finCompYearBKh}`
+                        : `ប្រៀបធៀប ចំណាយ ទាំង ១២ ខែ រវាងឆ្នាំ ${finCompYearAKh} និង ឆ្នាំ ${finCompYearBKh}`
+                  }
+                  pdfFileName={`ប្រៀបធៀបចំណូលចំណាយ-${finCompYearA}-${finCompYearB}.pdf`}
+                  orientation={financeCompareMetric === 'both' ? 'landscape' : 'portrait'}
+                  activeYearKh={summary.activeYearKh}
+                >
+                  <table
+                    className={`oa-ak-table ${
+                      financeCompareMetric === 'both'
+                        ? 'oa-ak-yoy-table-wide'
+                        : 'oa-ak-yoy-table-compact'
+                    }`}
+                  >
+                    <thead>
+                      {financeCompareMetric === 'both' ? (
+                        <tr>
+                          <th style={{ width: 46, textAlign: 'center' }}>ល.រ</th>
+                          <th>ខែ</th>
+                          <th style={{ textAlign: 'right' }}>ចំណូល {finCompYearAKh}</th>
+                          <th style={{ textAlign: 'right' }}>ចំណូល {finCompYearBKh}</th>
+                          <th style={{ textAlign: 'right' }}>កើន/ថយ ចំណូល</th>
+                          <th style={{ textAlign: 'right' }}>ចំណាយ {finCompYearAKh}</th>
+                          <th style={{ textAlign: 'right' }}>ចំណាយ {finCompYearBKh}</th>
+                          <th style={{ textAlign: 'right' }}>កើន/ថយ ចំណាយ</th>
+                        </tr>
+                      ) : (
+                        <tr>
+                          <th style={{ width: 46, textAlign: 'center' }}>ល.រ</th>
+                          <th>ខែ</th>
+                          <th style={{ textAlign: 'right' }}>
+                            {financeCompareMetric === 'income' ? `ចំណូល ${finCompYearAKh}` : `ចំណាយ ${finCompYearAKh}`}
+                          </th>
+                          <th style={{ textAlign: 'right' }}>
+                            {financeCompareMetric === 'income' ? `ចំណូល ${finCompYearBKh}` : `ចំណាយ ${finCompYearBKh}`}
+                          </th>
+                          <th style={{ textAlign: 'right' }}>កើន/ថយ</th>
+                          <th style={{ width: 92, textAlign: 'center' }}>ភាគរយ</th>
+                        </tr>
+                      )}
+                    </thead>
+                    <tbody>
+                      {finCompData.monthlyRows.map((m) => {
+                        if (financeCompareMetric === 'both') {
+                          return (
+                            <tr key={m.monthIndex}>
+                              <td className="oa-td-center oa-td-muted">{toKhmerDigits(m.monthIndex)}</td>
+                              <td className="oa-td-bold">{m.monthLabel}</td>
+                              <td className="oa-td-right oa-td-inc">
+                                <MoneyStack riel={m.incARiel} usd={m.incAUsd} />
+                              </td>
+                              <td className="oa-td-right oa-td-inc">
+                                <MoneyStack riel={m.incBRiel} usd={m.incBUsd} />
+                              </td>
+                              <td className="oa-td-right">
+                                <SignedMoneyStack riel={m.incDiffRiel} usd={m.incDiffUsd} />
+                              </td>
+                              <td className="oa-td-right oa-td-exp">
+                                <MoneyStack riel={m.expARiel} usd={m.expAUsd} />
+                              </td>
+                              <td className="oa-td-right oa-td-exp">
+                                <MoneyStack riel={m.expBRiel} usd={m.expBUsd} />
+                              </td>
+                              <td className="oa-td-right">
+                                <SignedMoneyStack riel={m.expDiffRiel} usd={m.expDiffUsd} invertTone />
+                              </td>
+                            </tr>
+                          );
+                        }
+                        const isInc = financeCompareMetric === 'income';
+                        const aR = isInc ? m.incARiel : m.expARiel;
+                        const aU = isInc ? m.incAUsd : m.expAUsd;
+                        const bR = isInc ? m.incBRiel : m.expBRiel;
+                        const bU = isInc ? m.incBUsd : m.expBUsd;
+                        const dR = isInc ? m.incDiffRiel : m.expDiffRiel;
+                        const dU = isInc ? m.incDiffUsd : m.expDiffUsd;
+                        const pctVal = aR > 0 ? Number((((bR - aR) / Math.abs(aR)) * 100).toFixed(1)) : null;
+                        return (
+                          <tr key={m.monthIndex}>
+                            <td className="oa-td-center oa-td-muted">{toKhmerDigits(m.monthIndex)}</td>
+                            <td className="oa-td-bold">{m.monthLabel}</td>
+                            <td className={`oa-td-right ${isInc ? 'oa-td-inc' : 'oa-td-exp'}`}>
+                              <MoneyStack riel={aR} usd={aU} />
+                            </td>
+                            <td className={`oa-td-right ${isInc ? 'oa-td-inc' : 'oa-td-exp'}`}>
+                              <MoneyStack riel={bR} usd={bU} />
+                            </td>
+                            <td className="oa-td-right">
+                              <SignedMoneyStack riel={dR} usd={dU} invertTone={!isInc} />
+                            </td>
+                            <td className="oa-td-center">
+                              <span
+                                className={`oa-yoy-pct-pill ${
+                                  pctVal === null
+                                    ? 'oa-is-flat'
+                                    : (isInc ? dR < 0 : dR > 0)
+                                      ? 'oa-is-neg'
+                                      : 'oa-is-pos'
+                                }`}
+                              >
+                                {formatStatPctBadge(pctVal)}
+                              </span>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                    <tfoot>
+                      {financeCompareMetric === 'both' ? (
+                        <tr className="oa-ak-tfoot-row">
+                          <td colSpan={2} className="oa-td-bold">សរុបប្រចាំឆ្នាំ</td>
+                          <td className="oa-td-right oa-td-inc">
+                            <MoneyStack riel={finCompData.monthlyTotals.incARiel} usd={finCompData.monthlyTotals.incAUsd} />
+                          </td>
+                          <td className="oa-td-right oa-td-inc">
+                            <MoneyStack riel={finCompData.monthlyTotals.incBRiel} usd={finCompData.monthlyTotals.incBUsd} />
+                          </td>
+                          <td className="oa-td-right">
+                            <SignedMoneyStack riel={finCompData.monthlyTotals.incDiffRiel} usd={finCompData.monthlyTotals.incDiffUsd} />
+                          </td>
+                          <td className="oa-td-right oa-td-exp">
+                            <MoneyStack riel={finCompData.monthlyTotals.expARiel} usd={finCompData.monthlyTotals.expAUsd} />
+                          </td>
+                          <td className="oa-td-right oa-td-exp">
+                            <MoneyStack riel={finCompData.monthlyTotals.expBRiel} usd={finCompData.monthlyTotals.expBUsd} />
+                          </td>
+                          <td className="oa-td-right">
+                            <SignedMoneyStack riel={finCompData.monthlyTotals.expDiffRiel} usd={finCompData.monthlyTotals.expDiffUsd} invertTone />
+                          </td>
+                        </tr>
+                      ) : (
+                        <tr className="oa-ak-tfoot-row">
+                          <td colSpan={2} className="oa-td-bold">សរុបប្រចាំឆ្នាំ</td>
+                          <td className={`oa-td-right ${financeCompareMetric === 'income' ? 'oa-td-inc' : 'oa-td-exp'}`}>
+                            <MoneyStack
+                              riel={financeCompareMetric === 'income' ? finCompKpis.incARiel : finCompKpis.expARiel}
+                              usd={financeCompareMetric === 'income' ? finCompKpis.incAUsd : finCompKpis.expAUsd}
+                            />
+                          </td>
+                          <td className={`oa-td-right ${financeCompareMetric === 'income' ? 'oa-td-inc' : 'oa-td-exp'}`}>
+                            <MoneyStack
+                              riel={financeCompareMetric === 'income' ? finCompKpis.incBRiel : finCompKpis.expBRiel}
+                              usd={financeCompareMetric === 'income' ? finCompKpis.incBUsd : finCompKpis.expBUsd}
+                            />
+                          </td>
+                          <td className="oa-td-right">
+                            <SignedMoneyStack
+                              riel={financeCompareMetric === 'income' ? finCompKpis.incDiffRiel : finCompKpis.expDiffRiel}
+                              usd={financeCompareMetric === 'income' ? finCompKpis.incDiffUsd : finCompKpis.expDiffUsd}
+                              invertTone={financeCompareMetric === 'expense'}
+                            />
+                          </td>
+                          <td className="oa-td-center">
+                            <span
+                              className={`oa-yoy-pct-pill ${
+                                financeCompareMetric === 'income'
+                                  ? finCompKpis.incDiffRiel < 0
+                                    ? 'oa-is-neg'
+                                    : 'oa-is-pos'
+                                  : finCompKpis.expDiffRiel > 0
+                                    ? 'oa-is-neg'
+                                    : 'oa-is-pos'
+                              }`}
+                            >
+                              {formatStatPctBadge(
+                                financeCompareMetric === 'income' ? finCompKpis.incPct : finCompKpis.expPct
+                              )}
+                            </span>
+                          </td>
+                        </tr>
+                      )}
+                    </tfoot>
+                  </table>
+                </StatsA4Paper>
+              </div>
             )}
           </div>
           )}
@@ -2242,7 +3167,7 @@ export default function OverallStatisticsView({
 
               return (
                 <div
-                  className={`oa-ak-kpi-card oa-ak-kpi-display ${
+                  className={`oa-ak-kpi-card oa-ak-kpi-display oa-ak-kpi-balance ${
                     activeCeremonyKpis.isDeficit ? 'oa-ak-kpi-red' : 'oa-ak-kpi-blue'
                   }`}
                 >
@@ -2355,23 +3280,53 @@ export default function OverallStatisticsView({
                   ចុចលើប្រអប់បុណ្យណាមួយ ដើម្បីមើល ចំណូល ចំណាយ សមតុល្យ និងបញ្ជីលម្អិតនៃបុណ្យនោះ
                 </span>
               </div>
-              {selectedCeremonyObj && (
-                <button
-                  type="button"
-                  className="oa-ak-back-pill oa-no-print"
-                  onClick={() => {
-                    setCeremonyFilter('all');
-                    setCeremonyTypeFilter('all');
-                    setCeremonySubView('summary');
-                  }}
-                >
-                  <ArrowLeft size={13} />
-                  <span>បង្ហាញបុណ្យទាំងអស់</span>
-                </button>
-              )}
+              <div className="oa-cer-stage-head-actions oa-no-print">
+                {ceremonies.summaryRows.length > 4 && (
+                  <div className="oa-cer-carousel-nav" role="group" aria-label="អូសមើលកម្មវិធីបុណ្យ">
+                    <span className="oa-cer-carousel-count">
+                      អូសឆ្វេង-ស្ដាំ • {toKhmerDigits(ceremonies.summaryRows.length)} បុណ្យ
+                    </span>
+                    <button
+                      type="button"
+                      className="oa-cer-carousel-btn"
+                      aria-label="មើលបុណ្យខាងឆ្វេង"
+                      onClick={() => scrollCeremonyCards(-1)}
+                    >
+                      <ChevronLeft size={14} />
+                    </button>
+                    <button
+                      type="button"
+                      className="oa-cer-carousel-btn"
+                      aria-label="មើលបុណ្យខាងស្ដាំ"
+                      onClick={() => scrollCeremonyCards(1)}
+                    >
+                      <ChevronRight size={14} />
+                    </button>
+                  </div>
+                )}
+                {selectedCeremonyObj && (
+                  <button
+                    type="button"
+                    className="oa-ak-back-pill oa-no-print"
+                    onClick={() => {
+                      setCeremonyFilter('all');
+                      setCeremonyTypeFilter('all');
+                      setCeremonySubView('summary');
+                    }}
+                  >
+                    <ArrowLeft size={13} />
+                    <span>បង្ហាញបុណ្យទាំងអស់</span>
+                  </button>
+                )}
+              </div>
             </div>
 
-            <div className="oa-cer-cards-grid" role="group" aria-label="ជ្រើសកម្មវិធីបុណ្យ">
+            <div
+              ref={cerCardsGridRef}
+              className="oa-cer-cards-grid"
+              role="group"
+              aria-label="ជ្រើសកម្មវិធីបុណ្យ"
+            >
               {ceremonies.summaryRows.map((c) => {
                 const isSelected = ceremonyFilter === c.id;
                 return (
@@ -2546,21 +3501,25 @@ export default function OverallStatisticsView({
             </div>
           </div>
 
-          {/* CEREMONY SUMMARY / DETAILED TABLE CARD */}
-          <div className="oa-ak-table-card">
-            <div className="oa-ak-table-card-head">
+          {/* CEREMONY SUMMARY / DETAILED / COMPARISON TABLE CARD */}
+          <div className="oa-ak-table-card oa-ak-a4-card-host">
+            <div className="oa-ak-table-card-head oa-no-print">
               <div className="oa-ak-table-title-wrap">
                 <strong>
-                  {ceremonyFilter === 'all' && ceremonySubView === 'summary'
-                    ? `📊 តារាងសង្ខេប ចំណូល-ចំណាយ និងសមតុល្យ កម្មវិធីបុណ្យទាំងអស់ (ឆ្នាំ ${summary.activeYearKh})`
-                    : selectedCeremonyObj
-                      ? `📋 លម្អិត ចំណូល-ចំណាយ និងរាយនាម៖ ${selectedCeremonyObj.icon} ${selectedCeremonyObj.label}`
-                      : `📋 បញ្ជីចំណូល-ចំណាយ និងសប្បុរសជនកម្មវិធីបុណ្យទាំងអស់ (ឆ្នាំ ${summary.activeYearKh})`}
+                  {ceremonySubView === 'comparison'
+                    ? `📈 ប្រៀបធៀបកើន/ថយ ចំណូល-ចំណាយកម្មវិធីបុណ្យ (${cerCompYearAKh}–${cerCompYearBKh})`
+                    : ceremonyFilter === 'all' && ceremonySubView === 'summary'
+                      ? `📊 តារាងសង្ខេប ចំណូល-ចំណាយ និងសមតុល្យ កម្មវិធីបុណ្យទាំងអស់ (ឆ្នាំ ${summary.activeYearKh})`
+                      : selectedCeremonyObj
+                        ? `📋 លម្អិត ចំណូល-ចំណាយ និងរាយនាម៖ ${selectedCeremonyObj.icon} ${selectedCeremonyObj.label}`
+                        : `📋 បញ្ជីចំណូល-ចំណាយ និងសប្បុរសជនកម្មវិធីបុណ្យទាំងអស់ (ឆ្នាំ ${summary.activeYearKh})`}
                 </strong>
                 <span className="oa-ak-table-hint">
-                  {ceremonyFilter === 'all' && ceremonySubView === 'summary'
-                    ? 'ទិន្នន័យកម្មវិធីបុណ្យផ្ដាច់ដាច់ដោយឡែកពីបញ្ជីចំណូល-ចំណាយប្រចាំខែវត្ត ១០០%'
-                    : 'អាចច្រោះមើល ចំណូល ឬ ចំណាយ និងស្វែងរកឈ្មោះសប្បុរសជន ឬបរិយាយបានភ្លាមៗ'}
+                  {ceremonySubView === 'comparison'
+                    ? 'ធៀបចំណូល ចំណាយ និងសមតុល្យគ្រប់កម្មវិធីបុណ្យឆ្លងឆ្នាំស្វ័យប្រវត្តិ (លំនាំដើម ២ ឆ្នាំចុងក្រោយ)'
+                    : ceremonyFilter === 'all' && ceremonySubView === 'summary'
+                      ? 'ទិន្នន័យកម្មវិធីបុណ្យផ្ដាច់ដាច់ដោយឡែកពីបញ្ជីចំណូល-ចំណាយប្រចាំខែវត្ត ១០០%'
+                      : 'អាចច្រោះមើល ចំណូល ឬ ចំណាយ និងស្វែងរកឈ្មោះសប្បុរសជន ឬបរិយាយបានភ្លាមៗ'}
                 </span>
               </div>
 
@@ -2578,36 +3537,59 @@ export default function OverallStatisticsView({
                     setCeremonySubView('summary');
                   }}
                 >
-                  📊 សង្ខេបបុណ្យទាំងអស់
+                  <span className="oa-ak-sec-label-full">📊 សង្ខេបបុណ្យទាំងអស់</span>
+                  <span className="oa-ak-sec-label-short">📊 សង្ខេប</span>
                 </button>
                 <button
                   type="button"
                   role="tab"
-                  aria-selected={ceremonyFilter !== 'all' || ceremonySubView === 'details'}
+                  aria-selected={ceremonySubView !== 'comparison' && (ceremonyFilter !== 'all' || ceremonySubView === 'details')}
                   className={`oa-ak-view-btn ${
-                    ceremonyFilter !== 'all' || ceremonySubView === 'details' ? 'oa-is-active' : ''
+                    ceremonySubView !== 'comparison' && (ceremonyFilter !== 'all' || ceremonySubView === 'details')
+                      ? 'oa-is-active'
+                      : ''
                   }`}
                   onClick={() => setCeremonySubView('details')}
                 >
                   📋 លម្អិត ({toKhmerDigits(displayedCeremonyRecords.length)})
                 </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={ceremonySubView === 'comparison'}
+                  className={`oa-ak-view-btn ${ceremonySubView === 'comparison' ? 'oa-is-active' : ''}`}
+                  onClick={() => {
+                    setCeremonyFilter('all');
+                    setCeremonyTypeFilter('all');
+                    setCeremonySubView('comparison');
+                  }}
+                >
+                  📈 កើន/ថយ
+                </button>
               </div>
             </div>
 
-            {/* VIEW A: COMPLETE SUMMARY TABLE (ចំណូល | ចំណាយ | សមតុល្យ) */}
+            {/* VIEW A: COMPLETE SUMMARY TABLE (ចំណូល | ចំណាយ | សមតុល្យ) ON A4 PAPER */}
             {ceremonyFilter === 'all' && ceremonySubView === 'summary' && (
-              <div className="oa-ak-table-scroll">
-                <table className="oa-ak-table">
+              <StatsA4Paper
+                docTitle={`របាយការណ៍សង្ខេប ចំណូល-ចំណាយ និងសមតុល្យ កម្មវិធីបុណ្យទាំងអស់ (ឆ្នាំ ${summary.activeYearKh})`}
+                docSubtitle={`ចំណូលបុណ្យសរុប៖ ${formatRiel(ceremonies.grandIncomeRiel)}${ceremonies.grandIncomeUsd ? ` / ${formatUsd(ceremonies.grandIncomeUsd)}` : ''}  •  ចំណាយ៖ ${formatRiel(ceremonies.grandExpenseRiel)}${ceremonies.grandExpenseUsd ? ` / ${formatUsd(ceremonies.grandExpenseUsd)}` : ''}  •  សមតុល្យ៖ ${formatRiel(ceremonies.grandBalanceRiel)}${ceremonies.grandBalanceUsd ? ` / ${formatUsd(ceremonies.grandBalanceUsd)}` : ''}`}
+                pdfFileName={`សង្ខេបកម្មវិធីបុណ្យទាំងអស់-${summary.activeYear}.pdf`}
+                orientation="landscape"
+                activeYearKh={summary.activeYearKh}
+              >
+                <table className="oa-ak-table oa-ak-cer-summary-table">
                   <thead>
                     <tr>
                       <th style={{ width: 52, textAlign: 'center' }}>ល.រ</th>
                       <th>ឈ្មោះកម្មវិធីបុណ្យ</th>
-                      <th style={{ textAlign: 'center' }}>ចំនួន</th>
+                      <th style={{ textAlign: 'center' }} className="oa-ak-col-meta-hide-m">ចំនួន</th>
                       <th style={{ textAlign: 'right' }}>ចំណូល</th>
                       <th style={{ textAlign: 'right' }}>ចំណាយ</th>
                       <th style={{ textAlign: 'right' }}>សមតុល្យ</th>
                       <th style={{ width: 118, textAlign: 'center' }} className="oa-no-print">
-                        ឯកសារ
+                        <span className="oa-ak-sec-label-full">ឯកសារ</span>
+                        <span className="oa-ak-sec-label-short">A4</span>
                       </th>
                     </tr>
                   </thead>
@@ -2624,10 +3606,14 @@ export default function OverallStatisticsView({
                       >
                         <td className="oa-td-center oa-td-muted">{toKhmerDigits(idx + 1)}</td>
                         <td className="oa-td-bold">
-                          <span style={{ marginRight: 6 }}>{c.icon}</span>
-                          {c.label}
+                          <div className="oa-ak-cer-name-cell">
+                            <span style={{ marginRight: 4 }}>{c.icon}</span>
+                            <span className="oa-ak-sec-label-full">{c.label}</span>
+                            <span className="oa-ak-sec-label-short">{c.shortLabel || c.label}</span>
+                          </div>
+                          <div className="oa-td-mini-sub oa-ak-sec-label-short">{c.metaText}</div>
                         </td>
-                        <td className="oa-td-center">
+                        <td className="oa-td-center oa-ak-col-meta-hide-m">
                           <span className="oa-ak-count-chip">{c.metaText}</span>
                         </td>
                         <td className="oa-td-right oa-td-inc">
@@ -2655,8 +3641,10 @@ export default function OverallStatisticsView({
                             type="button"
                             className="oa-ak-row-link-btn"
                             onClick={() => onSelectSubTab('ceremonies', c.id)}
+                            title={`បើកឯកសារ ${c.label}`}
                           >
-                            បើកឯកសារ →
+                            <span className="oa-ak-sec-label-full">បើកឯកសារ →</span>
+                            <span className="oa-ak-sec-label-short">📄</span>
                           </button>
                         </td>
                       </tr>
@@ -2665,9 +3653,10 @@ export default function OverallStatisticsView({
                   <tfoot>
                     <tr className="oa-ak-tfoot-row">
                       <td colSpan={2} className="oa-td-bold">
-                        សរុបកម្មវិធីបុណ្យទាំងអស់
+                        <span className="oa-ak-sec-label-full">សរុបកម្មវិធីបុណ្យទាំងអស់</span>
+                        <span className="oa-ak-sec-label-short">សរុបរួម</span>
                       </td>
-                      <td className="oa-td-center oa-td-bold">
+                      <td className="oa-td-center oa-td-bold oa-ak-col-meta-hide-m">
                         {toKhmerDigits(ceremonies.totalRecordsCount)} នាក់/ខ្ទង់
                       </td>
                       <td className="oa-td-right oa-td-inc">
@@ -2696,11 +3685,382 @@ export default function OverallStatisticsView({
                     </tr>
                   </tfoot>
                 </table>
+              </StatsA4Paper>
+            )}
+
+            {/* VIEW C: CROSS-YEAR ALL-CEREMONIES COMPARISON (ចំណូល | ចំណាយ | សមតុល្យ) */}
+            {ceremonySubView === 'comparison' && (
+              <div className="oa-ak-yoy-panel">
+                <div className="oa-ak-yoy-toolbar oa-no-print">
+                  <YearComparisonBar
+                    availableYears={ceremonyCompCatalog.years}
+                    yearA={cerCompYearA}
+                    yearB={cerCompYearB}
+                    activeYear={summary.activeYear}
+                    onSelectPair={(a, b) => setCeremonyComparePair([String(a), String(b)])}
+                    modeToggle={{
+                      value: ceremonyCompareMetric,
+                      options: [
+                        { value: 'both', label: 'ចំណូល & ចំណាយ' },
+                        { value: 'income', label: 'ចំណូល' },
+                        { value: 'expense', label: 'ចំណាយ' },
+                        { value: 'balance', label: 'សមតុល្យ' }
+                      ],
+                      onChange: setCeremonyCompareMetric
+                    }}
+                  />
+                </div>
+
+                <div className="oa-ak-yoy-kpi-grid">
+                  <div className="oa-ak-yoy-kpi-card oa-yoy-card-inc">
+                    <div className="oa-yoy-kpi-top">
+                      <span className="oa-yoy-kpi-label">
+                        <span className="oa-ak-sec-label-full">💰 ចំណូលបុណ្យសរុប ({cerCompYearAKh}→{cerCompYearBKh})</span>
+                        <span className="oa-ak-sec-label-short">💰 ចំណូល</span>
+                      </span>
+                      <span className={`oa-yoy-pct-pill ${cerCompData.totals.incomeDiffRiel < 0 ? 'oa-is-neg' : 'oa-is-pos'}`}>
+                        {formatStatPctBadge(cerCompData.totals.incomePct)}
+                      </span>
+                    </div>
+                    <div className="oa-yoy-kpi-pair">
+                      <div>
+                        <small>ឆ្នាំ {cerCompYearAKh}</small>
+                        <MoneyStack riel={cerCompData.totals.incomeARiel} usd={cerCompData.totals.incomeAUsd} />
+                      </div>
+                      <div>
+                        <small>ឆ្នាំ {cerCompYearBKh}</small>
+                        <MoneyStack riel={cerCompData.totals.incomeBRiel} usd={cerCompData.totals.incomeBUsd} />
+                      </div>
+                    </div>
+                    <div className="oa-yoy-kpi-diff-row">
+                      <span>កើន/ថយ៖</span>
+                      <SignedMoneyStack riel={cerCompData.totals.incomeDiffRiel} usd={cerCompData.totals.incomeDiffUsd} />
+                    </div>
+                  </div>
+
+                  <div className="oa-ak-yoy-kpi-card oa-yoy-card-exp">
+                    <div className="oa-yoy-kpi-top">
+                      <span className="oa-yoy-kpi-label">
+                        <span className="oa-ak-sec-label-full">💸 ចំណាយបុណ្យសរុប ({cerCompYearAKh}→{cerCompYearBKh})</span>
+                        <span className="oa-ak-sec-label-short">💸 ចំណាយ</span>
+                      </span>
+                      <span className={`oa-yoy-pct-pill ${cerCompData.totals.expenseDiffRiel > 0 ? 'oa-is-neg' : 'oa-is-pos'}`}>
+                        {formatStatPctBadge(cerCompData.totals.expensePct)}
+                      </span>
+                    </div>
+                    <div className="oa-yoy-kpi-pair">
+                      <div>
+                        <small>ឆ្នាំ {cerCompYearAKh}</small>
+                        <MoneyStack riel={cerCompData.totals.expenseARiel} usd={cerCompData.totals.expenseAUsd} />
+                      </div>
+                      <div>
+                        <small>ឆ្នាំ {cerCompYearBKh}</small>
+                        <MoneyStack riel={cerCompData.totals.expenseBRiel} usd={cerCompData.totals.expenseBUsd} />
+                      </div>
+                    </div>
+                    <div className="oa-yoy-kpi-diff-row">
+                      <span>កើន/ថយ៖</span>
+                      <SignedMoneyStack riel={cerCompData.totals.expenseDiffRiel} usd={cerCompData.totals.expenseDiffUsd} invertTone />
+                    </div>
+                  </div>
+
+                  <div className="oa-ak-yoy-kpi-card oa-yoy-card-bal">
+                    <div className="oa-yoy-kpi-top">
+                      <span className="oa-yoy-kpi-label">
+                        <span className="oa-ak-sec-label-full">⚖️ សមតុល្យបុណ្យសរុប ({cerCompYearAKh}→{cerCompYearBKh})</span>
+                        <span className="oa-ak-sec-label-short">⚖️ សមតុល្យ</span>
+                      </span>
+                      <span className={`oa-yoy-pct-pill ${cerCompData.totals.balanceDiffRiel < 0 ? 'oa-is-neg' : 'oa-is-pos'}`}>
+                        {formatStatPctBadge(cerCompData.totals.balancePct)}
+                      </span>
+                    </div>
+                    <div className="oa-yoy-kpi-pair">
+                      <div>
+                        <small>ឆ្នាំ {cerCompYearAKh}</small>
+                        <MoneyStack riel={cerCompData.totals.balanceARiel} usd={cerCompData.totals.balanceAUsd} />
+                      </div>
+                      <div>
+                        <small>ឆ្នាំ {cerCompYearBKh}</small>
+                        <MoneyStack riel={cerCompData.totals.balanceBRiel} usd={cerCompData.totals.balanceBUsd} />
+                      </div>
+                    </div>
+                    <div className="oa-yoy-kpi-diff-row">
+                      <span>កើន/ថយ៖</span>
+                      <SignedMoneyStack riel={cerCompData.totals.balanceDiffRiel} usd={cerCompData.totals.balanceDiffUsd} />
+                    </div>
+                  </div>
+                </div>
+
+                <StatsA4Paper
+                  docTitle={`របាយការណ៍ប្រៀបធៀបកើន/ថយ កម្មវិធីបុណ្យទាំងអស់ (${cerCompYearAKh}–${cerCompYearBKh})`}
+                  docSubtitle={`ប្រៀបធៀប ចំណូល ចំណាយ និងសមតុល្យកម្មវិធីបុណ្យ រវាងឆ្នាំ ${cerCompYearAKh} និង ឆ្នាំ ${cerCompYearBKh}`}
+                  pdfFileName={`ប្រៀបធៀបកម្មវិធីបុណ្យ-${cerCompYearA}-${cerCompYearB}.pdf`}
+                  orientation={ceremonyCompareMetric === 'both' ? 'landscape' : 'portrait'}
+                  activeYearKh={summary.activeYearKh}
+                >
+                  <table
+                    className={`oa-ak-table ${
+                      ceremonyCompareMetric === 'both'
+                        ? 'oa-ak-yoy-table-wide'
+                        : 'oa-ak-cer-yoy-compact'
+                    }`}
+                  >
+                    <thead>
+                      {ceremonyCompareMetric === 'both' ? (
+                        <tr>
+                          <th style={{ width: 46, textAlign: 'center' }}>ល.រ</th>
+                          <th>កម្មវិធីបុណ្យ</th>
+                          <th style={{ textAlign: 'right' }}>ចំណូល {cerCompYearAKh}</th>
+                          <th style={{ textAlign: 'right' }}>ចំណូល {cerCompYearBKh}</th>
+                          <th style={{ textAlign: 'right' }}>កើន/ថយ ចំណូល</th>
+                          <th style={{ textAlign: 'right' }}>ចំណាយ {cerCompYearAKh}</th>
+                          <th style={{ textAlign: 'right' }}>ចំណាយ {cerCompYearBKh}</th>
+                          <th style={{ textAlign: 'right' }}>កើន/ថយ ចំណាយ</th>
+                          <th style={{ width: 108, textAlign: 'center' }} className="oa-no-print">
+                            <span className="oa-ak-sec-label-full">ឯកសារ</span>
+                            <span className="oa-ak-sec-label-short">A4</span>
+                          </th>
+                        </tr>
+                      ) : (
+                        <tr>
+                          <th style={{ width: 46, textAlign: 'center' }}>ល.រ</th>
+                          <th>កម្មវិធីបុណ្យ</th>
+                          <th style={{ textAlign: 'right' }}>
+                            {ceremonyCompareMetric === 'income'
+                              ? `ចំណូល ${cerCompYearAKh}`
+                              : ceremonyCompareMetric === 'expense'
+                                ? `ចំណាយ ${cerCompYearAKh}`
+                                : `សមតុល្យ ${cerCompYearAKh}`}
+                          </th>
+                          <th style={{ textAlign: 'right' }}>
+                            {ceremonyCompareMetric === 'income'
+                              ? `ចំណូល ${cerCompYearBKh}`
+                              : ceremonyCompareMetric === 'expense'
+                                ? `ចំណាយ ${cerCompYearBKh}`
+                                : `សមតុល្យ ${cerCompYearBKh}`}
+                          </th>
+                          <th style={{ textAlign: 'right' }}>កើន/ថយ</th>
+                          <th style={{ width: 92, textAlign: 'center' }}>ភាគរយ</th>
+                          <th style={{ width: 108, textAlign: 'center' }} className="oa-no-print">
+                            <span className="oa-ak-sec-label-full">ឯកសារ</span>
+                            <span className="oa-ak-sec-label-short">A4</span>
+                          </th>
+                        </tr>
+                      )}
+                    </thead>
+                    <tbody>
+                      {cerCompData.rows.map((r, idx) => {
+                        if (ceremonyCompareMetric === 'both') {
+                          return (
+                            <tr key={r.id}>
+                              <td className="oa-td-center oa-td-muted">{toKhmerDigits(idx + 1)}</td>
+                              <td className="oa-td-bold">
+                                <span style={{ marginRight: 4 }}>{r.icon}</span>
+                                <span className="oa-ak-sec-label-full">{r.label}</span>
+                                <span className="oa-ak-sec-label-short">{r.shortLabel || r.label}</span>
+                              </td>
+                              <td className="oa-td-right oa-td-inc">
+                                <MoneyStack riel={r.incomeARiel} usd={r.incomeAUsd} />
+                              </td>
+                              <td className="oa-td-right oa-td-inc">
+                                <MoneyStack riel={r.incomeBRiel} usd={r.incomeBUsd} />
+                              </td>
+                              <td className="oa-td-right">
+                                <SignedMoneyStack riel={r.incomeDiffRiel} usd={r.incomeDiffUsd} />
+                              </td>
+                              <td className="oa-td-right oa-td-exp">
+                                <MoneyStack riel={r.expenseARiel} usd={r.expenseAUsd} />
+                              </td>
+                              <td className="oa-td-right oa-td-exp">
+                                <MoneyStack riel={r.expenseBRiel} usd={r.expenseBUsd} />
+                              </td>
+                              <td className="oa-td-right">
+                                <SignedMoneyStack riel={r.expenseDiffRiel} usd={r.expenseDiffUsd} invertTone />
+                              </td>
+                              <td className="oa-td-center oa-no-print">
+                                <button
+                                  type="button"
+                                  className="oa-ak-row-link-btn"
+                                  onClick={() => onSelectSubTab('ceremonies', r.id)}
+                                  title={`បើកឯកសារ ${r.label}`}
+                                >
+                                  <span className="oa-ak-sec-label-full">បើកឯកសារ →</span>
+                                  <span className="oa-ak-sec-label-short">📄</span>
+                                </button>
+                              </td>
+                            </tr>
+                          );
+                        }
+                        const mKey = ceremonyCompareMetric;
+                        const aR = mKey === 'income' ? r.incomeARiel : mKey === 'expense' ? r.expenseARiel : r.balanceARiel;
+                        const aU = mKey === 'income' ? r.incomeAUsd : mKey === 'expense' ? r.expenseAUsd : r.balanceAUsd;
+                        const bR = mKey === 'income' ? r.incomeBRiel : mKey === 'expense' ? r.expenseBRiel : r.balanceBRiel;
+                        const bU = mKey === 'income' ? r.incomeBUsd : mKey === 'expense' ? r.expenseBUsd : r.balanceBUsd;
+                        const dR = mKey === 'income' ? r.incomeDiffRiel : mKey === 'expense' ? r.expenseDiffRiel : r.balanceDiffRiel;
+                        const dU = mKey === 'income' ? r.incomeDiffUsd : mKey === 'expense' ? r.expenseDiffUsd : r.balanceDiffUsd;
+                        const pctVal = mKey === 'income' ? r.incomePct : mKey === 'expense' ? r.expensePct : r.balancePct;
+                        const colTone = mKey === 'income' ? 'oa-td-inc' : mKey === 'expense' ? 'oa-td-exp' : 'oa-td-bal';
+                        return (
+                          <tr key={r.id}>
+                            <td className="oa-td-center oa-td-muted">{toKhmerDigits(idx + 1)}</td>
+                            <td className="oa-td-bold">
+                              <span style={{ marginRight: 4 }}>{r.icon}</span>
+                              <span className="oa-ak-sec-label-full">{r.label}</span>
+                              <span className="oa-ak-sec-label-short">{r.shortLabel || r.label}</span>
+                            </td>
+                            <td className={`oa-td-right ${colTone}`}>
+                              <MoneyStack riel={aR} usd={aU} />
+                            </td>
+                            <td className={`oa-td-right ${colTone}`}>
+                              <MoneyStack riel={bR} usd={bU} />
+                            </td>
+                            <td className="oa-td-right">
+                              <SignedMoneyStack riel={dR} usd={dU} invertTone={mKey === 'expense'} />
+                            </td>
+                            <td className="oa-td-center">
+                              <span
+                                className={`oa-yoy-pct-pill ${
+                                  pctVal === null
+                                    ? 'oa-is-flat'
+                                    : (mKey === 'expense' ? dR > 0 : dR < 0)
+                                      ? 'oa-is-neg'
+                                      : 'oa-is-pos'
+                                }`}
+                              >
+                                {formatStatPctBadge(pctVal)}
+                              </span>
+                            </td>
+                            <td className="oa-td-center oa-no-print">
+                              <button
+                                type="button"
+                                className="oa-ak-row-link-btn"
+                                onClick={() => onSelectSubTab('ceremonies', r.id)}
+                                title={`បើកឯកសារ ${r.label}`}
+                              >
+                                <span className="oa-ak-sec-label-full">បើកឯកសារ →</span>
+                                <span className="oa-ak-sec-label-short">📄</span>
+                              </button>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                    <tfoot>
+                      {ceremonyCompareMetric === 'both' ? (
+                        <tr className="oa-ak-tfoot-row">
+                          <td colSpan={2} className="oa-td-bold">សរុបកម្មវិធីបុណ្យទាំងអស់</td>
+                          <td className="oa-td-right oa-td-inc">
+                            <MoneyStack riel={cerCompData.totals.incomeARiel} usd={cerCompData.totals.incomeAUsd} />
+                          </td>
+                          <td className="oa-td-right oa-td-inc">
+                            <MoneyStack riel={cerCompData.totals.incomeBRiel} usd={cerCompData.totals.incomeBUsd} />
+                          </td>
+                          <td className="oa-td-right">
+                            <SignedMoneyStack riel={cerCompData.totals.incomeDiffRiel} usd={cerCompData.totals.incomeDiffUsd} />
+                          </td>
+                          <td className="oa-td-right oa-td-exp">
+                            <MoneyStack riel={cerCompData.totals.expenseARiel} usd={cerCompData.totals.expenseAUsd} />
+                          </td>
+                          <td className="oa-td-right oa-td-exp">
+                            <MoneyStack riel={cerCompData.totals.expenseBRiel} usd={cerCompData.totals.expenseBUsd} />
+                          </td>
+                          <td className="oa-td-right">
+                            <SignedMoneyStack riel={cerCompData.totals.expenseDiffRiel} usd={cerCompData.totals.expenseDiffUsd} invertTone />
+                          </td>
+                          <td className="oa-no-print" />
+                        </tr>
+                      ) : (
+                        <tr className="oa-ak-tfoot-row">
+                          <td colSpan={2} className="oa-td-bold">សរុបកម្មវិធីបុណ្យទាំងអស់</td>
+                          <td className={`oa-td-right ${ceremonyCompareMetric === 'income' ? 'oa-td-inc' : ceremonyCompareMetric === 'expense' ? 'oa-td-exp' : 'oa-td-bal'}`}>
+                            <MoneyStack
+                              riel={
+                                ceremonyCompareMetric === 'income'
+                                  ? cerCompData.totals.incomeARiel
+                                  : ceremonyCompareMetric === 'expense'
+                                    ? cerCompData.totals.expenseARiel
+                                    : cerCompData.totals.balanceARiel
+                              }
+                              usd={
+                                ceremonyCompareMetric === 'income'
+                                  ? cerCompData.totals.incomeAUsd
+                                  : ceremonyCompareMetric === 'expense'
+                                    ? cerCompData.totals.expenseAUsd
+                                    : cerCompData.totals.balanceAUsd
+                              }
+                            />
+                          </td>
+                          <td className={`oa-td-right ${ceremonyCompareMetric === 'income' ? 'oa-td-inc' : ceremonyCompareMetric === 'expense' ? 'oa-td-exp' : 'oa-td-bal'}`}>
+                            <MoneyStack
+                              riel={
+                                ceremonyCompareMetric === 'income'
+                                  ? cerCompData.totals.incomeBRiel
+                                  : ceremonyCompareMetric === 'expense'
+                                    ? cerCompData.totals.expenseBRiel
+                                    : cerCompData.totals.balanceBRiel
+                              }
+                              usd={
+                                ceremonyCompareMetric === 'income'
+                                  ? cerCompData.totals.incomeBUsd
+                                  : ceremonyCompareMetric === 'expense'
+                                    ? cerCompData.totals.expenseBUsd
+                                    : cerCompData.totals.balanceBUsd
+                              }
+                            />
+                          </td>
+                          <td className="oa-td-right">
+                            <SignedMoneyStack
+                              riel={
+                                ceremonyCompareMetric === 'income'
+                                  ? cerCompData.totals.incomeDiffRiel
+                                  : ceremonyCompareMetric === 'expense'
+                                    ? cerCompData.totals.expenseDiffRiel
+                                    : cerCompData.totals.balanceDiffRiel
+                              }
+                              usd={
+                                ceremonyCompareMetric === 'income'
+                                  ? cerCompData.totals.incomeDiffUsd
+                                  : ceremonyCompareMetric === 'expense'
+                                    ? cerCompData.totals.expenseDiffUsd
+                                    : cerCompData.totals.balanceDiffUsd
+                              }
+                              invertTone={ceremonyCompareMetric === 'expense'}
+                            />
+                          </td>
+                          <td className="oa-td-center">
+                            <span
+                              className={`oa-yoy-pct-pill ${
+                                ceremonyCompareMetric === 'expense'
+                                  ? cerCompData.totals.expenseDiffRiel > 0
+                                    ? 'oa-is-neg'
+                                    : 'oa-is-pos'
+                                  : (ceremonyCompareMetric === 'income'
+                                        ? cerCompData.totals.incomeDiffRiel
+                                        : cerCompData.totals.balanceDiffRiel) < 0
+                                    ? 'oa-is-neg'
+                                    : 'oa-is-pos'
+                              }`}
+                            >
+                              {formatStatPctBadge(
+                                ceremonyCompareMetric === 'income'
+                                  ? cerCompData.totals.incomePct
+                                  : ceremonyCompareMetric === 'expense'
+                                    ? cerCompData.totals.expensePct
+                                    : cerCompData.totals.balancePct
+                              )}
+                            </span>
+                          </td>
+                          <td className="oa-no-print" />
+                        </tr>
+                      )}
+                    </tfoot>
+                  </table>
+                </StatsA4Paper>
               </div>
             )}
 
             {/* VIEW B: SEARCHABLE DETAILED INCOME/EXPENSE & DONOR LIST */}
-            {(ceremonyFilter !== 'all' || ceremonySubView === 'details') && (
+            {ceremonySubView !== 'comparison' && (ceremonyFilter !== 'all' || ceremonySubView === 'details') && (
               <>
                 <div className="oa-ak-filter-toolbar">
                   <div className="oa-ak-search-box">
@@ -2753,16 +4113,27 @@ export default function OverallStatisticsView({
                   </div>
                 </div>
 
-                <div className="oa-ak-table-scroll">
-                  <table className="oa-ak-table">
+                <StatsA4Paper
+                  docTitle={
+                    selectedCeremonyObj
+                      ? `បញ្ជីលម្អិត ចំណូល-ចំណាយ និងរាយនាម៖ ${selectedCeremonyObj.label} (ឆ្នាំ ${summary.activeYearKh})`
+                      : `បញ្ជីចំណូល-ចំណាយ និងសប្បុរសជនកម្មវិធីបុណ្យទាំងអស់ (ឆ្នាំ ${summary.activeYearKh})`
+                  }
+                  docSubtitle={`សរុប៖ ${toKhmerDigits(displayedCeremonyRecords.length)} នាក់/ខ្ទង់  •  ចំណូល៖ ${formatRiel(filteredCeremonyTotals.incR)}${filteredCeremonyTotals.incU ? ` / ${formatUsd(filteredCeremonyTotals.incU)}` : ''}  •  ចំណាយ៖ ${formatRiel(filteredCeremonyTotals.expR)}${filteredCeremonyTotals.expU ? ` / ${formatUsd(filteredCeremonyTotals.expU)}` : ''}`}
+                  pdfFileName={`បញ្ជីលម្អិតកម្មវិធីបុណ្យ-${summary.activeYear}.pdf`}
+                  orientation="landscape"
+                  activeYearKh={summary.activeYearKh}
+                >
+                  <table className="oa-ak-table oa-ak-detail-table oa-ak-compact-3col-m">
                     <thead>
                       <tr>
                         <th style={{ width: 52, textAlign: 'center' }}>ល.រ</th>
-                        <th style={{ width: 145 }}>កម្មវិធីបុណ្យ</th>
-                        <th style={{ width: 170 }}>វេន / ក្រុម</th>
+                        <th style={{ width: 145 }} className="oa-ak-col-hide-m">កម្មវិធីបុណ្យ</th>
+                        <th style={{ width: 170 }} className="oa-ak-col-hide-m">វេន / ក្រុម</th>
                         <th>ឈ្មោះសប្បុរសជន ឬ បរិយាយ</th>
-                        <th style={{ width: 135, textAlign: 'right' }}>ចំណូល</th>
-                        <th style={{ width: 135, textAlign: 'right' }}>ចំណាយ</th>
+                        <th style={{ width: 135, textAlign: 'right' }} className="oa-ak-col-hide-m">ចំណូល</th>
+                        <th style={{ width: 135, textAlign: 'right' }} className="oa-ak-col-hide-m">ចំណាយ</th>
+                        <th style={{ textAlign: 'right' }} className="oa-ak-col-only-m">ទឹកប្រាក់</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -2775,42 +4146,61 @@ export default function OverallStatisticsView({
                       ) : (
                         displayedCeremonyRecords
                           .slice(0, ceremonyVisibleLimit)
-                          .map((r, idx) => (
+                          .map((r, idx) => {
+                            const hasInc = (r.incomeRiel || 0) > 0 || (r.incomeUsd || 0) > 0;
+                            const hasExp = (r.expenseRiel || 0) > 0 || (r.expenseUsd || 0) > 0;
+                            return (
                             <tr key={r.id || idx}>
                               <td className="oa-td-center oa-td-muted">{toKhmerDigits(idx + 1)}</td>
-                              <td>
+                              <td className="oa-ak-col-hide-m">
                                 <span className="oa-ak-cer-pill">
                                   {r.ceremonyIcon} {r.ceremonyLabel}
                                 </span>
                               </td>
-                              <td className="oa-td-muted">{r.groupLabel}</td>
+                              <td className="oa-td-muted oa-ak-col-hide-m">{r.groupLabel}</td>
                               <td className="oa-td-bold">
-                                <div>{r.name}</div>
+                                <div className="oa-m-desc-title">{r.name}</div>
                                 {r.note && r.note !== r.name && (
                                   <div className="oa-td-sub-note">{r.note}</div>
                                 )}
+                                <div className="oa-m-row-meta">
+                                  <span className="oa-ak-cer-pill">
+                                    {r.ceremonyIcon} {r.ceremonyLabel}
+                                  </span>
+                                  {r.groupLabel && <span className="oa-m-meta-txt">{r.groupLabel}</span>}
+                                </div>
                               </td>
-                              <td className="oa-td-right oa-td-inc">
-                                {(r.incomeRiel || 0) > 0 || (r.incomeUsd || 0) > 0 ? (
+                              <td className="oa-td-right oa-td-inc oa-ak-col-hide-m">
+                                {hasInc ? (
                                   <MoneyStack riel={r.incomeRiel} usd={r.incomeUsd} />
                                 ) : (
                                   <span className="oa-td-dash">—</span>
                                 )}
                               </td>
-                              <td className="oa-td-right oa-td-exp">
-                                {(r.expenseRiel || 0) > 0 || (r.expenseUsd || 0) > 0 ? (
+                              <td className="oa-td-right oa-td-exp oa-ak-col-hide-m">
+                                {hasExp ? (
                                   <MoneyStack riel={r.expenseRiel} usd={r.expenseUsd} />
                                 ) : (
                                   <span className="oa-td-dash">—</span>
                                 )}
                               </td>
+                              <td className={`oa-td-right oa-ak-col-only-m ${hasExp && !hasInc ? 'oa-td-exp' : 'oa-td-inc'}`}>
+                                {hasInc && <MoneyStack riel={r.incomeRiel} usd={r.incomeUsd} />}
+                                {hasExp && (
+                                  <div className="oa-td-exp">
+                                    <MoneyStack riel={r.expenseRiel} usd={r.expenseUsd} />
+                                  </div>
+                                )}
+                                {!hasInc && !hasExp && <span className="oa-td-dash">—</span>}
+                              </td>
                             </tr>
-                          ))
+                            );
+                          })
                       )}
                     </tbody>
                     {displayedCeremonyRecords.length > 0 && (
                       <tfoot>
-                        <tr className="oa-ak-tfoot-row">
+                        <tr className="oa-ak-tfoot-row oa-ak-tfoot-desktop">
                           <td colSpan={4} className="oa-td-bold">
                             សរុប ({toKhmerDigits(displayedCeremonyRecords.length)} នាក់/ខ្ទង់) •
                             សមតុល្យ៖ {formatRiel(filteredCeremonyTotals.balR)}
@@ -2831,10 +4221,25 @@ export default function OverallStatisticsView({
                             />
                           </td>
                         </tr>
+                        <tr className="oa-ak-tfoot-row oa-ak-tfoot-mobile">
+                          <td colSpan={2} className="oa-td-bold">
+                            សរុប ({toKhmerDigits(displayedCeremonyRecords.length)} ខ្ទង់)
+                          </td>
+                          <td className="oa-td-right">
+                            <div className="oa-td-inc">
+                              <MoneyStack riel={filteredCeremonyTotals.incR} usd={filteredCeremonyTotals.incU} />
+                            </div>
+                            {(filteredCeremonyTotals.expR > 0 || filteredCeremonyTotals.expU > 0) && (
+                              <div className="oa-td-exp" style={{ marginTop: 3 }}>
+                                <MoneyStack riel={filteredCeremonyTotals.expR} usd={filteredCeremonyTotals.expU} />
+                              </div>
+                            )}
+                          </td>
+                        </tr>
                       </tfoot>
                     )}
                   </table>
-                </div>
+                </StatsA4Paper>
 
                 {displayedCeremonyRecords.length > ceremonyVisibleLimit && (
                   <div className="oa-ak-load-more-bar">
@@ -2871,19 +4276,23 @@ export default function OverallStatisticsView({
       {/* ================================================================== */}
       {sectionMode === 'finance' && activeFinanceView === 'expenses' && (
         <>
-          {/* 5-BOX MOUNTAIN / GRAPH DUAL-MODE STAGE */}
+          {/* 5-BOX MOUNTAIN / GRAPH / COMPARISON TRI-MODE STAGE */}
           <div className="oa-mtn-stage">
             <div className="oa-mtn-stage-head">
               <div>
                 <strong>
                   {expenseStageMode === 'mountain'
                     ? `🏔️ រចនាសម្ព័ន្ធចំណាយទាំង ៥ ប្រភេទ (${summary.periodLabel})`
-                    : `📈 ក្រាហ្វវិភាគចំណាយទាំង ៥ ប្រភេទ (${summary.periodLabel})`}
+                    : expenseStageMode === 'graph'
+                      ? `📈 ក្រាហ្វវិភាគចំណាយទាំង ៥ ប្រភេទ (${summary.periodLabel})`
+                      : `📊 ប្រៀបធៀបកើន/ថយ ប្រភេទចំណាយទាំង ៥ (${expCompYearAKh}–${expCompYearBKh} • ${expensePeriodShortLabel})`}
                 </strong>
                 <span className="oa-ak-table-hint">
                   {expenseStageMode === 'mountain'
                     ? 'ចំណាយសរុបបំបែកជា ៥ ប្រភេទ — ចុចលើប្រអប់ណាមួយដើម្បីមើលតារាង ឬចុច «ចំណាយសរុប» ដើម្បីមើលទាំងអស់'
-                    : 'ចុចលើប្រអប់ណាមួយក្នុងចំណោម ៦ ខាងឆ្វេង ដើម្បីប្ដូរក្រាហ្វ និងតារាងលម្អិតភ្លាមៗ'}
+                    : expenseStageMode === 'graph'
+                      ? 'ចុចលើប្រអប់ណាមួយក្នុងចំណោម ៦ ខាងឆ្វេង ដើម្បីប្ដូរក្រាហ្វ និងតារាងលម្អិតភ្លាមៗ'
+                      : 'ធៀបប្រភេទចំណាយទាំង ៥ ឆ្លងឆ្នាំ (លំនាំដើម ២ ឆ្នាំចុងក្រោយ) — ចុចលើជួរប្រភេទណាមួយដើម្បីមើលបុងលម្អិតខាងក្រោម'}
                 </span>
               </div>
 
@@ -2905,6 +4314,15 @@ export default function OverallStatisticsView({
                   onClick={() => setExpenseStageMode('graph')}
                 >
                   📈 ក្រាហ្វ
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={expenseStageMode === 'comparison'}
+                  className={`oa-ak-view-btn ${expenseStageMode === 'comparison' ? 'oa-is-active' : ''}`}
+                  onClick={() => setExpenseStageMode('comparison')}
+                >
+                  📊 កើន/ថយ
                 </button>
               </div>
             </div>
@@ -2928,6 +4346,37 @@ export default function OverallStatisticsView({
                       )}
                     </div>
                     <div className="oa-mtn-total-label">ចំណាយសរុប</div>
+                    {hasComparableExpenseYears && (
+                      <div
+                        className={`oa-mtn-total-yoy ${
+                          expenseCatCompData.totals.diffRiel > 0
+                            ? 'oa-is-exp-up'
+                            : expenseCatCompData.totals.diffRiel < 0
+                              ? 'oa-is-exp-down'
+                              : 'oa-is-flat'
+                        }`}
+                        title={`ធៀបនឹងឆ្នាំ ${expCompYearAKh}: ${formatSignedStatRiel(expenseCatCompData.totals.diffRiel)}${
+                          expenseCatCompData.totals.diffUsd !== 0
+                            ? ` / ${formatSignedStatUsd(expenseCatCompData.totals.diffUsd)}`
+                            : ''
+                        }`}
+                      >
+                        <span>
+                          {expenseCatCompData.totals.diffRiel > 0
+                            ? '▲'
+                            : expenseCatCompData.totals.diffRiel < 0
+                              ? '▼'
+                              : '•'}{' '}
+                          {expenseCatCompData.totals.pct !== null
+                            ? formatStatPctBadge(expenseCatCompData.totals.pct)
+                            : formatSignedStatRiel(expenseCatCompData.totals.diffRiel)}
+                          {expenseCatCompData.totals.diffUsd !== 0
+                            ? ` • ${formatSignedStatUsd(expenseCatCompData.totals.diffUsd)}`
+                            : ''}
+                        </span>
+                        <small>ធៀប {expCompYearAKh}</small>
+                      </div>
+                    )}
                   </button>
                   <div className="oa-mtn-mobile-trunk" aria-hidden="true" />
                 </div>
@@ -3015,6 +4464,32 @@ export default function OverallStatisticsView({
                               {cat.usd > 0 && (
                                 <div className="oa-mtn-usd">{formatUsd(cat.usd)}</div>
                               )}
+                              {hasComparableExpenseYears &&
+                                (() => {
+                                  const yoy = expenseCatCompData.byId[cat.id];
+                                  if (!yoy) return null;
+                                  const tone =
+                                    yoy.diffRiel > 0
+                                      ? 'oa-is-exp-up'
+                                      : yoy.diffRiel < 0
+                                        ? 'oa-is-exp-down'
+                                        : 'oa-is-flat';
+                                  const arrow = yoy.diffRiel > 0 ? '▲' : yoy.diffRiel < 0 ? '▼' : '•';
+                                  const text =
+                                    yoy.pct !== null
+                                      ? formatStatPctBadge(yoy.pct)
+                                      : formatSignedStatRiel(yoy.diffRiel);
+                                  return (
+                                    <div
+                                      className={`oa-mtn-yoy-pill ${tone}`}
+                                      title={`ធៀបឆ្នាំ ${expCompYearAKh}: ${formatSignedStatRiel(yoy.diffRiel)}${
+                                        yoy.diffUsd !== 0 ? ` / ${formatSignedStatUsd(yoy.diffUsd)}` : ''
+                                      }`}
+                                    >
+                                      {arrow} {text} <span className="oa-mtn-yoy-yr">({expCompYearAKh})</span>
+                                    </div>
+                                  );
+                                })()}
                             </div>
 
                             <div className="oa-mtn-foot">
@@ -3447,11 +4922,148 @@ export default function OverallStatisticsView({
                 </div>
               </div>
             )}
+
+            {/* MODE 3: 5 EXPENSE CATEGORIES CROSS-YEAR COMPARISON TABLE */}
+            {expenseStageMode === 'comparison' && (
+              <div className="oa-ak-yoy-panel oa-exp-yoy-stage">
+                <div className="oa-ak-yoy-toolbar oa-no-print">
+                  <YearComparisonBar
+                    availableYears={financeCompCatalog.years}
+                    yearA={expCompYearA}
+                    yearB={expCompYearB}
+                    activeYear={summary.activeYear}
+                    onSelectPair={(a, b) => setExpenseComparePair([String(a), String(b)])}
+                  />
+                </div>
+
+                <StatsA4Paper
+                  docTitle={`របាយការណ៍ប្រៀបធៀបកើន/ថយ ប្រភេទចំណាយទាំង ៥ (${expCompYearAKh}–${expCompYearBKh})`}
+                  docSubtitle={`រយៈពេល៖ ${expensePeriodShortLabel}  •  ឆ្នាំ ${expCompYearAKh}៖ ${formatRiel(expenseCatCompData.totals.rielA)}  •  ឆ្នាំ ${expCompYearBKh}៖ ${formatRiel(expenseCatCompData.totals.rielB)}`}
+                  pdfFileName={`ប្រៀបធៀបប្រភេទចំណាយ-${expCompYearA}-${expCompYearB}.pdf`}
+                  orientation="portrait"
+                  activeYearKh={summary.activeYearKh}
+                >
+                  <table className="oa-ak-table oa-ak-exp-yoy-table">
+                    <thead>
+                      <tr>
+                        <th style={{ width: 46, textAlign: 'center' }}>ល.រ</th>
+                        <th>ប្រភេទចំណាយ</th>
+                        <th style={{ textAlign: 'right' }}>ឆ្នាំ {expCompYearAKh}</th>
+                        <th style={{ textAlign: 'right' }}>ឆ្នាំ {expCompYearBKh}</th>
+                        <th style={{ textAlign: 'right' }}>កើន/ថយ (៛ / $)</th>
+                        <th style={{ width: 96, textAlign: 'center' }}>ភាគរយ</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {expenseCatCompData.rows.map((r, idx) => {
+                        const isSelected = personCatFilter === r.id;
+                        return (
+                          <tr
+                            key={r.id}
+                            className={`oa-ak-clickable-row ${isSelected ? 'oa-exp-yoy-row-selected' : ''}`}
+                            onClick={() =>
+                              setPersonCatFilter((prev) => (prev === r.id ? 'all' : r.id))
+                            }
+                            title="ចុចដើម្បីច្រោះបង្ហាញបុងលម្អិតនៃប្រភេទចំណាយនេះខាងក្រោម"
+                          >
+                            <td className="oa-td-center oa-td-muted">{toKhmerDigits(idx + 1)}</td>
+                            <td className="oa-td-bold">
+                              <span style={{ marginRight: 7 }}>{r.icon}</span>
+                              <span>{r.shortLabel}</span>
+                              {isSelected && (
+                                <span className="oa-exp-yoy-selected-tag">កំពុងមើល</span>
+                              )}
+                            </td>
+                            <td className="oa-td-right oa-td-exp">
+                              <MoneyStack riel={r.rielA} usd={r.usdA} />
+                              <span className="oa-td-mini-sub">{toKhmerDigits(r.countA)} លើក</span>
+                            </td>
+                            <td className="oa-td-right oa-td-exp">
+                              <MoneyStack riel={r.rielB} usd={r.usdB} />
+                              <span className="oa-td-mini-sub">{toKhmerDigits(r.countB)} លើក</span>
+                            </td>
+                            <td className="oa-td-right">
+                              <SignedMoneyStack riel={r.diffRiel} usd={r.diffUsd} invertTone />
+                            </td>
+                            <td className="oa-td-center">
+                              <span
+                                className={`oa-yoy-pct-pill ${
+                                  r.pct === null
+                                    ? 'oa-is-flat'
+                                    : r.diffRiel > 0
+                                      ? 'oa-is-neg'
+                                      : r.diffRiel < 0
+                                        ? 'oa-is-pos'
+                                        : 'oa-is-flat'
+                                }`}
+                              >
+                                {formatStatPctBadge(r.pct)}
+                              </span>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                    <tfoot>
+                      <tr
+                        className="oa-ak-tfoot-row oa-ak-clickable-row"
+                        onClick={() => setPersonCatFilter('all')}
+                        title="ចុចដើម្បីមើលបុងចំណាយទាំង ៥ ប្រភេទ"
+                      >
+                        <td colSpan={2} className="oa-td-bold">
+                          សរុបចំណាយទាំង ៥ ប្រភេទ
+                        </td>
+                        <td className="oa-td-right oa-td-exp">
+                          <MoneyStack
+                            riel={expenseCatCompData.totals.rielA}
+                            usd={expenseCatCompData.totals.usdA}
+                          />
+                          <span className="oa-td-mini-sub">
+                            {toKhmerDigits(expenseCatCompData.totals.countA)} លើក
+                          </span>
+                        </td>
+                        <td className="oa-td-right oa-td-exp">
+                          <MoneyStack
+                            riel={expenseCatCompData.totals.rielB}
+                            usd={expenseCatCompData.totals.usdB}
+                          />
+                          <span className="oa-td-mini-sub">
+                            {toKhmerDigits(expenseCatCompData.totals.countB)} លើក
+                          </span>
+                        </td>
+                        <td className="oa-td-right">
+                          <SignedMoneyStack
+                            riel={expenseCatCompData.totals.diffRiel}
+                            usd={expenseCatCompData.totals.diffUsd}
+                            invertTone
+                          />
+                        </td>
+                        <td className="oa-td-center">
+                          <span
+                            className={`oa-yoy-pct-pill ${
+                              expenseCatCompData.totals.pct === null
+                                ? 'oa-is-flat'
+                                : expenseCatCompData.totals.diffRiel > 0
+                                  ? 'oa-is-neg'
+                                  : expenseCatCompData.totals.diffRiel < 0
+                                    ? 'oa-is-pos'
+                                    : 'oa-is-flat'
+                            }`}
+                          >
+                            {formatStatPctBadge(expenseCatCompData.totals.pct)}
+                          </span>
+                        </td>
+                      </tr>
+                    </tfoot>
+                  </table>
+                </StatsA4Paper>
+              </div>
+            )}
           </div>
 
           {/* TABLE CARD SYNCED TO THE SELECTED MOUNTAIN BOX */}
-          <div className="oa-ak-table-card">
-            <div className="oa-ak-table-card-head">
+          <div className="oa-ak-table-card oa-ak-a4-card-host">
+            <div className="oa-ak-table-card-head oa-no-print">
               <div className="oa-ak-table-title-wrap">
                 <strong>
                   {personsSubView === 'categories'
@@ -3532,17 +5144,27 @@ export default function OverallStatisticsView({
               )}
             </div>
 
-            {/* VIEW A: ITEMIZED EXPENSE TABLE FOR SELECTED MOUNTAIN BOX */}
+            {/* VIEW A: ITEMIZED EXPENSE TABLE FOR SELECTED MOUNTAIN BOX ON A4 PAPER */}
             {personsSubView === 'categories' && (
-              <div className="oa-ak-table-scroll">
-                <table className="oa-ak-table">
+              <StatsA4Paper
+                docTitle={
+                  selectedCategoryObj
+                    ? `តារាងចំណាយប្រភេទ៖ ${selectedCategoryObj.shortLabel} (${summary.periodLabel})`
+                    : `តារាងចំណាយទាំង ៥ ប្រភេទ (${summary.periodLabel})`
+                }
+                docSubtitle={`សរុប៖ ${toKhmerDigits(displayedCategoryExpenseItems.length)} លើក  •  ទឹកប្រាក់ចំណាយសរុប៖ ${formatRiel(displayedCategoryTotals.riel)}${displayedCategoryTotals.usd ? ` / ${formatUsd(displayedCategoryTotals.usd)}` : ''}`}
+                pdfFileName={`តារាងចំណាយ-${selectedCategoryObj ? selectedCategoryObj.shortLabel : 'ទាំង៥ប្រភេទ'}-${summary.activeYear}.pdf`}
+                orientation="landscape"
+                activeYearKh={summary.activeYearKh}
+              >
+                <table className="oa-ak-table oa-ak-detail-table oa-ak-compact-3col-m">
                   <thead>
                     <tr>
                       <th style={{ width: 50, textAlign: 'center' }}>ល.រ</th>
-                      {isMultiMonth && <th style={{ width: 92, textAlign: 'center' }}>ខែ</th>}
-                      <th style={{ width: 118, textAlign: 'center' }}>ថ្ងៃខែ / បុង</th>
+                      {isMultiMonth && <th style={{ width: 92, textAlign: 'center' }} className="oa-ak-col-hide-m">ខែ</th>}
+                      <th style={{ width: 118, textAlign: 'center' }} className="oa-ak-col-hide-m">ថ្ងៃខែ / បុង</th>
                       <th>បរិយាយចំណាយ</th>
-                      <th style={{ width: 135 }}>អ្នកទទួលបន្ទុក</th>
+                      <th style={{ width: 135 }} className="oa-ak-col-hide-m">អ្នកទទួលបន្ទុក</th>
                       <th style={{ width: 150, textAlign: 'right' }}>ទឹកប្រាក់ចំណាយ</th>
                     </tr>
                   </thead>
@@ -3558,9 +5180,9 @@ export default function OverallStatisticsView({
                         <tr key={item.id || idx}>
                           <td className="oa-td-center oa-td-muted">{toKhmerDigits(idx + 1)}</td>
                           {isMultiMonth && (
-                            <td className="oa-td-center oa-td-muted">ខែ{item.shortMonth}</td>
+                            <td className="oa-td-center oa-td-muted oa-ak-col-hide-m">ខែ{item.shortMonth}</td>
                           )}
-                          <td className="oa-td-center">
+                          <td className="oa-td-center oa-ak-col-hide-m">
                             <div className="oa-td-muted">{item.date || '—'}</div>
                             {item.voucherNo && (
                               <div className="oa-td-voucher oa-td-mini-sub">
@@ -3569,14 +5191,38 @@ export default function OverallStatisticsView({
                             )}
                           </td>
                           <td className="oa-td-desc">
-                            <div>{item.cleanDesc || '—'}</div>
+                            <div className="oa-m-desc-title">{item.cleanDesc || '—'}</div>
                             {personCatFilter === 'all' && (
-                              <span className="oa-ak-cat-inline">
+                              <span className="oa-ak-cat-inline oa-ak-col-hide-m">
                                 {item.categoryIcon} {item.categoryShort}
                               </span>
                             )}
+                            <div className="oa-m-row-meta">
+                              {item.date && <span className="oa-m-meta-txt">{item.date}</span>}
+                              {item.voucherNo && (
+                                <span className="oa-m-meta-voucher">#{formatVoucherNo(item.voucherNo)}</span>
+                              )}
+                              {personCatFilter === 'all' && (
+                                <span className="oa-m-meta-cat">
+                                  {item.categoryIcon} {item.categoryShort}
+                                </span>
+                              )}
+                              {item.person && (
+                                <button
+                                  type="button"
+                                  className="oa-ak-person-chip"
+                                  onClick={() => {
+                                    setPersonsSubView('persons');
+                                    setPersonSearch(item.person);
+                                    setExpandedPerson(item.person);
+                                  }}
+                                >
+                                  {item.person}
+                                </button>
+                              )}
+                            </div>
                           </td>
-                          <td>
+                          <td className="oa-ak-col-hide-m">
                             {item.person ? (
                               <button
                                 type="button"
@@ -3603,8 +5249,19 @@ export default function OverallStatisticsView({
                   </tbody>
                   {displayedCategoryExpenseItems.length > 0 && (
                     <tfoot>
-                      <tr className="oa-ak-tfoot-row">
+                      <tr className="oa-ak-tfoot-row oa-ak-tfoot-desktop">
                         <td colSpan={isMultiMonth ? 5 : 4} className="oa-td-bold">
+                          សរុប ({toKhmerDigits(displayedCategoryExpenseItems.length)} លើក)
+                        </td>
+                        <td className="oa-td-right oa-td-exp">
+                          <MoneyStack
+                            riel={displayedCategoryTotals.riel}
+                            usd={displayedCategoryTotals.usd}
+                          />
+                        </td>
+                      </tr>
+                      <tr className="oa-ak-tfoot-row oa-ak-tfoot-mobile">
+                        <td colSpan={2} className="oa-td-bold">
                           សរុប ({toKhmerDigits(displayedCategoryExpenseItems.length)} លើក)
                         </td>
                         <td className="oa-td-right oa-td-exp">
@@ -3617,13 +5274,23 @@ export default function OverallStatisticsView({
                     </tfoot>
                   )}
                 </table>
-              </div>
+              </StatsA4Paper>
             )}
 
-            {/* VIEW B: EXPANDABLE RESPONSIBLE PERSONS LIST */}
+            {/* VIEW B: EXPANDABLE RESPONSIBLE PERSONS LIST ON A4 PAPER */}
             {personsSubView === 'persons' && (
-              <div className="oa-ak-table-scroll">
-                <table className="oa-ak-table">
+              <StatsA4Paper
+                docTitle={
+                  selectedCategoryObj
+                    ? `បញ្ជីអ្នកទទួលបន្ទុកចំណាយ (${selectedCategoryObj.shortLabel} — ${summary.periodLabel})`
+                    : `បញ្ជីអ្នកទទួលបន្ទុកចំណាយ (${summary.periodLabel})`
+                }
+                docSubtitle={`សរុប៖ ${toKhmerDigits(displayedPersons.length)} អង្គ/នាក់  •  ${toKhmerDigits(filteredPersonsTotals.count)} លើក  •  ${formatRiel(filteredPersonsTotals.riel)}${filteredPersonsTotals.usd ? ` / ${formatUsd(filteredPersonsTotals.usd)}` : ''}`}
+                pdfFileName={`អ្នកទទួលបន្ទុកចំណាយ-${summary.activeYear}.pdf`}
+                orientation="landscape"
+                activeYearKh={summary.activeYearKh}
+              >
+                <table className="oa-ak-table oa-ak-detail-table">
                   <thead>
                     <tr>
                       <th style={{ width: 52, textAlign: 'center' }}>ល.រ</th>
@@ -3753,7 +5420,7 @@ export default function OverallStatisticsView({
                     </tfoot>
                   )}
                 </table>
-              </div>
+              </StatsA4Paper>
             )}
           </div>
         </>
@@ -3772,7 +5439,10 @@ export default function OverallStatisticsView({
               onClick={() => setAdminTypeFilter('all')}
             >
               <div className="oa-ak-admin-kpi-top">
-                <span className="oa-ak-admin-kpi-title">📑 លិខិតរដ្ឋបាលសរុប</span>
+                <span className="oa-ak-admin-kpi-title">
+                  <span className="oa-ak-sec-label-full">📑 លិខិតរដ្ឋបាលសរុប</span>
+                  <span className="oa-ak-sec-label-short">📑 សរុប</span>
+                </span>
                 <span className="oa-ak-kpi-period">ឆ្នាំ {summary.activeYearKh}</span>
               </div>
               <div className="oa-ak-admin-kpi-num">
@@ -3793,7 +5463,8 @@ export default function OverallStatisticsView({
                 >
                   <div className="oa-ak-admin-kpi-top">
                     <span className="oa-ak-admin-kpi-title">
-                      {t.icon} {t.label}
+                      <span className="oa-ak-sec-label-full">{t.icon} {t.label}</span>
+                      <span className="oa-ak-sec-label-short">{t.icon} {t.shortLabel || t.label}</span>
                     </span>
                     <span className="oa-ak-admin-kpi-dot" aria-hidden="true" />
                   </div>
@@ -3829,8 +5500,8 @@ export default function OverallStatisticsView({
           </div>
 
           {/* ANNUAL ADMINISTRATIVE REGISTRY TABLE CARD */}
-          <div className="oa-ak-table-card">
-            <div className="oa-ak-table-card-head">
+          <div className="oa-ak-table-card oa-ak-a4-card-host">
+            <div className="oa-ak-table-card-head oa-no-print">
               <div className="oa-ak-table-title-wrap">
                 <strong>
                   📋{' '}
@@ -3994,22 +5665,32 @@ export default function OverallStatisticsView({
               </form>
             )}
 
-            {/* REGISTRY TABLE */}
-            <div className="oa-ak-table-scroll">
+            {/* REGISTRY TABLE ON OFFICIAL A4 PAPER */}
+            <StatsA4Paper
+              docTitle={
+                selectedAdminTypeObj
+                  ? `បញ្ជី${selectedAdminTypeObj.label} — ឆ្នាំ ${summary.activeYearKh}`
+                  : `បញ្ជីកត់ត្រាលិខិតរដ្ឋបាលប្រចាំឆ្នាំ ${summary.activeYearKh}`
+              }
+              docSubtitle={`សរុបបង្ហាញ៖ ${toKhmerDigits(displayedAdminRecords.length)} ច្បាប់`}
+              pdfFileName={`បញ្ជីលិខិតរដ្ឋបាល-${summary.activeYear}.pdf`}
+              orientation="landscape"
+              activeYearKh={summary.activeYearKh}
+            >
               {displayedAdminRecords.length === 0 ? (
                 <div className="oa-ak-empty-td">
                   មិនទាន់មានកំណត់ត្រាលិខិតរដ្ឋបាលសម្រាប់លក្ខខណ្ឌនេះក្នុងឆ្នាំ {summary.activeYearKh} ទេ។
                 </div>
               ) : (
-                <table className="oa-ak-table">
+                <table className="oa-ak-table oa-ak-detail-table oa-ak-admin-table oa-ak-compact-admin-m">
                   <thead>
                     <tr>
                       <th style={{ width: 48, textAlign: 'center' }}>ល.រ</th>
-                      <th style={{ width: 102 }}>កាលបរិច្ឆេទ</th>
-                      <th style={{ width: 168 }}>ប្រភេទលិខិត</th>
-                      <th style={{ width: 118 }}>លេខលិខិត</th>
+                      <th style={{ width: 102 }} className="oa-ak-col-hide-m">កាលបរិច្ឆេទ</th>
+                      <th style={{ width: 168 }} className="oa-ak-col-hide-m">ប្រភេទលិខិត</th>
+                      <th style={{ width: 118 }} className="oa-ak-col-hide-m">លេខលិខិត</th>
                       <th>ឈ្មោះសាមីខ្លួន / ភាគី</th>
-                      <th>កម្មវត្ថុ / កំណត់សម្គាល់</th>
+                      <th className="oa-ak-col-hide-m">កម្មវត្ថុ / កំណត់សម្គាល់</th>
                       <th style={{ width: 126, textAlign: 'center' }} className="oa-no-print">
                         សកម្មភាព
                       </th>
@@ -4019,10 +5700,10 @@ export default function OverallStatisticsView({
                     {displayedAdminRecords.map((rec, idx) => (
                       <tr key={rec.id}>
                         <td className="oa-td-center oa-td-muted">{toKhmerDigits(idx + 1)}</td>
-                        <td className="oa-td-muted" style={{ whiteSpace: 'nowrap' }}>
+                        <td className="oa-td-muted oa-ak-col-hide-m" style={{ whiteSpace: 'nowrap' }}>
                           {rec.date || '—'}
                         </td>
-                        <td>
+                        <td className="oa-ak-col-hide-m">
                           <span
                             className="oa-ak-admin-type-pill"
                             style={{ '--oa-admin-accent': rec.typeColor }}
@@ -4031,9 +5712,23 @@ export default function OverallStatisticsView({
                             <span>{rec.typeShortLabel}</span>
                           </span>
                         </td>
-                        <td className="oa-td-muted">{rec.docNo || '—'}</td>
-                        <td className="oa-td-bold">{rec.personName}</td>
-                        <td>
+                        <td className="oa-td-muted oa-ak-col-hide-m">{rec.docNo || '—'}</td>
+                        <td className="oa-td-bold">
+                          <div className="oa-m-desc-title">{rec.personName}</div>
+                          <div className="oa-m-row-meta">
+                            <span
+                              className="oa-ak-admin-type-pill"
+                              style={{ '--oa-admin-accent': rec.typeColor }}
+                            >
+                              <span>{rec.typeIcon}</span>
+                              <span>{rec.typeShortLabel}</span>
+                            </span>
+                            {rec.date && <span className="oa-m-meta-txt">{rec.date}</span>}
+                            {rec.docNo && <span className="oa-m-meta-voucher">{rec.docNo}</span>}
+                          </div>
+                          {rec.subject && <div className="oa-m-row-subject">{rec.subject}</div>}
+                        </td>
+                        <td className="oa-ak-col-hide-m">
                           <div>{rec.subject}</div>
                           {rec.note && <div className="oa-td-mini-sub">{rec.note}</div>}
                         </td>
@@ -4049,7 +5744,8 @@ export default function OverallStatisticsView({
                                   : 'បើកទម្រង់លិខិត A4 ប្រភេទនេះ'
                               }
                             >
-                              📄 បើក
+                              <span className="oa-ak-sec-label-full">📄 បើក</span>
+                              <span className="oa-ak-sec-label-short">📄</span>
                             </button>
                             {!isHistoricalLocked && (
                               <button
@@ -4067,17 +5763,22 @@ export default function OverallStatisticsView({
                     ))}
                   </tbody>
                   <tfoot>
-                    <tr className="oa-ak-tfoot-row">
+                    <tr className="oa-ak-tfoot-row oa-ak-tfoot-desktop">
                       <td colSpan={6} className="oa-td-bold">
                         សរុបបង្ហាញ៖ {toKhmerDigits(displayedAdminRecords.length)} ច្បាប់
                         {selectedAdminTypeObj ? ` (${selectedAdminTypeObj.label})` : ''}
                       </td>
                       <td className="oa-no-print" />
                     </tr>
+                    <tr className="oa-ak-tfoot-row oa-ak-tfoot-mobile">
+                      <td colSpan={3} className="oa-td-bold">
+                        សរុបបង្ហាញ៖ {toKhmerDigits(displayedAdminRecords.length)} ច្បាប់
+                      </td>
+                    </tr>
                   </tfoot>
                 </table>
               )}
-            </div>
+            </StatsA4Paper>
           </div>
         </>
       )}

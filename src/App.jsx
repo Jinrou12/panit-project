@@ -967,6 +967,7 @@ export default function App() {
               <BudgetViews
                 activeSubTab={activeSubTab}
                 appState={activeYearState}
+                yearsArchive={appState.yearsArchive}
                 mutateAppState={mutateActiveYearState}
                 isMobile={isMobile}
                 showQuickCapture={showQuickCapture}
@@ -989,6 +990,7 @@ export default function App() {
               <CeremonyViews
                 activeSubTab={activeSubTab}
                 appState={activeYearState}
+                yearsArchive={appState.yearsArchive}
                 mutateAppState={mutateActiveYearState}
                 isMobile={isMobile}
                 mobileCenterActionRef={mobileCenterActionRef}

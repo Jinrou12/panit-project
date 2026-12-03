@@ -602,17 +602,23 @@
   text-underline-offset: 2px;
 }
 
-/* Unified Finance 3-View Sub-Bar (សង្ខេបតាមខែ | បញ្ជីលម្អិត | ប្រភេទចំណាយ & អ្នកទទួលបន្ទុក) */
+/* Unified Finance 4-View Sub-Bar — Outer card box wrapping 4 distinct rounded box buttons (/mp) */
 #ocean-admin-app .oa-ak-finance-subbar {
   display: flex;
-  align-items: center;
-  gap: 6px;
+  align-items: stretch;
+  gap: 8px;
   flex-wrap: wrap;
   background: var(--oa-bg-card);
   border: 1px solid var(--oa-border);
-  border-radius: 12px;
-  padding: 5px;
+  border-radius: 14px;
+  padding: 6px;
   box-shadow: var(--oa-shadow-card);
+}
+
+#ocean-admin-app.oa-theme-eyecare .oa-ak-finance-subbar {
+  background: #2f3e52;
+  border-color: #445770;
+  box-shadow: 0 4px 12px rgba(10, 16, 26, 0.24);
 }
 
 #ocean-admin-app .oa-ak-subbar-btn {
@@ -622,21 +628,36 @@
   gap: 7px;
   flex: 1 1 auto;
   padding: 9px 14px;
-  border-radius: 9px;
-  border: 1.5px solid transparent;
-  background: transparent;
+  border-radius: 10px;
+  border: 1.25px solid #cbd5e1;
+  background: #f8fafc;
   color: var(--oa-text-secondary);
   font-family: inherit;
   font-size: 13px;
   font-weight: 700;
   cursor: pointer;
   white-space: nowrap;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
   transition: background-color 0.16s ease, color 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease, transform 0.12s ease;
 }
 
 #ocean-admin-app .oa-ak-subbar-btn:hover:not(.oa-is-active) {
-  background: rgba(156, 148, 250, 0.14);
+  background: #f1efff;
+  border-color: #a5b4fc;
   color: var(--oa-text-main);
+}
+
+#ocean-admin-app.oa-theme-eyecare .oa-ak-subbar-btn {
+  background: #253243;
+  border-color: #4a607a;
+  color: #dbe7f5;
+  box-shadow: 0 1px 3px rgba(10, 16, 26, 0.2);
+}
+
+#ocean-admin-app.oa-theme-eyecare .oa-ak-subbar-btn:hover:not(.oa-is-active) {
+  background: #334459;
+  border-color: #627d9e;
+  color: #f8fafc;
 }
 
 #ocean-admin-app .oa-ak-subbar-btn:active {
@@ -2358,6 +2379,32 @@
 /* ==========================================================================
    RESPONSIVE BREAKPOINTS (Tablet & Mobile /mp)
    ========================================================================== */
+@media (max-width: 1080px) {
+  /* Mobile (/mobile): Strictly contain Statistics flex page & cards within viewport width (zero right-edge clipping) */
+  #ocean-admin-app .oa-ak-page {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+  }
+
+  #ocean-admin-app .oa-ak-control-card,
+  #ocean-admin-app .oa-ak-kpi-grid,
+  #ocean-admin-app .oa-ak-kpi-card,
+  #ocean-admin-app .oa-ak-finance-subbar,
+  #ocean-admin-app .oa-ak-table-card,
+  #ocean-admin-app .oa-mtn-stage,
+  #ocean-admin-app .oa-ak-yoy-panel,
+  #ocean-admin-app .oa-ak-yoy-kpi-grid,
+  #ocean-admin-app .oa-ak-yoy-kpi-card,
+  #ocean-admin-app .oa-cer-cards-wrap,
+  #ocean-admin-app .oa-ak-table-scroll {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+  }
+}
+
 @media (max-width: 960px) {
   #ocean-admin-app .oa-ak-kpi-3 {
     grid-template-columns: minmax(0, 1fr);
@@ -2538,7 +2585,8 @@
     grid-column: 1 / -1;
   }
 
-  #ocean-admin-app .oa-ak-finance-subbar.oa-subbar-2-items .oa-ak-subbar-btn.oa-ak-subbar-expenses {
+  #ocean-admin-app .oa-ak-finance-subbar.oa-subbar-2-items .oa-ak-subbar-btn.oa-ak-subbar-expenses,
+  #ocean-admin-app .oa-ak-finance-subbar.oa-subbar-4-items .oa-ak-subbar-btn.oa-ak-subbar-expenses {
     grid-column: auto;
   }
 
@@ -2651,13 +2699,77 @@
   color: var(--oa-text-main);
 }
 
+#ocean-admin-app .oa-cer-stage-head-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+#ocean-admin-app .oa-cer-carousel-nav {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+#ocean-admin-app .oa-cer-carousel-count {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--oa-text-secondary);
+  background: var(--oa-bg-card-subtle);
+  border: 1px solid var(--oa-border);
+  border-radius: 999px;
+  padding: 3px 9px;
+  white-space: nowrap;
+}
+
+#ocean-admin-app .oa-cer-carousel-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  border: 1px solid var(--oa-border);
+  background: var(--oa-bg-card);
+  color: var(--oa-text-main);
+  cursor: pointer;
+  transition: background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+}
+
+#ocean-admin-app .oa-cer-carousel-btn:hover {
+  background: #0d0a6e;
+  border-color: #0d0a6e;
+  color: #ffffff;
+}
+
+#ocean-admin-app.oa-theme-eyecare .oa-cer-carousel-btn:hover {
+  background: #3b5575;
+  border-color: #627d9e;
+  color: #f8fafc;
+}
+
+/* 1-Row 4-Visible Horizontal Carousel (keeps exact 4-card size & scrolls smoothly if >4 ceremonies) */
 #ocean-admin-app .oa-cer-cards-grid {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: stretch;
   gap: 12px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scroll-snap-type: x proximity;
+  -webkit-overflow-scrolling: touch;
+  padding: 3px 2px 6px;
+  scrollbar-width: thin;
 }
 
 #ocean-admin-app .oa-cer-box {
+  flex: 0 0 calc((100% - 36px) / 4);
+  width: calc((100% - 36px) / 4);
+  min-width: calc((100% - 36px) / 4);
+  max-width: calc((100% - 36px) / 4);
+  box-sizing: border-box;
+  scroll-snap-align: start;
   background: var(--oa-bg-card-subtle);
   border: 1.5px solid var(--oa-border);
   border-top: 3.5px solid var(--cer-accent, #1d4ed8);
@@ -3047,37 +3159,7 @@
   box-shadow: 0 0 0 2.5px rgba(147, 197, 253, 0.28), 0 8px 22px rgba(9, 15, 24, 0.4);
 }
 
-@media (max-width: 1120px) {
-  #ocean-admin-app .oa-cer-cards-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-
 @media (max-width: 640px) {
-  #ocean-admin-app .oa-cer-stage {
-    padding: 11px 12px 13px;
-  }
-
-  #ocean-admin-app .oa-cer-cards-grid {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 10px;
-  }
-
-  #ocean-admin-app .oa-cer-box {
-    padding: 11px 12px;
-  }
-
-  #ocean-admin-app .oa-cer-box-foot {
-    flex-wrap: wrap;
-    gap: 6px;
-  }
-
-  #ocean-admin-app .oa-cer-transfer-btn,
-  #ocean-admin-app .oa-cer-doc-btn {
-    min-height: 32px;
-    padding: 5px 10px;
-  }
-
   #ocean-admin-app .oa-cer-transfer-toast {
     padding: 9px 11px;
     font-size: 12.5px;
@@ -3492,14 +3574,2405 @@
   }
 }
 
+/* ============================================================================
+   STATISTICS CROSS-YEAR YoY COMPARISON PANEL (Finance & Ceremonies — /mp)
+   Strictly scoped under #ocean-admin-app (Light + Eye-Care Dark + Mobile + Print)
+   ============================================================================ */
+#ocean-admin-app .oa-ak-yoy-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+#ocean-admin-app .oa-ak-yoy-toolbar {
+  display: flex;
+  justify-content: center;
+  padding: 12px 14px 2px;
+}
+
+#ocean-admin-app .oa-ak-yoy-toolbar .oa-cer-compare-bar {
+  max-width: 100%;
+}
+
+#ocean-admin-app .oa-ak-yoy-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  padding: 0 14px;
+}
+
+#ocean-admin-app .oa-ak-yoy-kpi-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  border: 1px solid #d9d6f8;
+  background: linear-gradient(180deg, #faf9ff 0%, #f4f3ff 100%);
+}
+
+#ocean-admin-app .oa-ak-yoy-kpi-card.oa-yoy-card-inc {
+  border-color: #bbf7d0;
+  background: linear-gradient(180deg, #f0fdf4 0%, #ecfdf5 100%);
+}
+
+#ocean-admin-app .oa-ak-yoy-kpi-card.oa-yoy-card-exp {
+  border-color: #fecaca;
+  background: linear-gradient(180deg, #fef2f2 0%, #fff1f2 100%);
+}
+
+#ocean-admin-app .oa-ak-yoy-kpi-card.oa-yoy-card-bal {
+  border-color: #c7d2fe;
+  background: linear-gradient(180deg, #eef2ff 0%, #f5f3ff 100%);
+}
+
+#ocean-admin-app .oa-yoy-kpi-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+#ocean-admin-app .oa-yoy-kpi-label {
+  font-family: 'Kantumruy Pro', 'Khmer OS Siemreap', sans-serif;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #1e1b4b;
+}
+
+#ocean-admin-app .oa-yoy-kpi-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  padding: 6px 0;
+  border-top: 1px dashed rgba(100, 116, 139, 0.25);
+  border-bottom: 1px dashed rgba(100, 116, 139, 0.25);
+}
+
+#ocean-admin-app .oa-yoy-kpi-pair small {
+  display: block;
+  font-size: 11px;
+  font-weight: 600;
+  color: #64748b;
+  margin-bottom: 2px;
+}
+
+#ocean-admin-app .oa-yoy-kpi-pair .oa-ak-money-stack {
+  align-items: flex-start;
+  text-align: left;
+}
+
+#ocean-admin-app .oa-yoy-kpi-diff-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12px;
+  font-weight: 700;
+  color: #334155;
+}
+
+#ocean-admin-app .oa-ak-money-stack {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  line-height: 1.28;
+  gap: 1px;
+}
+
+#ocean-admin-app .oa-yoy-diff-stack.oa-yoy-up .oa-ak-m-riel,
+#ocean-admin-app .oa-yoy-diff-stack.oa-yoy-up .oa-ak-m-usd {
+  color: #15803d;
+  font-weight: 700;
+}
+
+#ocean-admin-app .oa-yoy-diff-stack.oa-yoy-down .oa-ak-m-riel,
+#ocean-admin-app .oa-yoy-diff-stack.oa-yoy-down .oa-ak-m-usd {
+  color: #b91c1c;
+  font-weight: 700;
+}
+
+#ocean-admin-app .oa-yoy-diff-stack.oa-yoy-flat .oa-ak-m-riel {
+  color: #64748b;
+}
+
+#ocean-admin-app .oa-yoy-pct-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+#ocean-admin-app .oa-yoy-pct-pill.oa-is-pos {
+  background: #dcfce7;
+  color: #166534;
+}
+
+#ocean-admin-app .oa-yoy-pct-pill.oa-is-neg {
+  background: #fee2e2;
+  color: #991b1b;
+}
+
+#ocean-admin-app .oa-yoy-pct-pill.oa-is-flat {
+  background: #e2e8f0;
+  color: #475569;
+}
+
+#ocean-admin-app.oa-theme-eyecare .oa-ak-yoy-kpi-card {
+  background: #27274d;
+  border-color: #454480;
+}
+
+#ocean-admin-app.oa-theme-eyecare .oa-ak-yoy-kpi-card.oa-yoy-card-inc {
+  background: linear-gradient(180deg, #1d3635 0%, #1c2f32 100%);
+  border-color: #2f5e56;
+}
+
+#ocean-admin-app.oa-theme-eyecare .oa-ak-yoy-kpi-card.oa-yoy-card-exp {
+  background: linear-gradient(180deg, #3a2335 0%, #302033 100%);
+  border-color: #6b3752;
+}
+
+#ocean-admin-app.oa-theme-eyecare .oa-ak-yoy-kpi-card.oa-yoy-card-bal {
+  background: linear-gradient(180deg, #272757 0%, #23224a 100%);
+  border-color: #4b498c;
+}
+
+#ocean-admin-app.oa-theme-eyecare .oa-yoy-kpi-label,
+#ocean-admin-app.oa-theme-eyecare .oa-yoy-kpi-diff-row {
+  color: #e6e4ff;
+}
+
+#ocean-admin-app.oa-theme-eyecare .oa-yoy-kpi-pair small {
+  color: #a5b4fc;
+}
+
+#ocean-admin-app.oa-theme-eyecare .oa-yoy-diff-stack.oa-yoy-up .oa-ak-m-riel,
+#ocean-admin-app.oa-theme-eyecare .oa-yoy-diff-stack.oa-yoy-up .oa-ak-m-usd {
+  color: #4ade80;
+}
+
+#ocean-admin-app.oa-theme-eyecare .oa-yoy-diff-stack.oa-yoy-down .oa-ak-m-riel,
+#ocean-admin-app.oa-theme-eyecare .oa-yoy-diff-stack.oa-yoy-down .oa-ak-m-usd {
+  color: #fb7185;
+}
+
+#ocean-admin-app.oa-theme-eyecare .oa-yoy-pct-pill.oa-is-pos {
+  background: rgba(34, 197, 94, 0.22);
+  color: #86efac;
+}
+
+#ocean-admin-app.oa-theme-eyecare .oa-yoy-pct-pill.oa-is-neg {
+  background: rgba(244, 63, 94, 0.22);
+  color: #fda4af;
+}
+
+#ocean-admin-app.oa-theme-eyecare .oa-yoy-pct-pill.oa-is-flat {
+  background: rgba(148, 163, 184, 0.2);
+  color: #cbd5e1;
+}
+
+@media (max-width: 960px) {
+  #ocean-admin-app .oa-ak-yoy-kpi-grid {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 0 10px;
+  }
+
+  #ocean-admin-app .oa-ak-yoy-toolbar {
+    padding: 10px 10px 0;
+  }
+}
+
+/* Expense Categories Mountain YoY Pills + Selected Comparison Row (/mp) */
+#ocean-admin-app .oa-mtn-total-yoy {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  margin-top: 6px;
+  padding: 2px 10px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+#ocean-admin-app .oa-mtn-total-yoy small {
+  font-size: 10px;
+  font-weight: 600;
+  opacity: 0.85;
+}
+
+#ocean-admin-app .oa-mtn-yoy-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  margin-top: 2px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 700;
+  line-height: 1.35;
+  white-space: nowrap;
+  max-width: 100%;
+}
+
+#ocean-admin-app .oa-mtn-yoy-yr {
+  font-size: 9.5px;
+  font-weight: 600;
+  opacity: 0.82;
+}
+
+#ocean-admin-app .oa-mtn-rank-4,
+#ocean-admin-app .oa-mtn-rank-5 {
+  padding-top: 8px;
+  padding-bottom: 7px;
+}
+
+#ocean-admin-app .oa-mtn-rank-5 .oa-mtn-icon {
+  font-size: 21px;
+  line-height: 1;
+}
+
+#ocean-admin-app .oa-mtn-total-yoy.oa-is-exp-down,
+#ocean-admin-app .oa-mtn-yoy-pill.oa-is-exp-down {
+  background: #dcfce7;
+  color: #166534;
+}
+
+#ocean-admin-app .oa-mtn-total-yoy.oa-is-exp-up,
+#ocean-admin-app .oa-mtn-yoy-pill.oa-is-exp-up {
+  background: #fee2e2;
+  color: #991b1b;
+}
+
+#ocean-admin-app .oa-mtn-total-yoy.oa-is-flat,
+#ocean-admin-app .oa-mtn-yoy-pill.oa-is-flat {
+  background: #e2e8f0;
+  color: #475569;
+}
+
+#ocean-admin-app.oa-theme-eyecare .oa-mtn-total-yoy.oa-is-exp-down,
+#ocean-admin-app.oa-theme-eyecare .oa-mtn-yoy-pill.oa-is-exp-down {
+  background: rgba(34, 197, 94, 0.22);
+  color: #86efac;
+}
+
+#ocean-admin-app.oa-theme-eyecare .oa-mtn-total-yoy.oa-is-exp-up,
+#ocean-admin-app.oa-theme-eyecare .oa-mtn-yoy-pill.oa-is-exp-up {
+  background: rgba(244, 63, 94, 0.24);
+  color: #fda4af;
+}
+
+#ocean-admin-app.oa-theme-eyecare .oa-mtn-total-yoy.oa-is-flat,
+#ocean-admin-app.oa-theme-eyecare .oa-mtn-yoy-pill.oa-is-flat {
+  background: rgba(148, 163, 184, 0.2);
+  color: #cbd5e1;
+}
+
+#ocean-admin-app .oa-exp-yoy-stage .oa-ak-yoy-toolbar {
+  padding: 2px 0 4px;
+}
+
+#ocean-admin-app .oa-exp-yoy-row-selected td {
+  background: rgba(217, 119, 6, 0.08);
+}
+
+#ocean-admin-app.oa-theme-eyecare .oa-exp-yoy-row-selected td {
+  background: rgba(245, 158, 11, 0.14);
+}
+
+#ocean-admin-app .oa-exp-yoy-selected-tag {
+  display: inline-block;
+  margin-left: 7px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: #d97706;
+  color: #ffffff;
+  font-size: 10.5px;
+  font-weight: 700;
+  vertical-align: middle;
+}
+
+/* Desktop keeps full tab label & full table columns untouched; mobile-only helpers activate strictly on Mobile (<= 1080px) */
+#ocean-admin-app .oa-ak-sec-label-short,
+#ocean-admin-app .oa-ak-col-only-m,
+#ocean-admin-app .oa-m-row-meta,
+#ocean-admin-app .oa-m-row-subject,
+#ocean-admin-app .oa-ak-tfoot-mobile,
+#ocean-admin-app .oa-ak-yoy-mobile-wrap {
+  display: none;
+}
+
+/* ==========================================================================
+   MOBILE PC-MATCHED STATISTICS UX/UI — STRICTLY /mobile (<= 1080px)
+   1-Row 3 Tabs + 1-Row Period/Year/Export + 1-Row 3 KPI Cards + 1-Row 4 Sub-Tabs
+   Mirrors PC Statistics layout, colors & 1->2->3 order identically on Mobile.
+   Rule 8: Strictly scoped under #ocean-admin-app (zero PC impact)
+   Rule 15: Full Light (☀️) + Eye-Care Dark Mode (🌙) parity
+   ========================================================================== */
+@media (max-width: 1080px) {
+  #ocean-admin-app .oa-ak-sec-label-full {
+    display: none;
+  }
+
+  #ocean-admin-app .oa-ak-sec-label-short {
+    display: inline;
+  }
+
+  #ocean-admin-app .oa-ak-page {
+    padding: 4px 0 28px;
+    gap: 9px;
+  }
+
+  /* 1. PC-Identical White Control Card (1-Row 3 Tabs + 1-Row Period/Year/Excel/Print) */
+  #ocean-admin-app .oa-ak-control-card {
+    position: relative;
+    z-index: 15;
+    padding: 8px 9px;
+    border-radius: 13px;
+    gap: 7px;
+  }
+
+  #ocean-admin-app .oa-ak-section-grid {
+    display: grid;
+    grid-template-columns: 1.32fr 0.96fr 0.84fr;
+    gap: 4px;
+    padding: 3.5px;
+    border-radius: 10px;
+  }
+
+  #ocean-admin-app .oa-ak-sec-btn {
+    min-width: 0;
+    justify-content: center;
+    gap: 4px;
+    padding: 7px 4px;
+    border-radius: 7px;
+    font-size: clamp(10.8px, 3vw, 12px);
+    font-weight: 700;
+    white-space: nowrap;
+    overflow: hidden;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  #ocean-admin-app .oa-ak-sec-btn svg {
+    width: 13.5px;
+    height: 13.5px;
+    flex-shrink: 0;
+  }
+
+  #ocean-admin-app .oa-ak-sec-emoji {
+    font-size: 13px;
+    line-height: 1;
+    flex-shrink: 0;
+  }
+
+  /* 2. Single-Row PC Toolbar (Period + Year on left | Excel + Print on right) */
+  #ocean-admin-app .oa-ak-toolbar-row {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 5px;
+  }
+
+  #ocean-admin-app .oa-ak-period-group {
+    flex: 1 1 155px;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    flex-wrap: nowrap;
+    gap: 4px;
+  }
+
+  #ocean-admin-app .oa-ak-period-wrap {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+
+  #ocean-admin-app .oa-ak-period-trigger {
+    width: 100%;
+    height: 31px;
+    justify-content: space-between;
+    padding: 0 7px;
+    gap: 4px;
+    border-radius: 7px;
+    font-size: clamp(10px, 2.7vw, 11.5px);
+    white-space: nowrap;
+    overflow: hidden;
+  }
+
+  #ocean-admin-app .oa-ak-period-trigger svg {
+    width: 12.5px;
+    height: 12.5px;
+    flex-shrink: 0;
+  }
+
+  #ocean-admin-app .oa-ak-period-trigger > span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  #ocean-admin-app .oa-ak-year-wrap {
+    flex-shrink: 0;
+  }
+
+  #ocean-admin-app .oa-ak-year-btn {
+    height: 31px;
+    padding: 0 7px;
+    gap: 3px;
+    border-radius: 7px;
+    font-size: clamp(10px, 2.7vw, 11.5px);
+  }
+
+  #ocean-admin-app .oa-ak-year-btn svg {
+    width: 12px;
+    height: 12px;
+  }
+
+  #ocean-admin-app .oa-ak-ceremony-period-note {
+    flex: 1 1 0;
+    min-width: 0;
+    font-size: clamp(10px, 2.7vw, 11.5px);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  #ocean-admin-app .oa-ak-back-pill {
+    height: 29px;
+    padding: 0 7px;
+    font-size: 10px;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+
+  #ocean-admin-app .oa-ak-export-group {
+    width: auto;
+    flex-shrink: 0;
+    display: inline-flex;
+    align-items: center;
+    flex-wrap: nowrap;
+    gap: 4px;
+  }
+
+  #ocean-admin-app .oa-ak-export-btn {
+    flex: 0 0 auto;
+    width: auto;
+    height: 31px;
+    padding: 0 7.5px;
+    gap: 3.5px;
+    border-radius: 7px;
+    font-size: clamp(9.8px, 2.65vw, 11.2px);
+    justify-content: center;
+    white-space: nowrap;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  #ocean-admin-app .oa-ak-export-btn svg {
+    width: 12.5px;
+    height: 12.5px;
+    flex-shrink: 0;
+  }
+
+  /* 3. PC-Identical 1-Row 3 KPI Cards (Green Income | Red Expense | Blue Balance) */
+  #ocean-admin-app .oa-ak-kpi-grid.oa-ak-kpi-3 {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+    align-items: stretch;
+  }
+
+  #ocean-admin-app .oa-ak-kpi-grid.oa-ak-kpi-3 .oa-ak-kpi-card,
+  #ocean-admin-app .oa-ak-kpi-grid.oa-ak-kpi-3 .oa-ak-kpi-balance {
+    grid-column: auto;
+    order: 0;
+    position: relative;
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: flex-start;
+    height: 100%;
+    padding: 8px 6px 7px;
+    border-radius: 11px;
+    gap: 0;
+  }
+
+  #ocean-admin-app .oa-ak-kpi-grid.oa-ak-kpi-3 .oa-ak-kpi-content {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+  }
+
+  #ocean-admin-app .oa-ak-kpi-grid.oa-ak-kpi-3 .oa-ak-kpi-icon,
+  #ocean-admin-app .oa-ak-kpi-grid.oa-ak-kpi-3 .oa-ak-kpi-period {
+    display: none;
+  }
+
+  #ocean-admin-app .oa-ak-kpi-grid.oa-ak-kpi-3 .oa-ak-kpi-head {
+    font-size: clamp(8.8px, 2.55vw, 10.6px);
+    font-weight: 700;
+    margin-bottom: 3px;
+    padding-right: 0;
+    gap: 2px;
+    line-height: 1.25;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  #ocean-admin-app .oa-ak-kpi-grid.oa-ak-kpi-3 .oa-ak-kpi-val {
+    font-size: clamp(9.8px, 2.95vw, 13px);
+    font-weight: 800;
+    line-height: 1.2;
+    letter-spacing: -0.03em;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+
+  #ocean-admin-app .oa-ak-kpi-grid.oa-ak-kpi-3 .oa-ak-kpi-usd {
+    font-size: clamp(9.2px, 2.65vw, 11.5px);
+    font-weight: 700;
+    margin-top: 2px;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+
+  #ocean-admin-app .oa-ak-kpi-grid.oa-ak-kpi-3 .oa-ak-kpi-sub {
+    margin-top: auto;
+    padding-top: 4px;
+    font-size: clamp(7.8px, 2.2vw, 9.4px);
+    line-height: 1.28;
+    word-break: break-word;
+  }
+
+  #ocean-admin-app .oa-ak-kpi-grid.oa-ak-kpi-3 .oa-cer-kpi-transfer-wrap {
+    margin-top: 4px;
+  }
+
+  #ocean-admin-app .oa-ak-kpi-grid.oa-ak-kpi-3 .oa-cer-transfer-btn.oa-cer-transfer-kpi {
+    width: 100%;
+    min-height: 22px;
+    padding: 2px 4px;
+    font-size: 8.4px;
+    gap: 2px;
+    justify-content: center;
+    white-space: normal;
+    line-height: 1.15;
+  }
+
+  /* 4. PC-Identical 1-Row Outer Card Box wrapping 4 Separate Rounded Box Sub-Tab Buttons */
+  #ocean-admin-app .oa-ak-finance-subbar {
+    display: flex;
+    align-items: stretch;
+    flex-wrap: nowrap;
+    padding: 4px;
+    gap: 4.5px;
+    border: 1px solid var(--oa-border);
+    border-radius: 12px;
+    background: var(--oa-bg-card);
+    box-shadow: var(--oa-shadow-card);
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  #ocean-admin-app.oa-theme-eyecare .oa-ak-finance-subbar {
+    background: #2f3e52;
+    border-color: #445770;
+    box-shadow: 0 4px 12px rgba(10, 16, 26, 0.24);
+  }
+
+  #ocean-admin-app .oa-ak-finance-subbar::-webkit-scrollbar {
+    display: none;
+  }
+
+  #ocean-admin-app .oa-ak-subbar-btn {
+    flex: 1 1 auto;
+    min-width: 0;
+    padding: 7px 4px;
+    font-size: clamp(9px, 2.45vw, 11.2px);
+    gap: 3px;
+    border-radius: 9px;
+    line-height: 1.2;
+    white-space: nowrap;
+  }
+
+  #ocean-admin-app .oa-ak-subbar-btn.oa-ak-subbar-expenses {
+    grid-column: auto;
+  }
+
+  #ocean-admin-app .oa-ak-subbar-btn svg {
+    width: 12px;
+    height: 12px;
+    flex-shrink: 0;
+  }
+
+  /* Compact table cells so month & amount columns stay clean on Mobile */
+  #ocean-admin-app .oa-ak-table-scroll {
+    padding: 6px 6px 8px;
+  }
+
+  #ocean-admin-app .oa-ak-table {
+    font-size: 11.5px;
+  }
+
+  #ocean-admin-app .oa-ak-table th,
+  #ocean-admin-app .oa-ak-table td {
+    padding: 5.5px 5px;
+  }
+
+  /* 5. PC-Identical Monthly Summary 6-Column Full-Fit Table (Zero Right-Edge Cutoff) */
+  #ocean-admin-app .oa-ak-monthly-table {
+    width: 100%;
+    table-layout: fixed;
+    font-size: clamp(9.2px, 2.55vw, 11px);
+  }
+
+  #ocean-admin-app .oa-ak-monthly-table th,
+  #ocean-admin-app .oa-ak-monthly-table td {
+    padding: 5.5px 3px;
+    vertical-align: middle;
+  }
+
+  #ocean-admin-app .oa-ak-monthly-table thead th:nth-child(1) {
+    width: 6.5% !important;
+  }
+
+  #ocean-admin-app .oa-ak-monthly-table thead th:nth-child(2) {
+    width: 19.5% !important;
+  }
+
+  #ocean-admin-app .oa-ak-monthly-table thead th:nth-child(3) {
+    width: 21.5% !important;
+  }
+
+  #ocean-admin-app .oa-ak-monthly-table thead th:nth-child(4) {
+    width: 21.5% !important;
+  }
+
+  #ocean-admin-app .oa-ak-monthly-table thead th:nth-child(5) {
+    width: 22.5% !important;
+  }
+
+  #ocean-admin-app .oa-ak-monthly-table thead th:nth-child(6) {
+    width: 8.5% !important;
+  }
+
+  #ocean-admin-app .oa-ak-monthly-table tbody td:nth-child(1),
+  #ocean-admin-app .oa-ak-monthly-table thead th:nth-child(1) {
+    padding: 5.5px 1.5px;
+  }
+
+  #ocean-admin-app .oa-ak-monthly-table tbody td:nth-child(6),
+  #ocean-admin-app .oa-ak-monthly-table thead th:nth-child(6) {
+    padding: 5.5px 2px;
+  }
+
+  #ocean-admin-app .oa-ak-monthly-table .oa-td-bold {
+    font-size: clamp(9px, 2.5vw, 10.8px);
+    line-height: 1.25;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  #ocean-admin-app .oa-ak-monthly-table .oa-td-mini-sub {
+    font-size: clamp(7.8px, 2.15vw, 9.2px);
+  }
+
+  #ocean-admin-app .oa-ak-monthly-table .oa-money-riel {
+    font-size: clamp(8.6px, 2.45vw, 10.6px);
+    letter-spacing: -0.03em;
+    white-space: nowrap;
+  }
+
+  #ocean-admin-app .oa-ak-monthly-table .oa-money-usd {
+    font-size: clamp(7.8px, 2.15vw, 9.4px);
+    white-space: nowrap;
+  }
+
+  #ocean-admin-app .oa-ak-monthly-table .oa-ak-row-link-btn {
+    padding: 3px 4px;
+    min-width: 24px;
+    border-radius: 6px;
+    font-size: 11px;
+    line-height: 1.2;
+  }
+
+  /* 6. PC-Identical YoY Comparison 3-Column KPI Row (Income | Expense | Balance in 1 Row) */
+  #ocean-admin-app .oa-ak-yoy-toolbar {
+    padding: 8px 8px 0;
+  }
+
+  #ocean-admin-app .oa-ak-yoy-kpi-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 5px;
+    padding: 0 8px;
+  }
+
+  #ocean-admin-app .oa-ak-yoy-kpi-card {
+    padding: 7px 6px;
+    gap: 4px;
+    border-radius: 11px;
+  }
+
+  #ocean-admin-app .oa-yoy-kpi-top {
+    gap: 3px;
+    flex-wrap: nowrap;
+  }
+
+  #ocean-admin-app .oa-yoy-kpi-label {
+    font-size: clamp(8.6px, 2.4vw, 10.2px);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  #ocean-admin-app .oa-yoy-pct-pill {
+    font-size: 8.2px;
+    padding: 1px 4px;
+    flex-shrink: 0;
+  }
+
+  #ocean-admin-app .oa-yoy-kpi-pair {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
+    padding: 4px 0;
+  }
+
+  #ocean-admin-app .oa-yoy-kpi-pair small {
+    font-size: 8.2px;
+    margin-bottom: 0;
+  }
+
+  #ocean-admin-app .oa-yoy-kpi-pair .oa-money-stack {
+    align-items: flex-start;
+    text-align: left;
+  }
+
+  #ocean-admin-app .oa-yoy-kpi-pair .oa-money-riel {
+    font-size: clamp(9.2px, 2.6vw, 11.2px);
+    letter-spacing: -0.025em;
+    white-space: nowrap;
+  }
+
+  #ocean-admin-app .oa-yoy-kpi-pair .oa-money-usd {
+    font-size: 8.5px;
+  }
+
+  #ocean-admin-app .oa-yoy-kpi-diff-row {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 1.5px;
+    font-size: 8.4px;
+  }
+
+  #ocean-admin-app .oa-yoy-kpi-diff-row .oa-ak-money-stack {
+    align-items: flex-start;
+    text-align: left;
+  }
+
+  #ocean-admin-app .oa-yoy-kpi-diff-row .oa-ak-m-riel {
+    font-size: clamp(8.8px, 2.5vw, 10.6px);
+    letter-spacing: -0.025em;
+    white-space: nowrap;
+  }
+
+  #ocean-admin-app .oa-yoy-kpi-diff-row .oa-ak-m-usd {
+    font-size: 8.5px;
+  }
+
+  /* 7. PC-Identical 5-Column Mountain Pyramid + Smooth SVG S-Curves (Full 1-Screen View) */
+  #ocean-admin-app .oa-mtn-stage {
+    padding: 10px 7px 10px;
+    gap: 8px;
+  }
+
+  #ocean-admin-app .oa-mtn-stage-head {
+    gap: 7px;
+  }
+
+  #ocean-admin-app .oa-mtn-stage-head strong {
+    font-size: 13px;
+  }
+
+  #ocean-admin-app .oa-mtn-stage-head .oa-ak-table-hint {
+    font-size: 10.5px;
+  }
+
+  #ocean-admin-app .oa-mtn-stage-head .oa-ak-view-btn {
+    padding: 5.5px 6px;
+    font-size: 11px;
+  }
+
+  #ocean-admin-app .oa-mtn-total-box {
+    width: auto;
+    min-width: 176px;
+    max-width: 88%;
+    padding: 8px 13px 7px;
+    border-radius: 12px;
+    gap: 2px;
+  }
+
+  #ocean-admin-app .oa-mtn-total-box::after {
+    display: block;
+    width: 7px;
+    height: 7px;
+    bottom: -4.5px;
+  }
+
+  #ocean-admin-app .oa-mtn-total-amounts {
+    gap: 6px;
+  }
+
+  #ocean-admin-app .oa-mtn-total-riel {
+    font-size: clamp(15px, 4.2vw, 18.5px);
+  }
+
+  #ocean-admin-app .oa-mtn-total-usd {
+    font-size: 10.5px;
+    padding: 1.5px 7px;
+  }
+
+  #ocean-admin-app .oa-mtn-total-label {
+    font-size: 10.5px;
+  }
+
+  #ocean-admin-app .oa-mtn-total-yoy {
+    margin-top: 3px;
+    padding: 1.5px 7px;
+    font-size: 9.2px;
+    gap: 4px;
+  }
+
+  #ocean-admin-app .oa-mtn-total-yoy small {
+    font-size: 8.5px;
+  }
+
+  #ocean-admin-app .oa-mtn-mobile-trunk {
+    display: none;
+  }
+
+  #ocean-admin-app .oa-mtn-curves-svg {
+    display: block;
+    height: 72px;
+  }
+
+  #ocean-admin-app .oa-mtn-grid {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    align-items: end;
+    gap: 0;
+    padding-top: 24.5px;
+  }
+
+  #ocean-admin-app .oa-mtn-col,
+  #ocean-admin-app .oa-mtn-col-rank-1,
+  #ocean-admin-app .oa-mtn-col-rank-2,
+  #ocean-admin-app .oa-mtn-col-rank-3,
+  #ocean-admin-app .oa-mtn-col-rank-4,
+  #ocean-admin-app .oa-mtn-col-rank-5 {
+    grid-column: auto;
+    order: 0;
+    padding: 0 2px;
+  }
+
+  #ocean-admin-app .oa-mtn-box {
+    padding: 5px 2.5px 4px;
+    border-radius: 9px;
+    border-top-width: 3px;
+    gap: 1.5px;
+  }
+
+  #ocean-admin-app .oa-mtn-box::before {
+    display: block;
+    width: 6px;
+    height: 6px;
+    top: -4.5px;
+  }
+
+  /* Exact 0.68x proportional Mountain heights synchronized to SVG slotGeo Y-endpoints */
+  #ocean-admin-app .oa-mtn-rank-1 {
+    height: 154px;
+    padding: 6px 3px 5px;
+  }
+
+  #ocean-admin-app .oa-mtn-rank-2 {
+    height: 135px;
+  }
+
+  #ocean-admin-app .oa-mtn-rank-3 {
+    height: 127px;
+  }
+
+  #ocean-admin-app .oa-mtn-rank-4 {
+    height: 119px;
+  }
+
+  #ocean-admin-app .oa-mtn-rank-5 {
+    height: 110.5px;
+  }
+
+  #ocean-admin-app .oa-mtn-top-row {
+    min-height: 13px;
+    justify-content: center;
+    gap: 2px;
+  }
+
+  #ocean-admin-app .oa-mtn-rank-badge {
+    font-size: 7px;
+    padding: 1px 4px;
+    max-width: 100%;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  #ocean-admin-app .oa-mtn-active-dot {
+    display: none;
+  }
+
+  #ocean-admin-app .oa-mtn-icon {
+    font-size: 15.5px;
+  }
+
+  #ocean-admin-app .oa-mtn-rank-1 .oa-mtn-icon {
+    font-size: 19px;
+  }
+
+  #ocean-admin-app .oa-mtn-rank-5 .oa-mtn-icon {
+    font-size: 14px;
+  }
+
+  #ocean-admin-app .oa-mtn-name {
+    font-size: clamp(7.6px, 2.15vw, 9.2px);
+    line-height: 1.15;
+    max-width: 100%;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  #ocean-admin-app .oa-mtn-rank-1 .oa-mtn-name {
+    font-size: clamp(8.2px, 2.3vw, 9.8px);
+  }
+
+  #ocean-admin-app .oa-mtn-riel {
+    font-size: clamp(7.2px, 2.05vw, 9.2px);
+    letter-spacing: -0.04em;
+    line-height: 1.15;
+  }
+
+  #ocean-admin-app .oa-mtn-rank-1 .oa-mtn-riel {
+    font-size: clamp(7.6px, 2.2vw, 9.8px);
+  }
+
+  #ocean-admin-app .oa-mtn-usd {
+    font-size: 7.2px;
+    line-height: 1.1;
+  }
+
+  #ocean-admin-app .oa-mtn-yoy-pill {
+    font-size: 6.8px;
+    padding: 0.5px 3.5px;
+    margin-top: 1px;
+  }
+
+  #ocean-admin-app .oa-mtn-yoy-yr {
+    display: none;
+  }
+
+  #ocean-admin-app .oa-mtn-foot {
+    padding-top: 3px;
+    gap: 2px;
+    font-size: 7px;
+  }
+
+  #ocean-admin-app .oa-mtn-pct {
+    font-size: 6.8px;
+    padding: 0 3px;
+  }
+
+  /* 8. PC-Identical Ceremonies Tab (1-Row 4-Visible Horizontal Carousel — stays 1 row & swipes if >4) */
+  #ocean-admin-app .oa-cer-stage {
+    padding: 9px 6px 10px;
+    gap: 7px;
+  }
+
+  #ocean-admin-app .oa-cer-stage-head strong {
+    font-size: 13px;
+  }
+
+  #ocean-admin-app .oa-cer-stage-head .oa-ak-table-hint {
+    font-size: 10.5px;
+  }
+
+  #ocean-admin-app .oa-cer-carousel-count {
+    font-size: 9.8px;
+    padding: 2px 7px;
+  }
+
+  #ocean-admin-app .oa-cer-carousel-btn {
+    width: 24px;
+    height: 24px;
+    border-radius: 7px;
+  }
+
+  #ocean-admin-app .oa-cer-cards-grid {
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: stretch;
+    gap: 4px;
+    overflow-x: auto;
+    overflow-y: hidden;
+    scroll-snap-type: x mandatory;
+    -webkit-overflow-scrolling: touch;
+    padding: 2px 1px 4px;
+    scrollbar-width: none;
+  }
+
+  #ocean-admin-app .oa-cer-cards-grid::-webkit-scrollbar {
+    display: none;
+  }
+
+  #ocean-admin-app .oa-cer-box {
+    flex: 0 0 calc((100% - 12px) / 4);
+    width: calc((100% - 12px) / 4);
+    min-width: calc((100% - 12px) / 4);
+    max-width: calc((100% - 12px) / 4);
+    box-sizing: border-box;
+    scroll-snap-align: start;
+    padding: 6px 3.5px 5px;
+    gap: 4px;
+    border-radius: 9px;
+    border-top-width: 3px;
+  }
+
+  #ocean-admin-app .oa-cer-box-top {
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+  }
+
+  #ocean-admin-app .oa-cer-box-title-wrap {
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    gap: 2px;
+    width: 100%;
+  }
+
+  #ocean-admin-app .oa-cer-box-icon {
+    width: 20px;
+    height: 20px;
+    border-radius: 6px;
+    font-size: 11px;
+  }
+
+  #ocean-admin-app .oa-cer-box-name {
+    font-size: clamp(8.4px, 2.3vw, 10.2px);
+    line-height: 1.2;
+    text-align: center;
+    word-break: keep-all;
+  }
+
+  #ocean-admin-app .oa-cer-box-meta {
+    font-size: clamp(7px, 1.9vw, 8.4px);
+    line-height: 1.15;
+    text-align: center;
+  }
+
+  #ocean-admin-app .oa-cer-active-badge {
+    font-size: 7px;
+    padding: 1px 4px;
+  }
+
+  #ocean-admin-app .oa-cer-metrics {
+    padding: 4px 2.5px;
+    gap: 3px;
+    border-radius: 7px;
+  }
+
+  #ocean-admin-app .oa-cer-metric-row {
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    font-size: clamp(7px, 1.85vw, 8.4px);
+    gap: 0.5px;
+    line-height: 1.15;
+  }
+
+  #ocean-admin-app .oa-cer-metric-row.oa-cer-row-bal {
+    padding-top: 3px;
+    margin-top: 1px;
+  }
+
+  #ocean-admin-app .oa-cer-metric-val {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    line-height: 1.15;
+    font-size: clamp(7.4px, 2.05vw, 9.2px);
+    letter-spacing: -0.025em;
+    white-space: nowrap;
+    max-width: 100%;
+  }
+
+  #ocean-admin-app .oa-cer-metric-usd {
+    font-size: clamp(6.8px, 1.8vw, 8px);
+    line-height: 1.1;
+  }
+
+  #ocean-admin-app .oa-cer-box-foot {
+    flex-direction: column;
+    align-items: stretch;
+    flex-wrap: nowrap;
+    gap: 3px;
+    padding-top: 1px;
+  }
+
+  #ocean-admin-app .oa-cer-transfer-btn,
+  #ocean-admin-app .oa-cer-doc-btn {
+    width: 100%;
+    min-height: 20px;
+    padding: 2px 2.5px;
+    font-size: clamp(7px, 1.88vw, 8.3px);
+    gap: 2px;
+    border-radius: 6px;
+    justify-content: center;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  #ocean-admin-app .oa-ak-col-meta-hide-m {
+    display: none !important;
+  }
+
+  #ocean-admin-app .oa-ak-cer-summary-table {
+    width: 100%;
+    table-layout: fixed;
+    font-size: clamp(9px, 2.5vw, 10.8px);
+  }
+
+  #ocean-admin-app .oa-ak-cer-summary-table th,
+  #ocean-admin-app .oa-ak-cer-summary-table td {
+    padding: 5.5px 2.5px;
+    vertical-align: middle;
+  }
+
+  #ocean-admin-app .oa-ak-cer-summary-table thead th:nth-child(1) { width: 6.5% !important; }
+  #ocean-admin-app .oa-ak-cer-summary-table thead th:nth-child(2) { width: 21.5% !important; }
+  #ocean-admin-app .oa-ak-cer-summary-table thead th:nth-child(4) { width: 21% !important; }
+  #ocean-admin-app .oa-ak-cer-summary-table thead th:nth-child(5) { width: 21% !important; }
+  #ocean-admin-app .oa-ak-cer-summary-table thead th:nth-child(6) { width: 21.5% !important; }
+  #ocean-admin-app .oa-ak-cer-summary-table thead th:nth-child(7) { width: 8.5% !important; }
+
+  #ocean-admin-app .oa-ak-cer-name-cell {
+    font-size: clamp(9px, 2.5vw, 10.6px);
+    line-height: 1.2;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  #ocean-admin-app .oa-ak-cer-summary-table .oa-td-mini-sub {
+    display: block;
+    font-size: clamp(7.6px, 2.1vw, 9px);
+  }
+
+  #ocean-admin-app .oa-ak-cer-summary-table .oa-money-riel {
+    font-size: clamp(8.4px, 2.4vw, 10.4px);
+    letter-spacing: -0.03em;
+    white-space: nowrap;
+  }
+
+  #ocean-admin-app .oa-ak-cer-summary-table .oa-money-usd {
+    font-size: clamp(7.6px, 2.1vw, 9.2px);
+    white-space: nowrap;
+  }
+
+  #ocean-admin-app .oa-ak-cer-summary-table .oa-ak-row-link-btn {
+    padding: 3px 4px;
+    min-width: 24px;
+    border-radius: 6px;
+    font-size: 11px;
+    line-height: 1.2;
+  }
+
+  /* 9. PC-Identical Admin Tab (1-Row 4 KPI Cards + 1-Row Quick A4 Strip + 1-Row Search/Add) */
+  #ocean-admin-app .oa-ak-admin-kpi-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 5px;
+  }
+
+  #ocean-admin-app .oa-ak-admin-kpi-card {
+    padding: 7px 5px;
+    gap: 3px;
+    border-radius: 10px;
+  }
+
+  #ocean-admin-app .oa-ak-admin-kpi-card .oa-ak-kpi-period,
+  #ocean-admin-app .oa-ak-admin-kpi-dot {
+    display: none;
+  }
+
+  #ocean-admin-app .oa-ak-admin-kpi-title {
+    font-size: clamp(8.2px, 2.3vw, 10px);
+    line-height: 1.2;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    width: 100%;
+  }
+
+  #ocean-admin-app .oa-ak-admin-kpi-num {
+    font-size: clamp(15px, 4.2vw, 18px);
+    line-height: 1.1;
+  }
+
+  #ocean-admin-app .oa-ak-admin-kpi-num small {
+    font-size: 9px;
+  }
+
+  #ocean-admin-app .oa-ak-admin-kpi-sub {
+    font-size: 8px;
+    line-height: 1.2;
+  }
+
+  #ocean-admin-app .oa-ak-admin-quick-strip {
+    padding: 7px 8px;
+    gap: 5px;
+    border-radius: 11px;
+  }
+
+  #ocean-admin-app .oa-ak-admin-quick-label {
+    font-size: 10.5px;
+  }
+
+  #ocean-admin-app .oa-ak-admin-quick-btns {
+    display: flex;
+    flex-wrap: nowrap;
+    gap: 4px;
+    width: 100%;
+  }
+
+  #ocean-admin-app .oa-ak-admin-quick-btn {
+    flex: 1 1 auto;
+    justify-content: center;
+    min-width: 0;
+    padding: 5px 4px;
+    gap: 3px;
+    font-size: clamp(9.2px, 2.5vw, 10.8px);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  #ocean-admin-app .oa-ak-admin-head-actions {
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 6px;
+    width: 100%;
+  }
+
+  #ocean-admin-app .oa-ak-admin-head-actions .oa-ak-search-wrap {
+    flex: 1 1 0;
+    min-width: 0;
+    position: relative;
+  }
+
+  #ocean-admin-app .oa-ak-admin-head-actions .oa-ak-search-input {
+    width: 100%;
+    height: 32px;
+    padding: 0 26px 0 28px;
+    font-size: 11.5px;
+    border-radius: 8px;
+    border: 1px solid var(--oa-border-strong);
+    background: var(--oa-bg-card);
+    color: var(--oa-text-main);
+  }
+
+  #ocean-admin-app .oa-ak-admin-add-btn {
+    width: auto;
+    flex-shrink: 0;
+    height: 32px;
+    padding: 0 9px;
+    font-size: 11px;
+    gap: 4px;
+    border-radius: 8px;
+  }
+
+  /* 10. YoY Comparison Tables (Full-Fit Compact 5-7 Cols + Sticky-Column Wide 8-9 Cols) */
+  #ocean-admin-app .oa-ak-exp-yoy-table,
+  #ocean-admin-app .oa-ak-yoy-table-compact,
+  #ocean-admin-app .oa-ak-cer-yoy-compact {
+    width: 100%;
+    table-layout: fixed;
+    font-size: clamp(8.6px, 2.4vw, 10.5px);
+  }
+
+  #ocean-admin-app .oa-ak-exp-yoy-table th,
+  #ocean-admin-app .oa-ak-exp-yoy-table td,
+  #ocean-admin-app .oa-ak-yoy-table-compact th,
+  #ocean-admin-app .oa-ak-yoy-table-compact td,
+  #ocean-admin-app .oa-ak-cer-yoy-compact th,
+  #ocean-admin-app .oa-ak-cer-yoy-compact td {
+    padding: 5px 2.5px;
+    vertical-align: middle;
+  }
+
+  #ocean-admin-app .oa-ak-exp-yoy-table thead th:nth-child(1) { width: 6% !important; }
+  #ocean-admin-app .oa-ak-exp-yoy-table thead th:nth-child(2) { width: 21% !important; }
+  #ocean-admin-app .oa-ak-exp-yoy-table thead th:nth-child(3) { width: 20.5% !important; }
+  #ocean-admin-app .oa-ak-exp-yoy-table thead th:nth-child(4) { width: 20.5% !important; }
+  #ocean-admin-app .oa-ak-exp-yoy-table thead th:nth-child(5) { width: 21% !important; }
+  #ocean-admin-app .oa-ak-exp-yoy-table thead th:nth-child(6) { width: 11% !important; }
+
+  #ocean-admin-app .oa-ak-yoy-table-compact thead th:nth-child(1) { width: 6% !important; }
+  #ocean-admin-app .oa-ak-yoy-table-compact thead th:nth-child(2) { width: 18% !important; }
+  #ocean-admin-app .oa-ak-yoy-table-compact thead th:nth-child(3) { width: 21% !important; }
+  #ocean-admin-app .oa-ak-yoy-table-compact thead th:nth-child(4) { width: 21% !important; }
+  #ocean-admin-app .oa-ak-yoy-table-compact thead th:nth-child(5) { width: 22% !important; }
+  #ocean-admin-app .oa-ak-yoy-table-compact thead th:nth-child(6) { width: 12% !important; }
+
+  #ocean-admin-app .oa-ak-cer-yoy-compact thead th:nth-child(1) { width: 5.5% !important; }
+  #ocean-admin-app .oa-ak-cer-yoy-compact thead th:nth-child(2) { width: 19.5% !important; }
+  #ocean-admin-app .oa-ak-cer-yoy-compact thead th:nth-child(3) { width: 19% !important; }
+  #ocean-admin-app .oa-ak-cer-yoy-compact thead th:nth-child(4) { width: 19% !important; }
+  #ocean-admin-app .oa-ak-cer-yoy-compact thead th:nth-child(5) { width: 19.5% !important; }
+  #ocean-admin-app .oa-ak-cer-yoy-compact thead th:nth-child(6) { width: 10% !important; }
+  #ocean-admin-app .oa-ak-cer-yoy-compact thead th:nth-child(7) { width: 7.5% !important; }
+
+  #ocean-admin-app .oa-exp-yoy-selected-tag {
+    display: none;
+  }
+
+  #ocean-admin-app .oa-ak-exp-yoy-table .oa-money-riel,
+  #ocean-admin-app .oa-ak-exp-yoy-table .oa-ak-m-riel,
+  #ocean-admin-app .oa-ak-yoy-table-compact .oa-money-riel,
+  #ocean-admin-app .oa-ak-yoy-table-compact .oa-ak-m-riel,
+  #ocean-admin-app .oa-ak-cer-yoy-compact .oa-money-riel,
+  #ocean-admin-app .oa-ak-cer-yoy-compact .oa-ak-m-riel {
+    font-size: clamp(8px, 2.3vw, 10.2px);
+    letter-spacing: -0.03em;
+    white-space: nowrap;
+  }
+
+  #ocean-admin-app .oa-ak-exp-yoy-table .oa-money-usd,
+  #ocean-admin-app .oa-ak-exp-yoy-table .oa-ak-m-usd,
+  #ocean-admin-app .oa-ak-yoy-table-compact .oa-money-usd,
+  #ocean-admin-app .oa-ak-yoy-table-compact .oa-ak-m-usd,
+  #ocean-admin-app .oa-ak-cer-yoy-compact .oa-money-usd,
+  #ocean-admin-app .oa-ak-cer-yoy-compact .oa-ak-m-usd {
+    font-size: clamp(7.4px, 2.05vw, 9px);
+    white-space: nowrap;
+  }
+
+  #ocean-admin-app .oa-ak-exp-yoy-table .oa-yoy-pct-pill,
+  #ocean-admin-app .oa-ak-yoy-table-compact .oa-yoy-pct-pill,
+  #ocean-admin-app .oa-ak-cer-yoy-compact .oa-yoy-pct-pill {
+    font-size: 7.8px;
+    padding: 1px 4px;
+  }
+
+  #ocean-admin-app .oa-ak-cer-yoy-compact .oa-ak-row-link-btn,
+  #ocean-admin-app .oa-ak-yoy-table-wide .oa-ak-row-link-btn {
+    padding: 2.5px 4px;
+    min-width: 22px;
+    border-radius: 6px;
+    font-size: 10.5px;
+    line-height: 1.2;
+  }
+
+  /* Wide 8-9 Col YoY Table (Income + Expense combined): Compact + Sticky Month/Ceremony Name */
+  #ocean-admin-app .oa-ak-yoy-table-wide {
+    font-size: 10.2px;
+  }
+
+  #ocean-admin-app .oa-ak-yoy-table-wide th,
+  #ocean-admin-app .oa-ak-yoy-table-wide td {
+    padding: 5px 4.5px;
+    white-space: nowrap;
+  }
+
+  #ocean-admin-app .oa-ak-yoy-table-wide thead th:nth-child(2),
+  #ocean-admin-app .oa-ak-yoy-table-wide tbody td:nth-child(2) {
+    position: sticky;
+    left: 0;
+    z-index: 2;
+    background: var(--oa-bg-card);
+    box-shadow: 2px 0 6px rgba(15, 23, 42, 0.07);
+  }
+
+  #ocean-admin-app .oa-ak-yoy-table-wide thead th:nth-child(2) {
+    background: var(--oa-bg-card-subtle);
+    z-index: 3;
+  }
+
+  /* 11. Clean 1-Row Filter Bars, View Switches & Detailed Tables */
+  #ocean-admin-app .oa-ak-table-scroll {
+    -webkit-overflow-scrolling: touch;
+  }
+
+  #ocean-admin-app .oa-ak-table-card-head {
+    padding: 9px 10px;
+    gap: 7px;
+  }
+
+  #ocean-admin-app .oa-ak-table-card-head strong {
+    font-size: 12.8px;
+  }
+
+  #ocean-admin-app .oa-ak-table-hint {
+    font-size: 10.5px;
+  }
+
+  #ocean-admin-app .oa-ak-view-switch {
+    width: 100%;
+    display: flex;
+    flex-wrap: nowrap;
+    padding: 2.5px;
+    gap: 2.5px;
+  }
+
+  #ocean-admin-app .oa-ak-view-btn {
+    flex: 1 1 auto;
+    min-width: 0;
+    padding: 6px 5px;
+    font-size: clamp(10px, 2.7vw, 11.5px);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  #ocean-admin-app .oa-ak-filter-toolbar {
+    padding: 8px 9px;
+    gap: 6px;
+  }
+
+  #ocean-admin-app .oa-ak-search-box input {
+    height: 32px;
+    padding: 0 26px 0 30px;
+    font-size: 11.8px;
+  }
+
+  #ocean-admin-app .oa-ak-pills-group {
+    display: flex;
+    flex-wrap: nowrap;
+    width: 100%;
+    gap: 4px;
+  }
+
+  #ocean-admin-app .oa-ak-filter-pill {
+    flex: 1 1 auto;
+    justify-content: center;
+    padding: 5px 5px;
+    font-size: 10.6px;
+    white-space: nowrap;
+  }
+
+  #ocean-admin-app .oa-ak-subfilter-strip {
+    padding: 6px 8px;
+    gap: 4px;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  #ocean-admin-app .oa-ak-subfilter-strip::-webkit-scrollbar {
+    display: none;
+  }
+
+  #ocean-admin-app .oa-ak-detail-table {
+    font-size: 10.8px;
+  }
+
+  #ocean-admin-app .oa-ak-detail-table th,
+  #ocean-admin-app .oa-ak-detail-table td {
+    padding: 5px 4.5px;
+  }
+
+  #ocean-admin-app .oa-ak-detail-table .oa-ak-type-badge {
+    font-size: 9.5px;
+    padding: 1.5px 6px;
+  }
+
+  #ocean-admin-app .oa-ak-detail-table .oa-ak-person-chip,
+  #ocean-admin-app .oa-ak-detail-table .oa-ak-cer-pill,
+  #ocean-admin-app .oa-ak-detail-table .oa-ak-admin-type-pill {
+    font-size: 9.8px;
+    padding: 2px 6px;
+    white-space: nowrap;
+  }
+
+  #ocean-admin-app .oa-ak-admin-table .oa-ak-row-link-btn {
+    padding: 3px 6px;
+    font-size: 11px;
+  }
+
+  /* 12. PC-Identical Compact Graph Mode (3x2 Switch Grid + 100% Full-Fit SVG Chart) */
+  #ocean-admin-app .oa-graph-layout {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+
+  #ocean-admin-app .oa-graph-sidebar {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 5px;
+  }
+
+  #ocean-admin-app .oa-graph-sw-btn {
+    padding: 6px 5px;
+    gap: 2px;
+    border-radius: 9px;
+    border-left-width: 3px;
+  }
+
+  #ocean-admin-app .oa-graph-sw-left {
+    gap: 4px;
+  }
+
+  #ocean-admin-app .oa-graph-sw-icon {
+    font-size: 13.5px;
+  }
+
+  #ocean-admin-app .oa-graph-sw-name {
+    font-size: clamp(8.6px, 2.4vw, 10.4px);
+  }
+
+  #ocean-admin-app .oa-graph-sw-meta {
+    font-size: 8px;
+  }
+
+  #ocean-admin-app .oa-graph-sw-right {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0;
+  }
+
+  #ocean-admin-app .oa-graph-sw-riel {
+    font-size: clamp(8.4px, 2.35vw, 10.2px);
+    letter-spacing: -0.02em;
+  }
+
+  #ocean-admin-app .oa-graph-sw-usd {
+    font-size: 8px;
+  }
+
+  #ocean-admin-app .oa-graph-panel {
+    padding: 10px 8px 9px;
+    gap: 7px;
+    border-radius: 12px;
+  }
+
+  #ocean-admin-app .oa-graph-panel-head {
+    padding-bottom: 7px;
+    gap: 6px;
+  }
+
+  #ocean-admin-app .oa-graph-panel-title {
+    font-size: 13px;
+  }
+
+  #ocean-admin-app .oa-graph-panel-sub {
+    font-size: 10.2px;
+  }
+
+  #ocean-admin-app .oa-graph-stat-chip {
+    padding: 2.5px 7px;
+    font-size: 9.8px;
+  }
+
+  #ocean-admin-app .oa-graph-stat-chip strong {
+    font-size: 10.5px;
+  }
+
+  #ocean-admin-app .oa-svg-chart-stage {
+    min-width: 0;
+    width: 100%;
+  }
+
+  /* 13. Mobile Declutter: Clean 3-Col Detailed Tables (Instant Money Visibility, Zero Horizontal Scroll) */
+  #ocean-admin-app .oa-ak-table-hint {
+    display: none;
+  }
+
+  #ocean-admin-app .oa-ak-table-card-head {
+    padding: 7.5px 10px;
+    gap: 5px;
+  }
+
+  #ocean-admin-app .oa-ak-filter-toolbar {
+    padding: 7px 9px;
+    gap: 5px;
+  }
+
+  #ocean-admin-app .oa-ak-col-hide-m {
+    display: none !important;
+  }
+
+  #ocean-admin-app .oa-ak-col-only-m {
+    display: table-cell !important;
+  }
+
+  #ocean-admin-app .oa-ak-tfoot-desktop {
+    display: none !important;
+  }
+
+  #ocean-admin-app .oa-ak-tfoot-mobile {
+    display: table-row !important;
+  }
+
+  #ocean-admin-app .oa-ak-compact-3col-m,
+  #ocean-admin-app .oa-ak-compact-admin-m {
+    width: 100%;
+    table-layout: fixed;
+  }
+
+  #ocean-admin-app .oa-ak-compact-3col-m thead th:first-child,
+  #ocean-admin-app .oa-ak-compact-admin-m thead th:first-child {
+    width: 8% !important;
+    padding: 6px 2px;
+  }
+
+  #ocean-admin-app .oa-ak-compact-3col-m thead th:last-child {
+    width: 32% !important;
+    padding: 6px 5px;
+  }
+
+  #ocean-admin-app .oa-ak-compact-admin-m thead th:last-child {
+    width: 22% !important;
+    padding: 6px 3px;
+  }
+
+  #ocean-admin-app .oa-ak-compact-3col-m td,
+  #ocean-admin-app .oa-ak-compact-admin-m td {
+    padding: 7px 5px;
+    vertical-align: top;
+  }
+
+  #ocean-admin-app .oa-ak-compact-3col-m tbody td:first-child,
+  #ocean-admin-app .oa-ak-compact-admin-m tbody td:first-child {
+    padding: 8px 2px;
+  }
+
+  #ocean-admin-app .oa-m-desc-title {
+    font-size: 11.8px;
+    font-weight: 700;
+    color: var(--oa-text-main);
+    line-height: 1.32;
+    word-break: break-word;
+  }
+
+  #ocean-admin-app .oa-m-row-meta {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 4px;
+    margin-top: 3.5px;
+  }
+
+  #ocean-admin-app .oa-m-row-meta .oa-ak-type-badge {
+    font-size: 8.8px;
+    padding: 1px 5.5px;
+  }
+
+  #ocean-admin-app .oa-m-row-meta .oa-ak-cer-pill,
+  #ocean-admin-app .oa-m-row-meta .oa-ak-admin-type-pill {
+    font-size: 8.8px;
+    padding: 1px 5.5px;
+  }
+
+  #ocean-admin-app .oa-m-row-meta .oa-ak-person-chip {
+    font-size: 8.8px;
+    padding: 1px 5.5px;
+  }
+
+  #ocean-admin-app .oa-m-meta-txt {
+    font-size: 9.5px;
+    font-weight: 600;
+    color: var(--oa-text-muted);
+  }
+
+  #ocean-admin-app .oa-m-meta-voucher {
+    font-size: 9px;
+    font-weight: 700;
+    color: #b45309;
+    background: rgba(245, 158, 11, 0.12);
+    padding: 0.5px 5px;
+    border-radius: 999px;
+  }
+
+  #ocean-admin-app.oa-theme-eyecare .oa-m-meta-voucher {
+    color: #fde68a;
+    background: rgba(245, 158, 11, 0.22);
+  }
+
+  #ocean-admin-app .oa-m-meta-cat {
+    font-size: 9px;
+    font-weight: 600;
+    color: var(--oa-text-secondary);
+  }
+
+  #ocean-admin-app .oa-m-row-subject {
+    display: block;
+    font-size: 10px;
+    font-weight: 500;
+    color: var(--oa-text-secondary);
+    margin-top: 2.5px;
+    line-height: 1.32;
+    word-break: break-word;
+  }
+
+  #ocean-admin-app .oa-ak-compact-3col-m .oa-money-riel {
+    font-size: clamp(10.2px, 2.9vw, 12px);
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    white-space: nowrap;
+  }
+
+  #ocean-admin-app .oa-ak-compact-3col-m .oa-money-usd {
+    font-size: 9.5px;
+    white-space: nowrap;
+  }
+
+  /* 14. Full-View 4-Col Mobile YoY Both Table (Green Income top + Red Expense bottom — Zero Cutoff) */
+  #ocean-admin-app .oa-ak-yoy-desktop-wrap {
+    display: none;
+  }
+
+  #ocean-admin-app .oa-ak-yoy-mobile-wrap {
+    display: block;
+    width: 100%;
+    padding: 4px 6px 8px;
+    box-sizing: border-box;
+  }
+
+  #ocean-admin-app .oa-ak-yoy-m-legend {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 14px;
+    padding: 3px 6px 6px;
+    font-size: 10px;
+    font-weight: 700;
+  }
+
+  #ocean-admin-app .oa-yoy-leg-inc {
+    color: #15803d;
+  }
+
+  #ocean-admin-app .oa-yoy-leg-exp {
+    color: #be123c;
+  }
+
+  #ocean-admin-app .oa-ak-yoy-both-mobile {
+    width: 100%;
+    table-layout: fixed;
+    border-collapse: collapse;
+  }
+
+  #ocean-admin-app .oa-ak-yoy-both-mobile thead th:nth-child(1) {
+    width: 20% !important;
+    text-align: left;
+  }
+
+  #ocean-admin-app .oa-ak-yoy-both-mobile thead th:nth-child(2) {
+    width: 26.5% !important;
+  }
+
+  #ocean-admin-app .oa-ak-yoy-both-mobile thead th:nth-child(3) {
+    width: 26.5% !important;
+  }
+
+  #ocean-admin-app .oa-ak-yoy-both-mobile thead th:nth-child(4) {
+    width: 27% !important;
+  }
+
+  #ocean-admin-app .oa-ak-yoy-both-mobile th {
+    padding: 5.5px 4px;
+    font-size: clamp(9.5px, 2.6vw, 11px);
+    white-space: nowrap;
+  }
+
+  #ocean-admin-app .oa-ak-yoy-both-mobile td {
+    padding: 4.5px 4px;
+    vertical-align: middle;
+  }
+
+  #ocean-admin-app .oa-ak-yoy-both-mobile .oa-yoy-m-month-cell {
+    background: var(--oa-bg-card);
+    border-bottom: 1.5px solid var(--oa-border-strong) !important;
+    padding: 5px 4px;
+    vertical-align: middle;
+  }
+
+  #ocean-admin-app .oa-ak-yoy-both-mobile .oa-yoy-m-month-name {
+    font-size: clamp(9.5px, 2.6vw, 11px);
+    font-weight: 800;
+    color: var(--oa-text-main);
+    line-height: 1.25;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  #ocean-admin-app .oa-ak-yoy-both-mobile .oa-yoy-m-idx {
+    color: var(--oa-text-muted);
+    font-weight: 700;
+  }
+
+  #ocean-admin-app .oa-ak-yoy-both-mobile .oa-yoy-m-tags {
+    display: flex;
+    align-items: center;
+    gap: 3px;
+    margin-top: 3px;
+  }
+
+  #ocean-admin-app .oa-ak-yoy-both-mobile .oa-yoy-m-dot-inc {
+    font-size: 7.8px;
+    font-weight: 700;
+    padding: 0.5px 4px;
+    border-radius: 999px;
+    background: #dcfce7;
+    color: #15803d;
+    line-height: 1.3;
+  }
+
+  #ocean-admin-app .oa-ak-yoy-both-mobile .oa-yoy-m-dot-exp {
+    font-size: 7.8px;
+    font-weight: 700;
+    padding: 0.5px 4px;
+    border-radius: 999px;
+    background: #fee2e2;
+    color: #b91c1c;
+    line-height: 1.3;
+  }
+
+  #ocean-admin-app .oa-ak-yoy-both-mobile .oa-yoy-m-row-inc td:not(.oa-yoy-m-month-cell) {
+    background: rgba(16, 185, 129, 0.045);
+    border-bottom: 1px dashed rgba(148, 163, 184, 0.34) !important;
+  }
+
+  #ocean-admin-app .oa-ak-yoy-both-mobile .oa-yoy-m-row-exp td {
+    background: rgba(244, 63, 94, 0.038);
+    border-bottom: 1.5px solid var(--oa-border-strong) !important;
+  }
+
+  #ocean-admin-app .oa-ak-yoy-both-mobile .oa-yoy-m-inc-cell {
+    border-left: 2.5px solid #10b981 !important;
+  }
+
+  #ocean-admin-app .oa-ak-yoy-both-mobile .oa-yoy-m-exp-cell {
+    border-left: 2.5px solid #f43f5e !important;
+  }
+
+  #ocean-admin-app .oa-ak-yoy-both-mobile .oa-money-riel,
+  #ocean-admin-app .oa-ak-yoy-both-mobile .oa-ak-m-riel {
+    font-size: clamp(9.4px, 2.7vw, 11.4px);
+    font-weight: 700;
+    letter-spacing: -0.025em;
+    white-space: nowrap;
+  }
+
+  #ocean-admin-app .oa-ak-yoy-both-mobile .oa-money-usd,
+  #ocean-admin-app .oa-ak-yoy-both-mobile .oa-ak-m-usd {
+    font-size: clamp(8.2px, 2.25vw, 9.6px);
+    white-space: nowrap;
+  }
+
+  #ocean-admin-app.oa-theme-eyecare .oa-yoy-leg-inc {
+    color: #6ee7b7;
+  }
+
+  #ocean-admin-app.oa-theme-eyecare .oa-yoy-leg-exp {
+    color: #fda4af;
+  }
+
+  #ocean-admin-app.oa-theme-eyecare .oa-ak-yoy-both-mobile .oa-yoy-m-dot-inc {
+    background: rgba(16, 185, 129, 0.22);
+    color: #6ee7b7;
+  }
+
+  #ocean-admin-app.oa-theme-eyecare .oa-ak-yoy-both-mobile .oa-yoy-m-dot-exp {
+    background: rgba(244, 63, 94, 0.22);
+    color: #fda4af;
+  }
+
+  #ocean-admin-app.oa-theme-eyecare .oa-ak-yoy-both-mobile .oa-yoy-m-row-inc td:not(.oa-yoy-m-month-cell) {
+    background: rgba(16, 185, 129, 0.08);
+  }
+
+  #ocean-admin-app.oa-theme-eyecare .oa-ak-yoy-both-mobile .oa-yoy-m-row-exp td {
+    background: rgba(244, 63, 94, 0.08);
+  }
+}
+
+@media (max-width: 375px) {
+  #ocean-admin-app .oa-ak-export-btn {
+    padding: 0 6px;
+    gap: 2.5px;
+  }
+
+  #ocean-admin-app .oa-ak-period-trigger,
+  #ocean-admin-app .oa-ak-year-btn {
+    padding: 0 5.5px;
+  }
+
+  #ocean-admin-app .oa-ak-kpi-grid.oa-ak-kpi-3 {
+    gap: 4.5px;
+  }
+
+  #ocean-admin-app .oa-ak-kpi-grid.oa-ak-kpi-3 .oa-ak-kpi-card {
+    padding: 7px 5px 6px;
+  }
+
+  #ocean-admin-app .oa-ak-finance-subbar {
+    padding: 3.5px;
+    gap: 3.5px;
+  }
+
+  #ocean-admin-app .oa-ak-subbar-btn {
+    padding: 6.5px 3px;
+    gap: 2px;
+    border-radius: 8px;
+  }
+}
+
+/* ==========================================================================
+   OFFICIAL WAT KHEMAVAN A4 ADMINISTRATIVE PAPER FOR ALL STATISTICS TABLES (/mp)
+   Rule 11: WYSIWYG single-sided 0.55px hairlines (Screen === PDF === Print)
+   Rule 12: Khmer OS Siemreap & Muol Light with font-synthesis enabled
+   Rule 15: 100% Pure White #ffffff Paper Isolation in Eye-Care Dark Mode
+   Rule 16: Full A4SheetScaler responsive scaling & 60fps Pinch-to-Zoom on Mobile
+   ========================================================================== */
+#ocean-admin-app .oa-ak-a4-card-host {
+  overflow: visible;
+}
+
+#ocean-admin-app .oa-stats-a4-shell {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  padding: 10px 12px 14px;
+  box-sizing: border-box;
+}
+
+#ocean-admin-app .oa-stats-a4-shell .oa-a4-desk-panel {
+  border-radius: 14px;
+  padding: 10px 12px 14px;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+#ocean-admin-app .oa-stats-a4-desk-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.16);
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  color: #ffffff;
+  font-size: 12.5px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+/* Pure White Paper Isolation (Light + Eye-Care Dark Mode — Rule 15) */
+#ocean-admin-app .oa-stats-a4-sheet,
+#ocean-admin-app.oa-theme-eyecare .oa-stats-a4-sheet {
+  background: #ffffff !important;
+  color: #000000 !important;
+  font-family: 'Khmer OS Siemreap', 'Kantumruy Pro', sans-serif !important;
+  font-synthesis: weight style;
+}
+
+#ocean-admin-app .oa-stats-a4-title,
+#ocean-admin-app.oa-theme-eyecare .oa-stats-a4-title {
+  font-family: 'Khmer OS Muol Light', 'Moul', serif !important;
+  font-size: 15px !important;
+  font-weight: 400 !important;
+  text-align: center;
+  color: #000000 !important;
+  margin: 2px 0 4px !important;
+  line-height: 1.6 !important;
+}
+
+#ocean-admin-app .oa-stats-a4-subtitle,
+#ocean-admin-app.oa-theme-eyecare .oa-stats-a4-subtitle {
+  text-align: center;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #334155 !important;
+  margin-bottom: 10px;
+  line-height: 1.5;
+}
+
+#ocean-admin-app .oa-stats-a4-table-host {
+  width: 100%;
+  overflow: visible;
+}
+
+/* Rule 11 WYSIWYG Single-Sided Hairlines (0.55px solid #4b5563, border-collapse: separate) */
+#ocean-admin-app .oa-stats-a4-sheet .oa-ak-table,
+#ocean-admin-app .oa-stats-a4-sheet .oa-ak-nested-table,
+#ocean-admin-app.oa-theme-eyecare .oa-stats-a4-sheet .oa-ak-table,
+#ocean-admin-app.oa-theme-eyecare .oa-stats-a4-sheet .oa-ak-nested-table {
+  width: 100% !important;
+  table-layout: auto !important;
+  border-collapse: separate !important;
+  border-spacing: 0 !important;
+  border-top: 0.55px solid #4b5563 !important;
+  border-left: 0.55px solid #4b5563 !important;
+  border-right: none !important;
+  border-bottom: none !important;
+  border-radius: 0 !important;
+  background: #ffffff !important;
+  color: #000000 !important;
+  font-family: 'Khmer OS Siemreap', 'Kantumruy Pro', sans-serif !important;
+  font-size: 12px !important;
+}
+
+#ocean-admin-app .oa-stats-a4-sheet .oa-ak-table th,
+#ocean-admin-app .oa-stats-a4-sheet .oa-ak-table td,
+#ocean-admin-app .oa-stats-a4-sheet .oa-ak-nested-table th,
+#ocean-admin-app .oa-stats-a4-sheet .oa-ak-nested-table td,
+#ocean-admin-app.oa-theme-eyecare .oa-stats-a4-sheet .oa-ak-table th,
+#ocean-admin-app.oa-theme-eyecare .oa-stats-a4-sheet .oa-ak-table td,
+#ocean-admin-app.oa-theme-eyecare .oa-stats-a4-sheet .oa-ak-nested-table th,
+#ocean-admin-app.oa-theme-eyecare .oa-stats-a4-sheet .oa-ak-nested-table td {
+  border-top: none !important;
+  border-left: none !important;
+  border-right: 0.55px solid #4b5563 !important;
+  border-bottom: 0.55px solid #4b5563 !important;
+  padding: 5.5px 7px !important;
+  color: #000000 !important;
+  background: #ffffff !important;
+  vertical-align: middle !important;
+  line-height: 1.45 !important;
+  position: static !important;
+  box-shadow: none !important;
+  white-space: normal;
+}
+
+#ocean-admin-app .oa-stats-a4-sheet .oa-ak-table thead th,
+#ocean-admin-app .oa-stats-a4-sheet .oa-ak-nested-table thead th,
+#ocean-admin-app.oa-theme-eyecare .oa-stats-a4-sheet .oa-ak-table thead th,
+#ocean-admin-app.oa-theme-eyecare .oa-stats-a4-sheet .oa-ak-nested-table thead th {
+  background: #f1f5f9 !important;
+  color: #000000 !important;
+  font-weight: 700 !important;
+  width: auto !important;
+  white-space: normal;
+  word-break: keep-all;
+}
+
+#ocean-admin-app .oa-stats-a4-sheet .oa-ak-yoy-table th,
+#ocean-admin-app .oa-stats-a4-sheet .oa-ak-yoy-table td {
+  padding: 5px 5.5px !important;
+  font-size: 11.5px !important;
+}
+
+#ocean-admin-app .oa-stats-a4-sheet .oa-ak-yoy-table .oa-money-riel,
+#ocean-admin-app .oa-stats-a4-sheet .oa-ak-yoy-table .oa-ak-m-riel {
+  font-size: 11.2px !important;
+}
+
+#ocean-admin-app .oa-stats-a4-sheet .oa-ak-tfoot-row td,
+#ocean-admin-app.oa-theme-eyecare .oa-stats-a4-sheet .oa-ak-tfoot-row td {
+  background: #f8fafc !important;
+  color: #000000 !important;
+  font-weight: 700 !important;
+}
+
+#ocean-admin-app .oa-stats-a4-sheet .oa-ak-clickable-row:hover td {
+  background: #f8faff !important;
+}
+
+#ocean-admin-app .oa-stats-a4-sheet .oa-exp-yoy-row-selected td {
+  background: #fffbeb !important;
+}
+
+/* Always Render Full Authentic Desktop Columns inside A4 Paper (both PC & Mobile!) */
+#ocean-admin-app .oa-stats-a4-sheet .oa-ak-col-hide-m,
+#ocean-admin-app .oa-stats-a4-sheet .oa-ak-col-meta-hide-m {
+  display: table-cell !important;
+}
+
+#ocean-admin-app .oa-stats-a4-sheet .oa-ak-tfoot-desktop {
+  display: table-row !important;
+}
+
+#ocean-admin-app .oa-stats-a4-sheet .oa-ak-col-only-m,
+#ocean-admin-app .oa-stats-a4-sheet .oa-ak-tfoot-mobile,
+#ocean-admin-app .oa-stats-a4-sheet .oa-m-row-meta,
+#ocean-admin-app .oa-stats-a4-sheet .oa-m-row-subject,
+#ocean-admin-app .oa-stats-a4-sheet .oa-ak-sec-label-short {
+  display: none !important;
+}
+
+#ocean-admin-app .oa-stats-a4-sheet .oa-ak-sec-label-full {
+  display: inline !important;
+}
+
+/* Crisp Authentic A4 Typography inside Statistics Tables */
+#ocean-admin-app .oa-stats-a4-sheet .oa-money-riel,
+#ocean-admin-app .oa-stats-a4-sheet .oa-ak-m-riel {
+  font-size: 12px !important;
+  letter-spacing: 0 !important;
+  white-space: nowrap !important;
+  color: #000000 !important;
+}
+
+#ocean-admin-app .oa-stats-a4-sheet .oa-money-usd,
+#ocean-admin-app .oa-stats-a4-sheet .oa-ak-m-usd {
+  font-size: 10.5px !important;
+  white-space: nowrap !important;
+  color: #334155 !important;
+}
+
+#ocean-admin-app .oa-stats-a4-sheet .oa-td-bold,
+#ocean-admin-app .oa-stats-a4-sheet .oa-m-desc-title,
+#ocean-admin-app .oa-stats-a4-sheet .oa-ak-cer-name-cell {
+  font-size: 12px !important;
+  color: #000000 !important;
+  white-space: normal !important;
+  overflow: visible !important;
+}
+
+#ocean-admin-app .oa-stats-a4-sheet .oa-td-muted,
+#ocean-admin-app .oa-stats-a4-sheet .oa-td-mini-sub,
+#ocean-admin-app .oa-stats-a4-sheet .oa-td-sub-note {
+  color: #334155 !important;
+  font-size: 10.5px !important;
+}
+
+/* Soft Semantic Screen Colors on A4 (stripped to B&W when .oa-export-bw or @media print) */
+#ocean-admin-app .oa-stats-a4-sheet:not(.oa-export-bw) .oa-td-inc .oa-money-riel,
+#ocean-admin-app .oa-stats-a4-sheet:not(.oa-export-bw) .oa-yoy-diff-stack.oa-yoy-up .oa-ak-m-riel,
+#ocean-admin-app .oa-stats-a4-sheet:not(.oa-export-bw) .oa-yoy-diff-stack.oa-yoy-up .oa-ak-m-usd {
+  color: #15803d !important;
+}
+
+#ocean-admin-app .oa-stats-a4-sheet:not(.oa-export-bw) .oa-td-exp .oa-money-riel,
+#ocean-admin-app .oa-stats-a4-sheet:not(.oa-export-bw) .oa-yoy-diff-stack.oa-yoy-down .oa-ak-m-riel,
+#ocean-admin-app .oa-stats-a4-sheet:not(.oa-export-bw) .oa-yoy-diff-stack.oa-yoy-down .oa-ak-m-usd {
+  color: #b91c1c !important;
+}
+
+#ocean-admin-app .oa-stats-a4-sheet:not(.oa-export-bw) .oa-td-bal .oa-money-riel {
+  color: #1d4ed8 !important;
+}
+
+/* Light Paper Badges & Chips (even inside Eye-Care Dark Mode) */
+#ocean-admin-app .oa-stats-a4-sheet .oa-ak-type-badge.oa-badge-inc {
+  background: #dcfce7 !important;
+  color: #166534 !important;
+  font-size: 10.5px !important;
+  padding: 1.5px 7px !important;
+}
+
+#ocean-admin-app .oa-stats-a4-sheet .oa-ak-type-badge.oa-badge-exp {
+  background: #fee2e2 !important;
+  color: #991b1b !important;
+  font-size: 10.5px !important;
+  padding: 1.5px 7px !important;
+}
+
+#ocean-admin-app .oa-stats-a4-sheet .oa-ak-cer-pill,
+#ocean-admin-app .oa-stats-a4-sheet .oa-ak-count-chip,
+#ocean-admin-app .oa-stats-a4-sheet .oa-ak-person-chip,
+#ocean-admin-app .oa-stats-a4-sheet .oa-ak-cat-inline {
+  background: #f1f5f9 !important;
+  color: #1e293b !important;
+  border-color: #cbd5e1 !important;
+  font-size: 10.5px !important;
+  padding: 1.5px 7px !important;
+}
+
+#ocean-admin-app .oa-stats-a4-sheet .oa-ak-admin-type-pill {
+  background: #eef2ff !important;
+  color: #3730a3 !important;
+  border-color: #c7d2fe !important;
+  font-size: 10.5px !important;
+  padding: 1.5px 7px !important;
+}
+
+#ocean-admin-app .oa-stats-a4-sheet .oa-yoy-pct-pill {
+  font-size: 10.5px !important;
+  padding: 1.5px 7px !important;
+}
+
+#ocean-admin-app .oa-stats-a4-sheet .oa-yoy-pct-pill.oa-is-pos {
+  background: #dcfce7 !important;
+  color: #166534 !important;
+}
+
+#ocean-admin-app .oa-stats-a4-sheet .oa-yoy-pct-pill.oa-is-neg {
+  background: #fee2e2 !important;
+  color: #991b1b !important;
+}
+
+#ocean-admin-app .oa-stats-a4-sheet .oa-yoy-pct-pill.oa-is-flat {
+  background: #e2e8f0 !important;
+  color: #475569 !important;
+}
+
+#ocean-admin-app .oa-stats-a4-sheet .oa-ak-row-link-btn,
+#ocean-admin-app .oa-stats-a4-sheet .oa-ak-expand-btn {
+  background: #f8fafc !important;
+  color: #0d0a6e !important;
+  border: 1px solid #cbd5e1 !important;
+  font-size: 11px !important;
+  padding: 3px 8px !important;
+  white-space: nowrap !important;
+}
+
+#ocean-admin-app .oa-stats-a4-sheet .oa-ak-nested-box {
+  background: #f8fafc !important;
+  border-color: #cbd5e1 !important;
+  color: #000000 !important;
+}
+
+#ocean-admin-app .oa-stats-a4-sheet .oa-ak-nested-title {
+  color: #000000 !important;
+}
+
+#ocean-admin-app .oa-stats-a4-sheet .oa-ak-empty-td {
+  color: #475569 !important;
+  background: #ffffff !important;
+}
+
+/* Official Cambodian 3-Column Signature Block on Statistics A4 Paper */
+#ocean-admin-app .oa-stats-a4-sign-grid,
+#ocean-admin-app.oa-theme-eyecare .oa-stats-a4-sign-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1.18fr;
+  gap: 12px;
+  margin-top: 18px;
+  text-align: center;
+  font-size: 12.5px;
+  line-height: 1.55;
+  color: #000000 !important;
+  page-break-inside: avoid;
+  break-inside: avoid;
+}
+
+#ocean-admin-app .oa-stats-a4-sign-role {
+  font-size: 13px;
+  margin-top: 3px;
+  color: #000000 !important;
+}
+
+#ocean-admin-app .oa-stats-a4-sign-name {
+  font-size: 12.5px;
+  margin-top: 36px;
+  color: #000000 !important;
+}
+
+/* Mobile-specific A4 Shell Tuning (keeps Export Strip + Pure White A4 Paper ultra-clean!) */
+@media (max-width: 1080px) {
+  #ocean-admin-app .oa-stats-a4-shell {
+    padding: 6px 6px 8px;
+  }
+
+  #ocean-admin-app .oa-stats-a4-shell .oa-a4-desk-panel {
+    padding: 0;
+    border: none;
+    border-radius: 0;
+    box-shadow: none;
+    background: transparent;
+  }
+
+  #ocean-admin-app .oa-stats-a4-shell .oa-m-compact-toolbar {
+    display: none !important;
+  }
+
+  #ocean-admin-app .oa-stats-a4-shell .oa-m-desk-stage {
+    margin: 6px 0 0;
+    max-width: 100%;
+    border-radius: 12px;
+    padding: 8px 6px 10px;
+  }
+}
+
 @media print {
-  #ocean-admin-app .oa-ak-page,
-  #ocean-admin-app .oa-ak-page * {
+  /* Single A4 Sheet Print Mode (clicking Print inside StatsA4Paper) */
+  body.oa-print-single-mode #ocean-admin-app .oa-ak-page,
+  body.oa-print-single-mode #ocean-admin-app.oa-theme-eyecare .oa-ak-page {
+    padding: 0 !important;
+    margin: 0 !important;
+    gap: 0 !important;
+  }
+
+  body.oa-print-single-mode #ocean-admin-app .oa-ak-control-card,
+  body.oa-print-single-mode #ocean-admin-app .oa-ak-kpi-grid,
+  body.oa-print-single-mode #ocean-admin-app .oa-ak-finance-subbar,
+  body.oa-print-single-mode #ocean-admin-app .oa-cer-stage,
+  body.oa-print-single-mode #ocean-admin-app .oa-cer-transfer-toast,
+  body.oa-print-single-mode #ocean-admin-app .oa-mtn-stage-head,
+  body.oa-print-single-mode #ocean-admin-app .oa-mtn-tree,
+  body.oa-print-single-mode #ocean-admin-app .oa-graph-layout,
+  body.oa-print-single-mode #ocean-admin-app .oa-ak-yoy-kpi-grid,
+  body.oa-print-single-mode #ocean-admin-app .oa-ak-admin-kpi-grid,
+  body.oa-print-single-mode #ocean-admin-app .oa-ak-admin-quick-strip,
+  body.oa-print-single-mode #ocean-admin-app .oa-ak-table-card-head,
+  body.oa-print-single-mode #ocean-admin-app .oa-ak-footer-bar {
+    display: none !important;
+  }
+
+  body.oa-print-single-mode #ocean-admin-app .oa-ak-table-card,
+  body.oa-print-single-mode #ocean-admin-app .oa-mtn-stage,
+  body.oa-print-single-mode #ocean-admin-app .oa-stats-a4-shell {
+    border: none !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    background: #ffffff !important;
+    box-shadow: none !important;
+    break-inside: auto !important;
+    page-break-inside: auto !important;
+  }
+
+  #ocean-admin-app .oa-ak-yoy-desktop-wrap {
+    display: block !important;
+  }
+
+  #ocean-admin-app .oa-ak-col-meta-hide-m,
+  #ocean-admin-app .oa-ak-col-hide-m {
+    display: table-cell !important;
+  }
+
+  #ocean-admin-app .oa-ak-tfoot-desktop {
+    display: table-row !important;
+  }
+
+  #ocean-admin-app .oa-ak-col-only-m,
+  #ocean-admin-app .oa-ak-tfoot-mobile,
+  #ocean-admin-app .oa-m-row-meta,
+  #ocean-admin-app .oa-m-row-subject,
+  #ocean-admin-app .oa-ak-yoy-mobile-wrap {
+    display: none !important;
+  }
+
+  body.oa-print-stats-mode #ocean-admin-app .oa-ak-page,
+  body.oa-print-stats-mode #ocean-admin-app .oa-ak-page * {
     visibility: visible !important;
   }
 
-  #ocean-admin-app .oa-ak-page,
-  #ocean-admin-app.oa-theme-eyecare .oa-ak-page {
+  body.oa-print-stats-mode #ocean-admin-app .oa-ak-page,
+  body.oa-print-stats-mode #ocean-admin-app.oa-theme-eyecare .oa-ak-page {
     position: static !important;
     width: 100% !important;
     max-width: none !important;
@@ -3521,12 +5994,19 @@
     color: #111827 !important;
     border: 1px solid #cbd5e1 !important;
     box-shadow: none !important;
+    order: 0 !important;
+    grid-column: auto !important;
     break-inside: avoid;
     page-break-inside: avoid;
   }
 
+  #ocean-admin-app .oa-stats-a4-sheet * {
+    color: #000000 !important;
+  }
+
   #ocean-admin-app.oa-theme-eyecare .oa-ak-kpi-head,
   #ocean-admin-app.oa-theme-eyecare .oa-ak-kpi-val,
+  #ocean-admin-app.oa-theme-eyecare .oa-ak-kpi-usd,
   #ocean-admin-app.oa-theme-eyecare .oa-ak-kpi-sub,
   #ocean-admin-app.oa-theme-eyecare .oa-ak-table-title,
   #ocean-admin-app.oa-theme-eyecare .oa-ak-table-hint,
@@ -3554,11 +6034,16 @@
     overflow: visible !important;
   }
 
-  #ocean-admin-app .oa-ak-table {
+  /* Rule 11 WYSIWYG single-sided hairlines when printing Statistics tables across pages */
+  #ocean-admin-app .oa-ak-table,
+  #ocean-admin-app .oa-ak-nested-table {
     width: 100% !important;
-    border-collapse: collapse !important;
+    border-collapse: separate !important;
     border-spacing: 0 !important;
-    border: 0.6pt solid #4b5563 !important;
+    border-top: 0.55px solid #4b5563 !important;
+    border-left: 0.55px solid #4b5563 !important;
+    border-right: none !important;
+    border-bottom: none !important;
   }
 
   #ocean-admin-app .oa-ak-table thead,
@@ -3575,6 +6060,7 @@
   #ocean-admin-app .oa-ak-finance-subbar,
   #ocean-admin-app .oa-ak-filter-toolbar,
   #ocean-admin-app .oa-ak-subfilter-strip,
+  #ocean-admin-app .oa-ak-yoy-toolbar,
   #ocean-admin-app .oa-ak-load-more-bar,
   #ocean-admin-app .oa-ak-view-switch,
   #ocean-admin-app .oa-ak-kpi-cta,
@@ -3582,11 +6068,20 @@
     display: none !important;
   }
 
-  /* Crisp 4-sided vector hairlines when printing Statistics tables across multiple pages */
+  #ocean-admin-app.oa-theme-eyecare .oa-ak-yoy-kpi-card,
+  #ocean-admin-app .oa-ak-yoy-kpi-card {
+    background: #ffffff !important;
+    color: #111827 !important;
+    border: 1px solid #cbd5e1 !important;
+  }
+
   #ocean-admin-app .oa-ak-table th,
   #ocean-admin-app .oa-ak-table td,
   #ocean-admin-app .oa-ak-nested-table th,
   #ocean-admin-app .oa-ak-nested-table td {
-    border: 0.6pt solid #4b5563 !important;
+    border-top: none !important;
+    border-left: none !important;
+    border-right: 0.55px solid #4b5563 !important;
+    border-bottom: 0.55px solid #4b5563 !important;
   }
 }
