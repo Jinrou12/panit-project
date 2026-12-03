@@ -17,6 +17,7 @@ import {
 import { flushInlineEditsAndWaitFrame } from '../utils/inlineEditGuard';
 import TelegramSendButton from './TelegramSendButton';
 import LotusIcon from './LotusIcon';
+import { useAuthRole } from '../utils/AuthRoleContext';
 
 // Authentic vector glyph outline of character "3" from the official "Tacteing" (By Om Mony) font,
 // mirror-balanced across center X=1196.5 (viewBox 0..2393) with uniform left/right tail thickness
@@ -120,6 +121,8 @@ export default function A4SheetScaler({
   sheetClassName = '',
   children
 }) {
+  const { capabilities } = useAuthRole();
+  const canExport = Boolean(capabilities?.canExportDocuments);
   const isLandscape = orientation === 'landscape';
   const [isMobileView, setIsMobileView] = useState(() =>
     typeof window !== 'undefined' ? window.innerWidth <= 1080 : false
@@ -577,51 +580,53 @@ export default function A4SheetScaler({
             {headerControls}
           </div>
 
-          {/* Far-right end action order: PC (/p) => Word | Excel | PDF | Telegram | Print ; Mobile (/m) => PDF | Telegram | Print */}
-          <div className="oa-a4-desk-actions">
-            <button
-              type="button"
-              className="oa-btn-matte oa-btn-matte-word oa-pc-only-btn"
-              onClick={handleDownloadWord}
-              disabled={isExportingWord}
-              title="ទាញយកជាឯកសារ Microsoft Word (.docx)"
-            >
-              {isExportingWord ? '⏳ Word...' : '📝 Word'}
-            </button>
-            <button
-              type="button"
-              className="oa-btn-matte oa-btn-matte-excel oa-pc-only-btn"
-              onClick={handleDownloadExcel}
-              disabled={isExportingExcel}
-              title="ទាញយកជាតារាង Microsoft Excel (.xlsx)"
-            >
-              {isExportingExcel ? '⏳ Excel...' : '📊 Excel'}
-            </button>
-            <button
-              type="button"
-              className="oa-btn-matte oa-btn-matte-pdf"
-              onClick={handleDownloadPdf}
-              disabled={isExporting}
-              title="ទាញយកជាឯកសារ PDF"
-            >
-              {isExporting ? '⏳ PDF...' : '📥 PDF'}
-            </button>
-            <TelegramSendButton
-              sheetRef={sheetRef}
-              pdfFileName={pdfFileName}
-              docTitle={title}
-              orientation={orientation}
-            />
-            <button
-              type="button"
-              className="oa-btn-matte oa-btn-matte-print"
-              onClick={handlePrintSheet}
-              disabled={isPrinting}
-              title="បោះពុម្ពឯកសារ A4"
-            >
-              {isPrinting ? '⏳ Print...' : '🖨️ Print'}
-            </button>
-          </div>
+          {/* Far-right end action order: PC (/p) => Word | Excel | PDF | Telegram | Print (hidden for unauthenticated Viewers) */}
+          {canExport && (
+            <div className="oa-a4-desk-actions">
+              <button
+                type="button"
+                className="oa-btn-matte oa-btn-matte-word oa-pc-only-btn"
+                onClick={handleDownloadWord}
+                disabled={isExportingWord}
+                title="ទាញយកជាឯកសារ Microsoft Word (.docx)"
+              >
+                {isExportingWord ? '⏳ Word...' : '📝 Word'}
+              </button>
+              <button
+                type="button"
+                className="oa-btn-matte oa-btn-matte-excel oa-pc-only-btn"
+                onClick={handleDownloadExcel}
+                disabled={isExportingExcel}
+                title="ទាញយកជាតារាង Microsoft Excel (.xlsx)"
+              >
+                {isExportingExcel ? '⏳ Excel...' : '📊 Excel'}
+              </button>
+              <button
+                type="button"
+                className="oa-btn-matte oa-btn-matte-pdf"
+                onClick={handleDownloadPdf}
+                disabled={isExporting}
+                title="ទាញយកជាឯកសារ PDF"
+              >
+                {isExporting ? '⏳ PDF...' : '📥 PDF'}
+              </button>
+              <TelegramSendButton
+                sheetRef={sheetRef}
+                pdfFileName={pdfFileName}
+                docTitle={title}
+                orientation={orientation}
+              />
+              <button
+                type="button"
+                className="oa-btn-matte oa-btn-matte-print"
+                onClick={handlePrintSheet}
+                disabled={isPrinting}
+                title="បោះពុម្ពឯកសារ A4"
+              >
+                {isPrinting ? '⏳ Print...' : '🖨️ Print'}
+              </button>
+            </div>
+          )}
         </div>
       )}
 
@@ -632,7 +637,7 @@ export default function A4SheetScaler({
         </div>
       )}
 
-      {isMobileView && (
+      {isMobileView && canExport && (
         <div className="oa-m-paper-export-bar oa-no-print">
           {renderMobileExportStrip('paper')}
         </div>

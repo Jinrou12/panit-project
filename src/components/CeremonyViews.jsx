@@ -28,6 +28,7 @@ import InlinePaperCell, {
 } from './InlinePaperCell';
 import { formatRiel, formatUsd, toKhmerDigits } from '../utils/khmerUtils';
 import { getTodayDDMMYYYY } from '../utils/khmerCalendar';
+import { findDuplicateDonorIdsInList } from '../utils/smartEntryParser';
 import {
   buildDefaultKnyYearData,
   buildKathinComparisonRows,
@@ -76,9 +77,13 @@ export default function CeremonyViews({
   onSelectCeremony = null,
   onRequestAddCeremony = null,
   onRequestEditCeremony = null,
-  onDeleteCeremony = null
+  onDeleteCeremony = null,
+  isAssistantDonorOnly = false
 }) {
   const { ceremonies, isHistoricalLocked } = appState;
+  // Strict RBAC guard: Assistants can ONLY add/edit donor names & offerings,
+  // NEVER edit important ceremony papers, headers, expenses, bela tables, requisites, or delete records!
+  const isDocLocked = isHistoricalLocked || isAssistantDonorOnly;
   const activeYear = String(appState.activeYear || '2026');
   const activeYearKh = toKhmerDigits(activeYear);
   const visibleCeremonyIds = getVisibleCeremonyIds(ceremonies);
@@ -262,7 +267,7 @@ export default function CeremonyViews({
       >
         ✕
       </button>
-      {isMobile && !isHistoricalLocked && onDelete && (
+      {isMobile && !isDocLocked && onDelete && (
         <button
           type="button"
           className="oa-row-trash-btn"
@@ -283,7 +288,7 @@ export default function CeremonyViews({
       activeSubTab={resolvedSubTab}
       ceremonies={ceremonies}
       activeYear={activeYear}
-      isHistoricalLocked={isHistoricalLocked}
+      isHistoricalLocked={isDocLocked}
       onSelectCeremony={onSelectCeremony}
       onRequestAddCeremony={onRequestAddCeremony}
       onRequestEditCeremony={onRequestEditCeremony}
@@ -320,7 +325,7 @@ export default function CeremonyViews({
               <button
                 type="button"
                 className="oa-cer-empty-add-btn"
-                disabled={isHistoricalLocked}
+                disabled={isDocLocked}
                 onClick={() => {
                   if (!isHistoricalLocked && onRequestAddCeremony) {
                     onRequestAddCeremony();
@@ -366,10 +371,12 @@ export default function CeremonyViews({
     };
 
     const currentShiftDonors = currentShift.donors || [];
+    const pbDupDonorIds = findDuplicateDonorIdsInList(currentShiftDonors);
 
     const allPbDonors = shiftKeys.flatMap((sk) =>
-      (shiftsData[sk]?.donors || []).map((d) => ({
+      (shiftsData[sk]?.donors || []).map((d, dIdx) => ({
         id: d.id,
+        rowNumber: dIdx + 1,
         name: d.name || '',
         note: d.note || '',
         amountRiel: Number(d.amountRiel) || 0,
@@ -475,7 +482,7 @@ export default function CeremonyViews({
     };
 
     const startPbBelaEdit = (r, focusField) => {
-      if (isHistoricalLocked) return;
+      if (isDocLocked) return;
       if (editingRow?.kind === 'pb_bela' && editingRow.id === r.id) return;
       if (editingRow) commitPbRow(editingRow);
       setEditingRow({
@@ -538,7 +545,7 @@ export default function CeremonyViews({
     };
 
     const handleDeletePbDonor = (id) => {
-      if (isHistoricalLocked) return;
+      if (isDocLocked) return;
       if (editingRow?.kind === 'pb_donor' && editingRow.id === id) setEditingRow(null);
       mutateAppState((d) => {
         const list = d.ceremonies.pchum_ben.shiftsData[activeShiftKey].donors;
@@ -547,7 +554,7 @@ export default function CeremonyViews({
     };
 
     const updateCurrentBelaField = (field, num) => {
-      if (isHistoricalLocked) return;
+      if (isDocLocked) return;
       mutateAppState((d) => {
         const row = d.ceremonies.pchum_ben.belaRows?.[shiftIndex];
         if (row) row[field] = num;
@@ -1181,11 +1188,14 @@ export default function CeremonyViews({
                       );
                     }
 
+                    const isRowDup = pbDupDonorIds.has(d.id);
                     return (
                       <tr
                         key={d.id}
                         data-donor-row-id={d.id}
-                        className={`oa-editable-data-row ${isHighlighted ? 'oa-donor-jump-highlight' : ''}`}
+                        className={`oa-editable-data-row ${isHighlighted ? 'oa-donor-jump-highlight' : ''} ${
+                          isRowDup ? 'oa-donor-dup-row' : ''
+                        }`}
                       >
                         <td style={{ textAlign: 'center' }}>
                           {toKhmerDigits(idx + 1)}
@@ -1197,6 +1207,11 @@ export default function CeremonyViews({
                           {d.name || (
                             <span className="oa-inline-empty-placeholder oa-no-print">
                               វាយឈ្មោះសប្បុរសជន...
+                            </span>
+                          )}
+                          {isRowDup && (
+                            <span className="oa-dup-row-badge oa-no-print" title="ឈ្មោះ និងទឹកប្រាក់ជាន់គ្នាក្នុងតារាងនេះ">
+                              🔴 ជាន់គ្នា
                             </span>
                           )}
                         </td>
@@ -1300,7 +1315,7 @@ export default function CeremonyViews({
                         value={currentBelaRow.bangsukolRiel}
                         display={formatRiel(currentBelaRow.bangsukolRiel)}
                         align="right"
-                        disabled={isHistoricalLocked}
+                        disabled={isDocLocked}
                         isMobile={isMobile}
                         onCommit={(num) => updateCurrentBelaField('bangsukolRiel', num)}
                       />
@@ -1313,7 +1328,7 @@ export default function CeremonyViews({
                         value={currentBelaRow.bangsukolUsd}
                         display={formatUsd(currentBelaRow.bangsukolUsd)}
                         align="right"
-                        disabled={isHistoricalLocked}
+                        disabled={isDocLocked}
                         isMobile={isMobile}
                         onCommit={(num) => updateCurrentBelaField('bangsukolUsd', num)}
                       />
@@ -1328,7 +1343,7 @@ export default function CeremonyViews({
                         value={currentBelaRow.phnomKhsachRiel}
                         display={formatRiel(currentBelaRow.phnomKhsachRiel)}
                         align="right"
-                        disabled={isHistoricalLocked}
+                        disabled={isDocLocked}
                         isMobile={isMobile}
                         onCommit={(num) => updateCurrentBelaField('phnomKhsachRiel', num)}
                       />
@@ -1341,7 +1356,7 @@ export default function CeremonyViews({
                         value={currentBelaRow.phnomKhsachUsd}
                         display={formatUsd(currentBelaRow.phnomKhsachUsd)}
                         align="right"
-                        disabled={isHistoricalLocked}
+                        disabled={isDocLocked}
                         isMobile={isMobile}
                         onCommit={(num) => updateCurrentBelaField('phnomKhsachUsd', num)}
                       />
@@ -1356,7 +1371,7 @@ export default function CeremonyViews({
                         value={currentBelaRow.radioRiel}
                         display={formatRiel(currentBelaRow.radioRiel)}
                         align="right"
-                        disabled={isHistoricalLocked}
+                        disabled={isDocLocked}
                         isMobile={isMobile}
                         onCommit={(num) => updateCurrentBelaField('radioRiel', num)}
                       />
@@ -1373,7 +1388,7 @@ export default function CeremonyViews({
                         value={currentBelaRow.bayBattaboRiel}
                         display={formatRiel(currentBelaRow.bayBattaboRiel)}
                         align="right"
-                        disabled={isHistoricalLocked}
+                        disabled={isDocLocked}
                         isMobile={isMobile}
                         onCommit={(num) => updateCurrentBelaField('bayBattaboRiel', num)}
                       />
@@ -1488,7 +1503,7 @@ export default function CeremonyViews({
                 <InlinePaperCell
                   value={pb.leaderNote}
                   display={pb.leaderNote}
-                  disabled={isHistoricalLocked}
+                  disabled={isDocLocked}
                   isMobile={isMobile}
                   onCommit={(val) =>
                     mutateAppState((d) => {
@@ -1538,7 +1553,7 @@ export default function CeremonyViews({
                       : `វត្តខេមវ័ន, ថ្ងៃទី...... ខែ...... ឆ្នាំ${activeYearKh}`)
                   }
                   align="center"
-                  disabled={isHistoricalLocked}
+                  disabled={isDocLocked}
                   isMobile={isMobile}
                   onCommit={(val) =>
                     mutateAppState((d) => {
@@ -1560,6 +1575,7 @@ export default function CeremonyViews({
           onClose={() => setAddDonorModal(null)}
           contextLabel={activeShiftKey}
           initialName={addDonorModal?.initialName || ''}
+          existingDonors={allPbDonors}
           supportQr={false}
           onSubmitDonorBatch={handleSubmitPbDonorBatch}
         />
@@ -1572,7 +1588,7 @@ export default function CeremonyViews({
             icon={<Pencil size={16} strokeWidth={2.2} />}
             onClose={cancelEditingRow}
             onSave={() => commitPbRow()}
-            onDelete={() => handleDeletePbDonor(editingRow.id)}
+            onDelete={!isDocLocked ? () => handleDeletePbDonor(editingRow.id) : null}
           >
             <MobileSheetTextInput
               label="ឈ្មោះសប្បុរសជន"
@@ -1704,10 +1720,12 @@ export default function CeremonyViews({
     const docMode = rawDocMode === 'summary_2025' ? 'summary_all' : rawDocMode;
 
     const currentGroupDonors = currentGroup.donors || [];
+    const ktDupDonorIds = findDuplicateDonorIdsInList(currentGroupDonors);
 
     const allKtDonors = groupKeys.flatMap((gk) =>
-      (groupsData[gk]?.donors || []).map((d) => ({
+      (groupsData[gk]?.donors || []).map((d, dIdx) => ({
         id: d.id,
+        rowNumber: dIdx + 1,
         name: d.name || '',
         note: d.note || '',
         amountRiel: Number(d.cashRiel) || 0,
@@ -1825,7 +1843,7 @@ export default function CeremonyViews({
     };
 
     const startKtSummaryEdit = (row, focusField) => {
-      if (isHistoricalLocked) return;
+      if (isDocLocked) return;
       if (editingRow?.kind === 'kt_summary' && editingRow.id === row.id) return;
       if (editingRow) commitKtRow(editingRow);
       setEditingRow({
@@ -1862,7 +1880,7 @@ export default function CeremonyViews({
     };
 
     const startKtReqEdit = (req, focusField) => {
-      if (isHistoricalLocked) return;
+      if (isDocLocked) return;
       if (editingRow?.kind === 'kt_req' && editingRow.id === req.id) return;
       if (editingRow) commitKtRow(editingRow);
       setEditingRow({
@@ -1904,7 +1922,7 @@ export default function CeremonyViews({
     };
 
     const handleDeleteKtDonor = (id) => {
-      if (isHistoricalLocked) return;
+      if (isDocLocked) return;
       if (editingRow?.kind === 'kt_donor' && editingRow.id === id) setEditingRow(null);
       mutateAppState((d) => {
         const list = d.ceremonies.kathin.groupsData[activeGroupKey].donors;
@@ -1913,7 +1931,7 @@ export default function CeremonyViews({
     };
 
     const handleQuickAddKtReq = () => {
-      if (isHistoricalLocked) return;
+      if (isDocLocked) return;
       if (editingRow) commitKtRow(editingRow);
       const newId = `req-${Date.now()}`;
       if (isMobile) {
@@ -1939,7 +1957,7 @@ export default function CeremonyViews({
     };
 
     const handleDeleteKtReq = (id) => {
-      if (isHistoricalLocked) return;
+      if (isDocLocked) return;
       if (editingRow?.kind === 'kt_req' && editingRow.id === id) setEditingRow(null);
       mutateAppState((d) => {
         d.ceremonies.kathin.requisites = (d.ceremonies.kathin.requisites || []).filter(
@@ -2548,7 +2566,7 @@ export default function CeremonyViews({
                           : `វត្តខេមវ័ន, ថ្ងៃទី...... ខែ...... ឆ្នាំ${activeYearKh}`)
                       }
                       align="center"
-                      disabled={isHistoricalLocked}
+                      disabled={isDocLocked}
                       isMobile={isMobile}
                       onCommit={(val) =>
                         mutateAppState((d) => {
@@ -2671,11 +2689,14 @@ export default function CeremonyViews({
                       );
                     }
 
+                    const isRowDup = ktDupDonorIds.has(d.id);
                     return (
                       <tr
                         key={d.id}
                         data-donor-row-id={d.id}
-                        className={`oa-editable-data-row ${isHighlighted ? 'oa-donor-jump-highlight' : ''}`}
+                        className={`oa-editable-data-row ${isHighlighted ? 'oa-donor-jump-highlight' : ''} ${
+                          isRowDup ? 'oa-donor-dup-row' : ''
+                        }`}
                       >
                         <td style={{ textAlign: 'center' }}>
                           {toKhmerDigits(idx + 1)}
@@ -2687,6 +2708,11 @@ export default function CeremonyViews({
                           {d.name || (
                             <span className="oa-inline-empty-placeholder oa-no-print">
                               វាយឈ្មោះសប្បុរសជន...
+                            </span>
+                          )}
+                          {isRowDup && (
+                            <span className="oa-dup-row-badge oa-no-print" title="ឈ្មោះ និងទឹកប្រាក់ជាន់គ្នាក្នុងតារាងនេះ">
+                              🔴 ជាន់គ្នា
                             </span>
                           )}
                         </td>
@@ -2839,7 +2865,7 @@ export default function CeremonyViews({
                 <InlinePaperCell
                   value={kt.leaderNote}
                   display={kt.leaderNote}
-                  disabled={isHistoricalLocked}
+                  disabled={isDocLocked}
                   isMobile={isMobile}
                   onCommit={(val) =>
                     mutateAppState((d) => {
@@ -3043,6 +3069,7 @@ export default function CeremonyViews({
           onClose={() => setAddDonorModal(null)}
           contextLabel={activeGroupKey}
           initialName={addDonorModal?.initialName || ''}
+          existingDonors={allKtDonors}
           supportQr={true}
           onSubmitDonorBatch={handleSubmitKtDonorBatch}
         />
@@ -3055,7 +3082,7 @@ export default function CeremonyViews({
             icon={<Pencil size={16} strokeWidth={2.2} />}
             onClose={cancelEditingRow}
             onSave={() => commitKtRow()}
-            onDelete={() => handleDeleteKtDonor(editingRow.id)}
+            onDelete={!isDocLocked ? () => handleDeleteKtDonor(editingRow.id) : null}
           >
             <MobileSheetTextInput
               label="ឈ្មោះសប្បុរសជន"
@@ -3321,9 +3348,11 @@ export default function CeremonyViews({
     };
 
     const currentDayDonors = currentDay.donors || [];
+    const knyDupDonorIds = findDuplicateDonorIdsInList(currentDayDonors);
     const allKnyDonors = dayKeys.flatMap((dk) =>
-      (daysData[dk]?.donors || []).map((d) => ({
+      (daysData[dk]?.donors || []).map((d, dIdx) => ({
         id: d.id,
+        rowNumber: dIdx + 1,
         name: d.name || '',
         note: d.note || '',
         amountRiel: Number(d.amountRiel) || 0,
@@ -3486,7 +3515,7 @@ export default function CeremonyViews({
     };
 
     const startKnyBelaEdit = (r, focusField) => {
-      if (isHistoricalLocked) return;
+      if (isDocLocked) return;
       if (editingRow?.kind === 'kny_bela' && editingRow.id === r.id) return;
       if (editingRow) commitKnyRow(editingRow);
       setEditingRow({
@@ -3508,7 +3537,7 @@ export default function CeremonyViews({
     };
 
     const startKnyExpenseEdit = (focusField) => {
-      if (isHistoricalLocked) return;
+      if (isDocLocked) return;
       if (editingRow?.kind === 'kny_expense') return;
       if (editingRow) commitKnyRow(editingRow);
       setEditingRow({
@@ -3541,7 +3570,7 @@ export default function CeremonyViews({
     };
 
     const handleQuickAddKnyBelaRow = () => {
-      if (isHistoricalLocked) return;
+      if (isDocLocked) return;
       if (editingRow) commitKnyRow(editingRow);
       const nextNum = belaRows.length + 1;
       const newId = `kny-row-${Date.now()}`;
@@ -3600,7 +3629,7 @@ export default function CeremonyViews({
     };
 
     const handleDeleteKnyBelaRow = (id) => {
-      if (isHistoricalLocked) return;
+      if (isDocLocked) return;
       if (editingRow?.kind === 'kny_bela' && editingRow.id === id) setEditingRow(null);
       mutateAppState((d) => {
         const targetKny = ensureMutableKny(d);
@@ -3642,7 +3671,7 @@ export default function CeremonyViews({
     };
 
     const handleDeleteKnyDonor = (id) => {
-      if (isHistoricalLocked) return;
+      if (isDocLocked) return;
       if (editingRow?.kind === 'kny_donor' && editingRow.id === id) setEditingRow(null);
       mutateAppState((d) => {
         const targetKny = ensureMutableKny(d);
@@ -3655,7 +3684,7 @@ export default function CeremonyViews({
     };
 
     const updateCurrentKnyBelaField = (field, num) => {
-      if (isHistoricalLocked) return;
+      if (isDocLocked) return;
       mutateAppState((d) => {
         const targetKny = ensureMutableKny(d);
         const row = targetKny.belaRows?.[dayIndex];
@@ -4532,11 +4561,14 @@ export default function CeremonyViews({
                       );
                     }
 
+                    const isRowDup = knyDupDonorIds.has(d.id);
                     return (
                       <tr
                         key={d.id}
                         data-donor-row-id={d.id}
-                        className={`oa-editable-data-row ${isHighlighted ? 'oa-donor-jump-highlight' : ''}`}
+                        className={`oa-editable-data-row ${isHighlighted ? 'oa-donor-jump-highlight' : ''} ${
+                          isRowDup ? 'oa-donor-dup-row' : ''
+                        }`}
                       >
                         <td style={{ textAlign: 'center' }}>{toKhmerDigits(idx + 1)}</td>
                         <td
@@ -4546,6 +4578,11 @@ export default function CeremonyViews({
                           {d.name || (
                             <span className="oa-inline-empty-placeholder oa-no-print">
                               វាយឈ្មោះសប្បុរសជន...
+                            </span>
+                          )}
+                          {isRowDup && (
+                            <span className="oa-dup-row-badge oa-no-print" title="ឈ្មោះ និងទឹកប្រាក់ជាន់គ្នាក្នុងតារាងនេះ">
+                              🔴 ជាន់គ្នា
                             </span>
                           )}
                         </td>
@@ -4672,7 +4709,7 @@ export default function CeremonyViews({
                           value={currentBelaRow.kasangRiel}
                           display={formatRiel(currentBelaRow.kasangRiel)}
                           align="right"
-                          disabled={isHistoricalLocked}
+                          disabled={isDocLocked}
                           isMobile={isMobile}
                           onCommit={(num) => updateCurrentKnyBelaField('kasangRiel', num)}
                         />
@@ -4689,7 +4726,7 @@ export default function CeremonyViews({
                           value={currentBelaRow.kasangUsd}
                           display={formatUsd(currentBelaRow.kasangUsd)}
                           align="right"
-                          disabled={isHistoricalLocked}
+                          disabled={isDocLocked}
                           isMobile={isMobile}
                           onCommit={(num) => updateCurrentKnyBelaField('kasangUsd', num)}
                         />
@@ -4705,7 +4742,7 @@ export default function CeremonyViews({
                         value={currentBelaRow.bangsukolRiel}
                         display={formatRiel(currentBelaRow.bangsukolRiel)}
                         align="right"
-                        disabled={isHistoricalLocked}
+                        disabled={isDocLocked}
                         isMobile={isMobile}
                         onCommit={(num) => updateCurrentKnyBelaField('bangsukolRiel', num)}
                       />
@@ -4718,7 +4755,7 @@ export default function CeremonyViews({
                         value={currentBelaRow.bangsukolUsd}
                         display={formatUsd(currentBelaRow.bangsukolUsd)}
                         align="right"
-                        disabled={isHistoricalLocked}
+                        disabled={isDocLocked}
                         isMobile={isMobile}
                         onCommit={(num) => updateCurrentKnyBelaField('bangsukolUsd', num)}
                       />
@@ -4733,7 +4770,7 @@ export default function CeremonyViews({
                         value={currentBelaRow.phnomKhsachRiel}
                         display={formatRiel(currentBelaRow.phnomKhsachRiel)}
                         align="right"
-                        disabled={isHistoricalLocked}
+                        disabled={isDocLocked}
                         isMobile={isMobile}
                         onCommit={(num) => updateCurrentKnyBelaField('phnomKhsachRiel', num)}
                       />
@@ -4746,7 +4783,7 @@ export default function CeremonyViews({
                         value={currentBelaRow.phnomKhsachUsd}
                         display={formatUsd(currentBelaRow.phnomKhsachUsd)}
                         align="right"
-                        disabled={isHistoricalLocked}
+                        disabled={isDocLocked}
                         isMobile={isMobile}
                         onCommit={(num) => updateCurrentKnyBelaField('phnomKhsachUsd', num)}
                       />
@@ -4894,7 +4931,7 @@ export default function CeremonyViews({
                       : `វត្តខេមវ័ន, ថ្ងៃទី...... ខែមេសា ឆ្នាំ${activeYearKh}`)
                   }
                   align="center"
-                  disabled={isHistoricalLocked}
+                  disabled={isDocLocked}
                   isMobile={isMobile}
                   onCommit={(val) =>
                     mutateAppState((d) => {
@@ -4917,6 +4954,7 @@ export default function CeremonyViews({
           onClose={() => setAddDonorModal(null)}
           contextLabel={`ចូលឆ្នាំខ្មែរ • ${activeDayKey}`}
           initialName={addDonorModal?.initialName || ''}
+          existingDonors={allKnyDonors}
           supportQr={false}
           onSubmitDonorBatch={handleSubmitKnyDonorBatch}
         />
@@ -4929,7 +4967,7 @@ export default function CeremonyViews({
             icon={<Pencil size={16} strokeWidth={2.2} />}
             onClose={cancelEditingRow}
             onSave={() => commitKnyRow()}
-            onDelete={() => handleDeleteKnyDonor(editingRow.id)}
+            onDelete={!isDocLocked ? () => handleDeleteKnyDonor(editingRow.id) : null}
           >
             <MobileSheetTextInput
               label="ឈ្មោះសប្បុរសជន"
@@ -5119,6 +5157,7 @@ export default function CeremonyViews({
   };
 
   const simpleDonors = Array.isArray(ceremony?.donors) ? ceremony.donors : [];
+  const simpleDupDonorIds = findDuplicateDonorIdsInList(simpleDonors);
   const simpleDonorTotals = simpleDonors.reduce(
     (acc, d) => {
       acc.riel += Number(d.amountRiel) || 0;
@@ -5201,7 +5240,7 @@ export default function CeremonyViews({
   };
 
   const startSimpleItemEdit = (item, focusField) => {
-    if (isHistoricalLocked) return;
+    if (isDocLocked) return;
     if (editingRow?.kind === 'simple_item' && editingRow.id === item.id) return;
     if (editingRow) commitSimpleRow(editingRow);
     const isInc = item.type === 'income';
@@ -5249,7 +5288,7 @@ export default function CeremonyViews({
   const handleSubmitSimpleDonorBatch = (donorsList = []) => {
     if (isHistoricalLocked || !Array.isArray(donorsList) || donorsList.length === 0) return;
     if (editingRow) commitSimpleRow(editingRow);
-    const targetMode = addDonorModal?.targetMode || simpleDocMode;
+    const targetMode = isAssistantDonorOnly ? 'donors' : (addDonorModal?.targetMode || simpleDocMode);
     const todayStr = getTodayDDMMYYYY();
     let lastId = '';
     mutateAppState((d) => {
@@ -5291,7 +5330,7 @@ export default function CeremonyViews({
   };
 
   const handleDeleteSimple = (id) => {
-    if (isHistoricalLocked) return;
+    if (isDocLocked) return;
     if (editingRow?.kind === 'simple_item' && editingRow.id === id) setEditingRow(null);
     mutateAppState((d) => {
       const target = getTargetCeremony(d);
@@ -5301,7 +5340,7 @@ export default function CeremonyViews({
   };
 
   const handleDeleteSimpleDonor = (id) => {
-    if (isHistoricalLocked) return;
+    if (isDocLocked) return;
     if (editingRow?.kind === 'simple_donor' && editingRow.id === id) setEditingRow(null);
     mutateAppState((d) => {
       const target = getTargetCeremony(d);
@@ -5311,8 +5350,9 @@ export default function CeremonyViews({
   };
 
   const allSimpleDonors = [
-    ...simpleDonors.map((d) => ({
+    ...simpleDonors.map((d, dIdx) => ({
       id: d.id,
+      rowNumber: dIdx + 1,
       name: d.name || '',
       note: d.note || '',
       amountRiel: Number(d.amountRiel) || 0,
@@ -5741,11 +5781,14 @@ export default function CeremonyViews({
                   );
                 }
 
+                const isRowDup = simpleDupDonorIds.has(d.id);
                 return (
                   <tr
                     key={d.id}
                     data-donor-row-id={d.id}
-                    className={`oa-editable-data-row ${isHighlighted ? 'oa-donor-jump-highlight' : ''}`}
+                    className={`oa-editable-data-row ${isHighlighted ? 'oa-donor-jump-highlight' : ''} ${
+                      isRowDup ? 'oa-donor-dup-row' : ''
+                    }`}
                   >
                     <td style={{ textAlign: 'center' }}>{toKhmerDigits(idx + 1)}</td>
                     <td
@@ -5755,6 +5798,11 @@ export default function CeremonyViews({
                       {d.name || (
                         <span className="oa-inline-empty-placeholder oa-no-print">
                           វាយឈ្មោះសប្បុរសជន...
+                        </span>
+                      )}
+                      {isRowDup && (
+                        <span className="oa-dup-row-badge oa-no-print" title="ឈ្មោះ និងទឹកប្រាក់ជាន់គ្នាក្នុងតារាងនេះ">
+                          🔴 ជាន់គ្នា
                         </span>
                       )}
                     </td>
@@ -6127,7 +6175,7 @@ export default function CeremonyViews({
                   value={ceremony.solarDate || `វត្តខេមវ័ន, ថ្ងៃទី...... ខែ...... ឆ្នាំ${activeYearKh}`}
                   display={ceremony.solarDate || `វត្តខេមវ័ន, ថ្ងៃទី...... ខែ...... ឆ្នាំ${activeYearKh}`}
                   align="center"
-                  disabled={isHistoricalLocked}
+                  disabled={isDocLocked}
                   isMobile={isMobile}
                   onCommit={(val) =>
                     mutateAppState((d) => {
@@ -6163,7 +6211,7 @@ export default function CeremonyViews({
                         : 'ថ្ងៃ...... ខែ...... ឆ្នាំ...... ព.ស. ......')
                     }
                     align="center"
-                    disabled={isHistoricalLocked}
+                    disabled={isDocLocked}
                     isMobile={isMobile}
                     onCommit={(val) =>
                       mutateAppState((d) => {
@@ -6188,7 +6236,7 @@ export default function CeremonyViews({
                         : `វត្តខេមវ័ន, ថ្ងៃទី...... ខែ...... ឆ្នាំ${activeYearKh}`)
                     }
                     align="center"
-                    disabled={isHistoricalLocked}
+                    disabled={isDocLocked}
                     isMobile={isMobile}
                     onCommit={(val) =>
                       mutateAppState((d) => {
@@ -6207,7 +6255,7 @@ export default function CeremonyViews({
                     value={ceremony.solarDate || `វត្តខេមវ័ន, ឆ្នាំ${activeYearKh}`}
                     display={ceremony.solarDate || `វត្តខេមវ័ន, ឆ្នាំ${activeYearKh}`}
                     align="center"
-                    disabled={isHistoricalLocked}
+                    disabled={isDocLocked}
                     isMobile={isMobile}
                     onCommit={(val) =>
                       mutateAppState((d) => {
@@ -6260,6 +6308,7 @@ export default function CeremonyViews({
             : ceremonyShortTitle
         }
         initialName={addDonorModal?.initialName || ''}
+        existingDonors={allSimpleDonors}
         supportQr={false}
         supportTypeToggle={!isAddingToSimpleDonorSheet}
         onSubmitDonorBatch={handleSubmitSimpleDonorBatch}
@@ -6273,7 +6322,7 @@ export default function CeremonyViews({
           icon={<Pencil size={16} strokeWidth={2.2} />}
           onClose={cancelEditingRow}
           onSave={() => commitSimpleRow()}
-          onDelete={() => handleDeleteSimpleDonor(editingRow.id)}
+          onDelete={!isDocLocked ? () => handleDeleteSimpleDonor(editingRow.id) : null}
         >
           <MobileSheetTextInput
             label="ឈ្មោះសប្បុរសជន"
@@ -6350,7 +6399,7 @@ export default function CeremonyViews({
             icon={<Pencil size={16} strokeWidth={2.2} />}
             onClose={cancelEditingRow}
             onSave={() => commitSimpleRow()}
-            onDelete={() => handleDeleteSimple(editingRow.id)}
+            onDelete={!isDocLocked ? () => handleDeleteSimple(editingRow.id) : null}
           >
             <MobileSheetSegment
               label="ប្រភេទ"

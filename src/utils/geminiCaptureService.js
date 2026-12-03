@@ -35,14 +35,11 @@ export function getGeminiApiKeyPool(explicitInput = '') {
   } catch {
     // ignore storage errors
   }
+  // Security: Only read VITE_GEMINI_* in local Vite DEV (dead-code eliminated in Production builds so keys stay 100% hidden on Vercel /api/gemini!)
   const envPoolRaw =
-    typeof import.meta !== 'undefined' && import.meta.env
-      ? import.meta.env.VITE_GEMINI_API_KEYS || ''
-      : '';
+    import.meta.env.DEV ? import.meta.env.VITE_GEMINI_API_KEYS || '' : '';
   const envSingleRaw =
-    typeof import.meta !== 'undefined' && import.meta.env
-      ? import.meta.env.VITE_GEMINI_API_KEY || ''
-      : '';
+    import.meta.env.DEV ? import.meta.env.VITE_GEMINI_API_KEY || '' : '';
 
   return parseApiKeyList([
     ...parseApiKeyList(explicitInput),

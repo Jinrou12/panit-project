@@ -1,17 +1,21 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { formatRiel, formatUsd, toKhmerDigits } from '../utils/khmerUtils';
 import { computeYearCardStats } from '../utils/yearDataManager';
 import LotusIcon from './LotusIcon';
 
 /**
  * Chronological Year Archive Portal (Opens when clicking the top-left Logo)
- * Displays all years side-by-side in order (2025 -> 2026 -> ...) + "+ បង្កើតឆ្នាំថ្មី"
+ * Displays all years side-by-side in order (2025 -> 2026 -> ...) + "+ បង្កើតឆ្នាំថ្មី" + Backup/Restore (.json)
  */
 export default function YearPortalView({
   multiYearState,
   onSelectYear,
   onCreateYear,
-  onClosePortal
+  onClosePortal,
+  onExportBackup,
+  onImportBackup,
+  storageSizeKb = 0,
+  canEditFullDocs = false
 }) {
   const yearsOrder = multiYearState.yearsOrder || ['2025', '2026'];
   const activeYear = multiYearState.activeYear || yearsOrder[yearsOrder.length - 1];
@@ -20,6 +24,22 @@ export default function YearPortalView({
 
   const [newYearInput, setNewYearInput] = useState(suggestedNextYear);
   const [errorMsg, setErrorMsg] = useState('');
+  const [pendingRestoreFile, setPendingRestoreFile] = useState(null);
+  const fileInputRef = useRef(null);
+
+  const handleRestoreFilePicked = (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setPendingRestoreFile(file);
+  };
+
+  const handleConfirmRestore = async () => {
+    if (!pendingRestoreFile || typeof onImportBackup !== 'function') return;
+    const file = pendingRestoreFile;
+    setPendingRestoreFile(null);
+    await onImportBackup(file);
+  };
 
   const handleCreateSubmit = (e) => {
     e.preventDefault();
@@ -67,6 +87,75 @@ export default function YearPortalView({
           ← ត្រឡប់ទៅផ្ទាំងការងារ (ឆ្នាំ {toKhmerDigits(activeYear)})
         </button>
       </div>
+
+      {/* Data Safety & Backup / Restore Strip (.json) — Admin & Owner ONLY */}
+      {canEditFullDocs && (onExportBackup || onImportBackup) && (
+        <div className="oa-backup-safety-bar oa-no-print" role="region" aria-label="បម្រុងទុក និងស្ដារទិន្នន័យ">
+          <div className="oa-backup-safety-info">
+            <strong>
+              💾 ការពារទិន្នន័យ ({toKhmerDigits(yearsOrder.length)} ឆ្នាំ
+              {storageSizeKb > 0 ? ` • ~${toKhmerDigits(storageSizeKb)} KB` : ''})
+            </strong>
+            <span>
+              គួរទាញយកឯកសារ Backup (.json) ទុកជាប្រចាំ ដើម្បីងាយផ្ទេររវាងទូរសព្ទ និងកុំព្យូទ័រ ឬការពារពេលប្ដូរឧបករណ៍។
+            </span>
+          </div>
+
+          <div className="oa-backup-safety-actions">
+            {onExportBackup && (
+              <button
+                type="button"
+                className="oa-backup-btn-primary"
+                onClick={onExportBackup}
+              >
+                💾 ទាញយក Backup (.json)
+              </button>
+            )}
+            {onImportBackup && (
+              <>
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept=".json,application/json"
+                  style={{ display: 'none' }}
+                  onChange={handleRestoreFilePicked}
+                />
+                <button
+                  type="button"
+                  className="oa-backup-btn-secondary"
+                  onClick={() => fileInputRef.current?.click()}
+                >
+                  📂 ស្ដារពី Backup (.json)
+                </button>
+              </>
+            )}
+          </div>
+
+          {pendingRestoreFile && (
+            <div className="oa-backup-confirm-strip">
+              <span>
+                បញ្ជាក់ស្ដារទិន្នន័យពីឯកសារ <strong>{pendingRestoreFile.name}</strong>? (ទិន្នន័យបច្ចុប្បន្ននឹងត្រូវជំនួស ប៉ុន្តែអាចចុច Undo បាន)
+              </span>
+              <div className="oa-backup-confirm-btns">
+                <button
+                  type="button"
+                  className="oa-backup-btn-primary"
+                  onClick={handleConfirmRestore}
+                >
+                  ✓ បញ្ជាក់ស្ដារ
+                </button>
+                <button
+                  type="button"
+                  className="oa-backup-btn-secondary"
+                  onClick={() => setPendingRestoreFile(null)}
+                >
+                  បោះបង់
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
 
       {/* Chronological Year Cards Grid (2025 -> 2026 -> ... -> + Create Year) */}
       <div className="oa-year-cards-grid">
@@ -181,42 +270,44 @@ export default function YearPortalView({
           );
         })}
 
-        {/* Create New Year Card */}
-        <article className="oa-year-card oa-year-card-create">
-          <div className="oa-year-create-inner">
-            <div className="oa-year-create-icon" aria-hidden="true">
-              +
-            </div>
-            <h3 className="oa-year-create-title">បង្កើតទិន្នន័យឆ្នាំថ្មី</h3>
-            <p className="oa-year-create-desc">
-              {Number(newYearInput || suggestedNextYear) >= 2027
-                ? `បង្កើត ១២ ខែថ្មីស្វ័យប្រវត្តិ ដោយចាប់ផ្ដើមសមតុល្យដើមគ្រាពី ០ ៛ / $0.00 (មិនបូកលុយសល់ពីឆ្នាំ ${toKhmerDigits(latestYear)} ឡើយ) និងរក្សាទិន្នន័យឆ្នាំចាស់ទាំងអស់ឱ្យនៅដដែល។`
-                : `បង្កើត ១២ ខែថ្មីស្វ័យប្រវត្តិ និងយោងសមតុល្យចុងក្រោយពីឆ្នាំ ${toKhmerDigits(latestYear)} មកដាក់ជាសមតុល្យដើមគ្រា ដោយរក្សាទិន្នន័យឆ្នាំចាស់ទាំងអស់ឱ្យនៅដដែល។`}
-            </p>
+        {/* Create New Year Card — Admin & Owner ONLY */}
+        {canEditFullDocs && (
+          <article className="oa-year-card oa-year-card-create">
+            <div className="oa-year-create-inner">
+              <div className="oa-year-create-icon" aria-hidden="true">
+                +
+              </div>
+              <h3 className="oa-year-create-title">បង្កើតទិន្នន័យឆ្នាំថ្មី</h3>
+              <p className="oa-year-create-desc">
+                {Number(newYearInput || suggestedNextYear) >= 2027
+                  ? `បង្កើត ១២ ខែថ្មីស្វ័យប្រវត្តិ ដោយចាប់ផ្ដើមសមតុល្យដើមគ្រាពី ០ ៛ / $0.00 (មិនបូកលុយសល់ពីឆ្នាំ ${toKhmerDigits(latestYear)} ឡើយ) និងរក្សាទិន្នន័យឆ្នាំចាស់ទាំងអស់ឱ្យនៅដដែល។`
+                  : `បង្កើត ១២ ខែថ្មីស្វ័យប្រវត្តិ និងយោងសមតុល្យចុងក្រោយពីឆ្នាំ ${toKhmerDigits(latestYear)} មកដាក់ជាសមតុល្យដើមគ្រា ដោយរក្សាទិន្នន័យឆ្នាំចាស់ទាំងអស់ឱ្យនៅដដែល។`}
+              </p>
 
-            <form onSubmit={handleCreateSubmit} className="oa-year-create-form">
-              <label className="oa-field-label" htmlFor="oa-new-year-input">
-                បញ្ចូលឆ្នាំថ្មី (គ.ស.)
-              </label>
-              <input
-                id="oa-new-year-input"
-                type="number"
-                min="2020"
-                max="2099"
-                value={newYearInput}
-                onChange={(e) => {
-                  setNewYearInput(e.target.value);
-                  setErrorMsg('');
-                }}
-                placeholder="ឧ. 2027"
-              />
-              {errorMsg && <div className="oa-year-error-text">{errorMsg}</div>}
-              <button type="submit" className="oa-btn-primary oa-year-enter-btn">
-                + បង្កើតឆ្នាំ {toKhmerDigits(newYearInput || suggestedNextYear)}
-              </button>
-            </form>
-          </div>
-        </article>
+              <form onSubmit={handleCreateSubmit} className="oa-year-create-form">
+                <label className="oa-field-label" htmlFor="oa-new-year-input">
+                  បញ្ចូលឆ្នាំថ្មី (គ.ស.)
+                </label>
+                <input
+                  id="oa-new-year-input"
+                  type="number"
+                  min="2020"
+                  max="2099"
+                  value={newYearInput}
+                  onChange={(e) => {
+                    setNewYearInput(e.target.value);
+                    setErrorMsg('');
+                  }}
+                  placeholder="ឧ. 2027"
+                />
+                {errorMsg && <div className="oa-year-error-text">{errorMsg}</div>}
+                <button type="submit" className="oa-btn-primary oa-year-enter-btn">
+                  + បង្កើតឆ្នាំ {toKhmerDigits(newYearInput || suggestedNextYear)}
+                </button>
+              </form>
+            </div>
+          </article>
+        )}
       </div>
     </section>
   );

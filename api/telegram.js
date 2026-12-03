@@ -413,8 +413,9 @@ export default async function handler(req, res) {
     }
 
     try {
+      // Negative offset (-60) guarantees Telegram ALWAYS returns the newest 60 updates even after 60+ messages in 24h
       const tgRes = await fetch(
-        `https://api.telegram.org/bot${encodeURIComponent(serverToken)}/getUpdates?limit=60&allowed_updates=${encodeURIComponent('["message"]')}`
+        `https://api.telegram.org/bot${encodeURIComponent(serverToken)}/getUpdates?offset=-60&limit=60&allowed_updates=${encodeURIComponent('["message"]')}`
       );
       const tgJson = await tgRes.json();
       if (!tgJson?.ok) {

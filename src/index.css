@@ -11121,4 +11121,1088 @@ body {
     background-color: #f3f4f6 !important;
     color: #000000 !important;
   }
+
+  #ocean-admin-app .oa-global-alerts-stack,
+  #ocean-admin-app .oa-backup-safety-bar {
+    display: none !important;
+  }
+}
+
+/* ==========================================================================
+   DATA SAFETY: STORAGE QUOTA ALERT BANNER & JSON BACKUP / RESTORE BAR (/mp)
+   Strictly scoped under #ocean-admin-app (Rule 8) with Light & Eye-Care parity
+   ========================================================================== */
+#ocean-admin-app .oa-global-alerts-stack {
+  max-width: 1280px;
+  margin: 8px auto 0;
+  padding: 0 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+#ocean-admin-app .oa-storage-alert-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 9px 12px;
+  border-radius: 12px;
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.45;
+  box-shadow: 0 3px 10px rgba(15, 23, 42, 0.08);
+}
+
+#ocean-admin-app .oa-storage-alert-banner.oa-alert-warning {
+  background: #fffbeb;
+  border: 1.25px solid #f59e0b;
+  color: #92400e;
+}
+
+#ocean-admin-app .oa-storage-alert-banner.oa-alert-error {
+  background: #fef2f2;
+  border: 1.25px solid #ef4444;
+  color: #991b1b;
+}
+
+#ocean-admin-app .oa-storage-alert-banner.oa-alert-success {
+  background: #ecfdf5;
+  border: 1.25px solid #10b981;
+  color: #065f46;
+}
+
+#ocean-admin-app.oa-theme-eyecare .oa-storage-alert-banner.oa-alert-warning {
+  background: #3d3320;
+  border-color: #d97706;
+  color: #fde68a;
+}
+
+#ocean-admin-app.oa-theme-eyecare .oa-storage-alert-banner.oa-alert-error {
+  background: #422229;
+  border-color: #e11d48;
+  color: #fecdd3;
+}
+
+#ocean-admin-app.oa-theme-eyecare .oa-storage-alert-banner.oa-alert-success {
+  background: #1d3933;
+  border-color: #10b981;
+  color: #a7f3d0;
+}
+
+#ocean-admin-app .oa-storage-alert-text {
+  flex: 1 1 220px;
+}
+
+#ocean-admin-app .oa-storage-alert-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+#ocean-admin-app .oa-storage-alert-btn {
+  border: 1px solid currentColor;
+  background: rgba(255, 255, 255, 0.72);
+  color: inherit;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  padding: 5px 10px;
+  border-radius: 8px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+#ocean-admin-app.oa-theme-eyecare .oa-storage-alert-btn {
+  background: rgba(15, 23, 42, 0.35);
+}
+
+#ocean-admin-app .oa-storage-alert-close {
+  border: none;
+  background: transparent;
+  color: inherit;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  cursor: pointer;
+  opacity: 0.8;
+}
+
+#ocean-admin-app .oa-storage-alert-close:hover {
+  opacity: 1;
+  background: rgba(0, 0, 0, 0.08);
+}
+
+/* Year Portal Backup / Restore Safety Strip */
+#ocean-admin-app .oa-backup-safety-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px 14px;
+  margin-top: 14px;
+  padding: 12px 16px;
+  border-radius: 14px;
+  background: var(--oa-bg-card);
+  border: 1.25px solid var(--oa-border);
+  box-shadow: var(--oa-shadow-card);
+}
+
+#ocean-admin-app.oa-theme-eyecare .oa-backup-safety-bar {
+  background: #2f3e52;
+  border-color: #465a73;
+}
+
+#ocean-admin-app .oa-backup-safety-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex: 1 1 260px;
+}
+
+#ocean-admin-app .oa-backup-safety-info strong {
+  font-size: 13.5px;
+  color: var(--oa-text-main);
+}
+
+#ocean-admin-app .oa-backup-safety-info span {
+  font-size: 12px;
+  color: var(--oa-text-secondary);
+  line-height: 1.45;
+}
+
+#ocean-admin-app .oa-backup-safety-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+#ocean-admin-app .oa-backup-btn-primary,
+#ocean-admin-app .oa-backup-btn-secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 8px 13px;
+  border-radius: 10px;
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.12s ease;
+}
+
+#ocean-admin-app .oa-backup-btn-primary {
+  background: #0d0a6e;
+  border: 1.25px solid #0d0a6e;
+  color: #ffffff;
+  box-shadow: 0 2px 8px rgba(13, 10, 110, 0.2);
+}
+
+#ocean-admin-app .oa-backup-btn-primary:hover {
+  background: #1a1696;
+}
+
+#ocean-admin-app .oa-backup-btn-secondary {
+  background: #f8fafc;
+  border: 1.25px solid #cbd5e1;
+  color: #1e293b;
+}
+
+#ocean-admin-app .oa-backup-btn-secondary:hover {
+  background: #f1efff;
+  border-color: #a5b4fc;
+}
+
+#ocean-admin-app.oa-theme-eyecare .oa-backup-btn-primary {
+  background: #3b5575;
+  border-color: #5b7ca3;
+  color: #f8fafc;
+}
+
+#ocean-admin-app.oa-theme-eyecare .oa-backup-btn-secondary {
+  background: #253243;
+  border-color: #4a607a;
+  color: #dbe7f5;
+}
+
+#ocean-admin-app .oa-backup-confirm-strip {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-top: 10px;
+  margin-top: 2px;
+  border-top: 1px dashed var(--oa-border);
+  font-size: 12.5px;
+  color: var(--oa-text-main);
+}
+
+#ocean-admin-app .oa-backup-confirm-btns {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+@media (max-width: 1080px) {
+  #ocean-admin-app .oa-global-alerts-stack {
+    padding: 0 8px;
+    margin-top: 6px;
+  }
+
+  #ocean-admin-app .oa-storage-alert-banner {
+    padding: 8px 10px;
+    font-size: 11.5px;
+  }
+
+  #ocean-admin-app .oa-backup-safety-bar {
+    padding: 10px 12px;
+    gap: 8px;
+  }
+
+  #ocean-admin-app .oa-backup-safety-actions {
+    width: 100%;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+  }
+
+  #ocean-admin-app .oa-backup-btn-primary,
+  #ocean-admin-app .oa-backup-btn-secondary {
+    padding: 7.5px 8px;
+    font-size: 11.2px;
+    width: 100%;
+  }
+}
+
+/* ==========================================================================
+   4-TIER RBAC AUTH, TEAM MANAGEMENT & STEALTH OWNER TELEMETRY MODALS (/mp)
+   Strictly scoped under #ocean-admin-app (Rule 8), Light + Eye-Care parity
+   ========================================================================== */
+#ocean-admin-app.oa-role-viewer .oa-row-delete-btn,
+#ocean-admin-app.oa-role-assistant .oa-row-delete-btn,
+#ocean-admin-app.oa-role-viewer .oa-cer-transfer-btn {
+  display: none !important;
+}
+
+#ocean-admin-app .oa-util-login-btn {
+  background: rgba(255, 255, 255, 0.18);
+  border-color: rgba(255, 255, 255, 0.36);
+  color: #ffffff;
+  font-weight: 700;
+}
+
+#ocean-admin-app .oa-util-login-btn:hover {
+  background: rgba(255, 255, 255, 0.28);
+}
+
+#ocean-admin-app .oa-util-auth-btn {
+  background: rgba(16, 185, 129, 0.22);
+  border-color: rgba(110, 231, 183, 0.45);
+  color: #ecfdf5;
+  font-weight: 700;
+}
+
+#ocean-admin-app .oa-util-owner-btn {
+  background: rgba(245, 158, 11, 0.24);
+  border-color: rgba(252, 211, 77, 0.5);
+  color: #fef3c7;
+  font-weight: 700;
+}
+
+#ocean-admin-app .oa-m-auth-active {
+  background: rgba(16, 185, 129, 0.28) !important;
+  border-color: rgba(110, 231, 183, 0.5) !important;
+  color: #ecfdf5 !important;
+}
+
+#ocean-admin-app .oa-m-owner-btn {
+  background: rgba(245, 158, 11, 0.26) !important;
+  border-color: rgba(252, 211, 77, 0.52) !important;
+  color: #fef3c7 !important;
+}
+
+#ocean-admin-app .oa-auth-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 9500;
+  background: rgba(15, 23, 42, 0.62);
+  backdrop-filter: blur(4px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 14px;
+}
+
+#ocean-admin-app .oa-auth-modal {
+  width: 100%;
+  max-width: 420px;
+  max-height: 90vh;
+  background: var(--oa-bg-card);
+  color: var(--oa-text-main);
+  border: 1px solid var(--oa-border);
+  border-radius: 18px;
+  box-shadow: 0 22px 54px rgba(7, 4, 77, 0.34);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+#ocean-admin-app .oa-auth-modal.oa-auth-panel-wide {
+  max-width: 620px;
+}
+
+#ocean-admin-app.oa-theme-eyecare .oa-auth-modal {
+  background: #2f3e52;
+  border-color: #465a73;
+  color: #e2ecf8;
+}
+
+#ocean-admin-app .oa-auth-modal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 14px 16px;
+  background: var(--oa-banner-grad);
+  color: #ffffff;
+}
+
+#ocean-admin-app .oa-auth-modal-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+#ocean-admin-app .oa-auth-modal-icon {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.16);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+#ocean-admin-app .oa-auth-modal-head h3 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+#ocean-admin-app .oa-auth-modal-head p {
+  margin: 2px 0 0;
+  font-size: 11.5px;
+  opacity: 0.85;
+}
+
+#ocean-admin-app .oa-auth-role-chip {
+  font-size: 11px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.18);
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  font-weight: 700;
+}
+
+#ocean-admin-app .oa-auth-close-btn {
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  background: rgba(255, 255, 255, 0.12);
+  color: #ffffff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+#ocean-admin-app .oa-auth-close-btn:hover {
+  background: rgba(255, 255, 255, 0.24);
+}
+
+#ocean-admin-app .oa-auth-tabs {
+  display: flex;
+  gap: 6px;
+  padding: 10px 14px 0;
+  border-bottom: 1px solid var(--oa-border);
+}
+
+#ocean-admin-app .oa-auth-tab-btn {
+  flex: 1 1 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 9px 10px;
+  border: none;
+  border-bottom: 2.5px solid transparent;
+  background: transparent;
+  color: var(--oa-text-secondary);
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+#ocean-admin-app .oa-auth-tab-btn.oa-is-active {
+  color: #0d0a6e;
+  border-bottom-color: #0d0a6e;
+}
+
+#ocean-admin-app.oa-theme-eyecare .oa-auth-tab-btn {
+  color: #a8bbd3;
+}
+
+#ocean-admin-app.oa-theme-eyecare .oa-auth-tab-btn.oa-is-active {
+  color: #ffffff;
+  border-bottom-color: #93c5fd;
+}
+
+#ocean-admin-app .oa-auth-tab-btn.oa-auth-tab-owner.oa-is-active {
+  color: #b45309;
+  border-bottom-color: #d97706;
+}
+
+#ocean-admin-app.oa-theme-eyecare .oa-auth-tab-btn.oa-auth-tab-owner.oa-is-active {
+  color: #fde68a;
+  border-bottom-color: #fbbf24;
+}
+
+#ocean-admin-app .oa-auth-modal-body {
+  padding: 14px 16px 18px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+#ocean-admin-app .oa-auth-section {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+#ocean-admin-app .oa-auth-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px;
+}
+
+#ocean-admin-app .oa-auth-form.oa-auth-subbox {
+  padding: 12px 14px;
+}
+
+#ocean-admin-app .oa-auth-subbox {
+  background: var(--oa-bg-card-subtle);
+  border: 1px solid var(--oa-border);
+  border-radius: 12px;
+  padding: 12px 14px;
+}
+
+#ocean-admin-app.oa-theme-eyecare .oa-auth-subbox {
+  background: #253243;
+  border-color: #445770;
+}
+
+#ocean-admin-app .oa-auth-subbox-title {
+  margin: 0 0 8px;
+  font-size: 13px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--oa-text-main);
+}
+
+#ocean-admin-app .oa-auth-perm-card {
+  background: #eef2ff;
+  border: 1px solid #c7d2fe;
+  border-radius: 12px;
+  padding: 10px 12px;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: #1e1b4b;
+}
+
+#ocean-admin-app .oa-auth-perm-card p {
+  margin: 3px 0 0;
+}
+
+#ocean-admin-app.oa-theme-eyecare .oa-auth-perm-card {
+  background: #253243;
+  border-color: #4a607a;
+  color: #dbe7f5;
+}
+
+#ocean-admin-app .oa-auth-grid-2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 9px;
+}
+
+#ocean-admin-app .oa-auth-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+#ocean-admin-app .oa-auth-field label {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--oa-text-secondary);
+}
+
+#ocean-admin-app .oa-auth-field input,
+#ocean-admin-app .oa-auth-field select {
+  width: 100%;
+  box-sizing: border-box;
+  height: 36px;
+  padding: 0 11px;
+  border-radius: 9px;
+  border: 1.25px solid var(--oa-border);
+  background: var(--oa-bg-card);
+  color: var(--oa-text-main);
+  font-family: inherit;
+  font-size: 13px;
+}
+
+#ocean-admin-app.oa-theme-eyecare .oa-auth-field input,
+#ocean-admin-app.oa-theme-eyecare .oa-auth-field select {
+  background: #1f2b3a;
+  border-color: #465a73;
+  color: #f1f5f9;
+}
+
+#ocean-admin-app .oa-auth-pw-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+#ocean-admin-app .oa-auth-pw-wrap input {
+  padding-right: 38px;
+}
+
+#ocean-admin-app .oa-auth-pw-toggle {
+  position: absolute;
+  right: 6px;
+  width: 28px;
+  height: 28px;
+  border: none;
+  background: transparent;
+  color: var(--oa-text-secondary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+#ocean-admin-app .oa-auth-submit-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  height: 38px;
+  padding: 0 16px;
+  border-radius: 10px;
+  border: none;
+  background: #0d0a6e;
+  color: #ffffff;
+  font-family: inherit;
+  font-size: 13.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+#ocean-admin-app .oa-auth-submit-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+#ocean-admin-app.oa-theme-eyecare .oa-auth-submit-btn {
+  background: #3b5575;
+  color: #f8fafc;
+}
+
+#ocean-admin-app .oa-auth-logout-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  height: 38px;
+  border-radius: 10px;
+  border: 1.25px solid #fecaca;
+  background: #fef2f2;
+  color: #b91c1c;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+#ocean-admin-app.oa-theme-eyecare .oa-auth-logout-btn {
+  background: #422229;
+  border-color: #7f1d1d;
+  color: #fecdd3;
+}
+
+#ocean-admin-app .oa-auth-alert {
+  padding: 8px 11px;
+  border-radius: 9px;
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+#ocean-admin-app .oa-auth-alert.oa-is-error {
+  background: #fef2f2;
+  border: 1px solid #fca5a5;
+  color: #b91c1c;
+}
+
+#ocean-admin-app .oa-auth-alert.oa-is-ok {
+  background: #ecfdf5;
+  border: 1px solid #6ee7b7;
+  color: #065f46;
+}
+
+#ocean-admin-app.oa-theme-eyecare .oa-auth-alert.oa-is-error {
+  background: #422229;
+  border-color: #e11d48;
+  color: #fecdd3;
+}
+
+#ocean-admin-app.oa-theme-eyecare .oa-auth-alert.oa-is-ok {
+  background: #1d3933;
+  border-color: #10b981;
+  color: #a7f3d0;
+}
+
+#ocean-admin-app .oa-auth-team-summary,
+#ocean-admin-app .oa-auth-owner-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 12.5px;
+}
+
+#ocean-admin-app .oa-auth-owner-note {
+  font-weight: 700;
+  color: #b45309;
+  font-size: 12px;
+}
+
+#ocean-admin-app.oa-theme-eyecare .oa-auth-owner-note {
+  color: #fde68a;
+}
+
+#ocean-admin-app .oa-auth-mini-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--oa-border);
+  background: var(--oa-bg-card);
+  color: var(--oa-text-main);
+  font-family: inherit;
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+#ocean-admin-app .oa-auth-member-list {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+#ocean-admin-app .oa-auth-member-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 9px 11px;
+  border-radius: 10px;
+  border: 1px solid var(--oa-border);
+  background: var(--oa-bg-card);
+}
+
+#ocean-admin-app.oa-theme-eyecare .oa-auth-member-row {
+  background: #253243;
+  border-color: #445770;
+}
+
+#ocean-admin-app .oa-auth-member-top {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  font-size: 13px;
+}
+
+#ocean-admin-app .oa-auth-member-meta {
+  font-size: 11.5px;
+  color: var(--oa-text-secondary);
+  margin-top: 2px;
+}
+
+#ocean-admin-app .oa-auth-member-badge {
+  font-size: 10.5px;
+  font-weight: 700;
+  padding: 1.5px 7px;
+  border-radius: 999px;
+}
+
+#ocean-admin-app .oa-auth-member-badge.oa-role-admin {
+  background: #e0e7ff;
+  color: #3730a3;
+}
+
+#ocean-admin-app .oa-auth-member-badge.oa-role-assistant {
+  background: #dcfce7;
+  color: #166534;
+}
+
+#ocean-admin-app .oa-auth-member-badge.oa-role-owner {
+  background: #fef3c7;
+  color: #92400e;
+}
+
+#ocean-admin-app .oa-auth-me-tag {
+  font-size: 10px;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: #0d0a6e;
+  color: #ffffff;
+}
+
+#ocean-admin-app .oa-auth-del-btn {
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  border: 1px solid #fecaca;
+  background: #fef2f2;
+  color: #b91c1c;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+#ocean-admin-app .oa-auth-confirm-del {
+  display: inline-flex;
+  gap: 4px;
+}
+
+#ocean-admin-app .oa-auth-del-yes {
+  padding: 4px 8px;
+  border-radius: 7px;
+  border: none;
+  background: #dc2626;
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+#ocean-admin-app .oa-auth-del-no {
+  padding: 4px 8px;
+  border-radius: 7px;
+  border: 1px solid var(--oa-border);
+  background: var(--oa-bg-card);
+  color: var(--oa-text-main);
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+#ocean-admin-app .oa-auth-protected-tag {
+  font-size: 11px;
+  color: var(--oa-text-secondary);
+  white-space: nowrap;
+}
+
+#ocean-admin-app .oa-owner-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+#ocean-admin-app .oa-owner-kpi {
+  background: var(--oa-bg-card-subtle);
+  border: 1px solid var(--oa-border);
+  border-radius: 11px;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+#ocean-admin-app.oa-theme-eyecare .oa-owner-kpi {
+  background: #253243;
+  border-color: #445770;
+}
+
+#ocean-admin-app .oa-owner-kpi span {
+  font-size: 11.5px;
+  color: var(--oa-text-secondary);
+  font-weight: 600;
+}
+
+#ocean-admin-app .oa-owner-kpi strong {
+  font-size: 18px;
+  color: var(--oa-text-main);
+}
+
+#ocean-admin-app .oa-owner-kpi small {
+  font-size: 11px;
+  color: var(--oa-text-secondary);
+}
+
+#ocean-admin-app .oa-owner-mini-list,
+#ocean-admin-app .oa-owner-log-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 220px;
+  overflow-y: auto;
+}
+
+#ocean-admin-app .oa-owner-mini-row,
+#ocean-admin-app .oa-owner-log-row {
+  padding: 7px 9px;
+  border-radius: 8px;
+  border: 1px solid var(--oa-border);
+  background: var(--oa-bg-card);
+  font-size: 12px;
+}
+
+#ocean-admin-app.oa-theme-eyecare .oa-owner-mini-row,
+#ocean-admin-app.oa-theme-eyecare .oa-owner-log-row {
+  background: #1f2b3a;
+  border-color: #3d4f66;
+}
+
+#ocean-admin-app .oa-owner-log-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+#ocean-admin-app .oa-owner-log-act {
+  font-weight: 600;
+}
+
+#ocean-admin-app .oa-owner-log-detail {
+  margin-top: 3px;
+  font-size: 11.5px;
+  color: var(--oa-text-secondary);
+}
+
+#ocean-admin-app .oa-owner-time {
+  font-size: 11px;
+  color: var(--oa-text-secondary);
+  margin-left: auto;
+}
+
+#ocean-admin-app .oa-auth-empty {
+  text-align: center;
+  padding: 16px;
+  font-size: 12.5px;
+  color: var(--oa-text-secondary);
+}
+
+@media (max-width: 640px) {
+  #ocean-admin-app .oa-auth-grid-2 {
+    grid-template-columns: 1fr;
+  }
+
+  #ocean-admin-app .oa-auth-modal {
+    border-radius: 15px;
+  }
+}
+
+/* ==========================================================================
+   DUPLICATE SCAN & A4 TABLE SCREEN-ONLY RED ALERT SYSTEM (/mp)
+   - Scan Preview: Bright Red Card + Banner + 1-Click Remove Duplicates
+   - A4 Paper Table: Soft Red Tint + Pill on Screen ONLY (100% pure B&W on PDF/Print)
+   ========================================================================== */
+#ocean-admin-app .oa-dup-scan-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 9px 11px;
+  margin-bottom: 8px;
+  border-radius: 11px;
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+#ocean-admin-app .oa-dup-scan-banner.oa-dup-is-exact {
+  background: #fef2f2;
+  border: 1.5px solid #dc2626;
+  color: #991b1b;
+  box-shadow: 0 3px 10px rgba(220, 38, 38, 0.14);
+}
+
+#ocean-admin-app .oa-dup-scan-banner.oa-dup-is-warn {
+  background: #fffbeb;
+  border: 1.5px solid #f59e0b;
+  color: #92400e;
+}
+
+#ocean-admin-app.oa-theme-eyecare .oa-dup-scan-banner.oa-dup-is-exact {
+  background: #451d24;
+  border-color: #f87171;
+  color: #fecdd3;
+}
+
+#ocean-admin-app.oa-theme-eyecare .oa-dup-scan-banner.oa-dup-is-warn {
+  background: #3d311a;
+  border-color: #fbbf24;
+  color: #fde68a;
+}
+
+#ocean-admin-app .oa-dup-scan-banner-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex: 1 1 200px;
+}
+
+#ocean-admin-app .oa-dup-scan-banner-text strong {
+  font-size: 12.5px;
+}
+
+#ocean-admin-app .oa-dup-remove-all-btn {
+  border: none;
+  border-radius: 8px;
+  background: #dc2626;
+  color: #ffffff;
+  font-family: inherit;
+  font-size: 11.5px;
+  font-weight: 700;
+  padding: 6px 11px;
+  cursor: pointer;
+  white-space: nowrap;
+  box-shadow: 0 2px 6px rgba(220, 38, 38, 0.25);
+}
+
+#ocean-admin-app .oa-dup-remove-all-btn:hover {
+  background: #b91c1c;
+}
+
+#ocean-admin-app .oa-qc-preview-card.oa-qc-card-dup {
+  border: 2px solid #dc2626 !important;
+  background: #fef2f2 !important;
+  box-shadow: 0 3px 12px rgba(220, 38, 38, 0.16) !important;
+}
+
+#ocean-admin-app.oa-theme-eyecare .oa-qc-preview-card.oa-qc-card-dup {
+  border-color: #f87171 !important;
+  background: #3d1e25 !important;
+}
+
+#ocean-admin-app .oa-qc-preview-card.oa-qc-card-dup-warn {
+  border: 1.75px solid #f59e0b !important;
+  background: #fffbeb !important;
+}
+
+#ocean-admin-app.oa-theme-eyecare .oa-qc-preview-card.oa-qc-card-dup-warn {
+  border-color: #fbbf24 !important;
+  background: #382d1a !important;
+}
+
+#ocean-admin-app .oa-dup-card-badge {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  margin-bottom: 6px;
+  padding: 4px 8px;
+  border-radius: 7px;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.35;
+}
+
+#ocean-admin-app .oa-dup-card-badge.oa-is-exact {
+  background: #dc2626;
+  color: #ffffff;
+}
+
+#ocean-admin-app .oa-dup-card-badge.oa-is-warn {
+  background: #fef3c7;
+  border: 1px solid #f59e0b;
+  color: #92400e;
+}
+
+#ocean-admin-app.oa-theme-eyecare .oa-dup-card-badge.oa-is-warn {
+  background: #4a3a1b;
+  border-color: #fbbf24;
+  color: #fde68a;
+}
+
+/* Screen-Only Red Highlight on A4 Ceremony Tables (Stripped 100% in .oa-export-bw & @media print) */
+#ocean-admin-app .admin-a4-page-sheet:not(.oa-export-bw) tr.oa-donor-dup-row td {
+  background-color: #fef2f2 !important;
+}
+
+#ocean-admin-app .admin-a4-page-sheet:not(.oa-export-bw) tr.oa-donor-dup-row td:first-child {
+  box-shadow: inset 3.5px 0 0 #dc2626;
+  color: #b91c1c !important;
+  font-weight: 800;
+}
+
+#ocean-admin-app .oa-dup-row-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  margin-left: 6px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: #dc2626;
+  color: #ffffff !important;
+  font-family: 'Kantumruy Pro', 'Khmer OS Siemreap', sans-serif;
+  font-size: 9.5px;
+  font-weight: 700;
+  line-height: 1.3;
+  vertical-align: middle;
+  white-space: nowrap;
+}
+
+@media print {
+  #ocean-admin-app .admin-a4-page-sheet tr.oa-donor-dup-row td {
+    background-color: #ffffff !important;
+    box-shadow: none !important;
+    color: #000000 !important;
+  }
+
+  #ocean-admin-app .oa-dup-row-badge {
+    display: none !important;
+  }
 }

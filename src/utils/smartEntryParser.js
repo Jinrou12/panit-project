@@ -282,6 +282,179 @@ export function isDuplicateOfExistingEntry(item, existingEntries = []) {
   });
 }
 
+/**
+ * Normalize Khmer donor name for reliable duplicate matching across multi-person scans
+ * (strips zero-width spaces, extra spaces, dots, parentheses, dashes, and NBSP).
+ */
+export function normalizeKhmerDuplicateName(raw = '') {
+  return String(raw || '')
+    .normalize('NFC')
+    .toLowerCase()
+    .replace(/[\u200b\u200c\u200d\u00a0\s().,:;'"\-–—។៕]+/g, '')
+    .trim();
+}
+
+export function extractDonorMoneyTotals(donor = {}) {
+  const riel = Math.round(
+    (Number(donor.amountRiel) || 0) +
+      (Number(donor.cashRiel) || 0) +
+      (Number(donor.qrRiel) || 0) +
+      (Number(donor.riel) || 0)
+  );
+  const usd = Number(
+    (
+      (Number(donor.amountUsd) || 0) +
+      (Number(donor.cashUsd) || 0) +
+      (Number(donor.qrUsd) || 0) +
+      (Number(donor.usd) || 0)
+    ).toFixed(2)
+  );
+  return { riel, usd };
+}
+
+/**
+ * Detect whether a scanned/preview donor duplicates:
+ *  1) an existing donor already saved in the ceremony (including teammates' Cloud synced entries), OR
+ *  2) an earlier donor card inside the same scan batch.
+ * Returns null OR { level: 'exact' | 'name_only', source: 'existing' | 'batch', rowNumber, bucketLabel, matchedRiel, matchedUsd }
+ */
+export function checkDonorDuplicateStatus(candidate = {}, existingDonors = [], batchBefore = []) {
+  const candKey = normalizeKhmerDuplicateName(candidate.name || '');
+  if (!candKey || candKey.length < 2) return null;
+  const candMoney = extractDonorMoneyTotals(candidate);
+
+  let nameOnlyMatch = null;
+
+  // 1. Check against existing saved donors first
+  for (let i = 0; i < existingDonors.length; i += 1) {
+    const ex = existingDonors[i];
+    if (!ex) continue;
+    const exKey = normalizeKhmerDuplicateName(ex.name || '');
+    if (!exKey || exKey !== candKey) continue;
+
+    const exMoney = extractDonorMoneyTotals(ex);
+    const sameMoney = exMoney.riel === candMoney.riel && exMoney.usd === candMoney.usd;
+    const rowNumber = Number(ex.rowNumber) || i + 1;
+    const bucketLabel = ex.bucketLabel || '';
+
+    if (sameMoney) {
+      return {
+        level: 'exact',
+        source: 'existing',
+        rowNumber,
+        bucketLabel,
+        matchedName: ex.name || '',
+        matchedRiel: exMoney.riel,
+        matchedUsd: exMoney.usd
+      };
+    }
+    if (!nameOnlyMatch) {
+      nameOnlyMatch = {
+        level: 'name_only',
+        source: 'existing',
+        rowNumber,
+        bucketLabel,
+        matchedName: ex.name || '',
+        matchedRiel: exMoney.riel,
+        matchedUsd: exMoney.usd
+      };
+    }
+  }
+
+  // 2. Check against earlier items in the same scan batch
+  for (let i = 0; i < batchBefore.length; i += 1) {
+    const prev = batchBefore[i];
+    if (!prev) continue;
+    const prevKey = normalizeKhmerDuplicateName(prev.name || '');
+    if (!prevKey || prevKey !== candKey) continue;
+
+    const prevMoney = extractDonorMoneyTotals(prev);
+    const sameMoney = prevMoney.riel === candMoney.riel && prevMoney.usd === candMoney.usd;
+    if (sameMoney) {
+      return {
+        level: 'exact',
+        source: 'batch',
+        rowNumber: i + 1,
+        bucketLabel: '',
+        matchedName: prev.name || '',
+        matchedRiel: prevMoney.riel,
+        matchedUsd: prevMoney.usd
+      };
+    }
+    if (!nameOnlyMatch) {
+      nameOnlyMatch = {
+        level: 'name_only',
+        source: 'batch',
+        rowNumber: i + 1,
+        bucketLabel: '',
+        matchedName: prev.name || '',
+        matchedRiel: prevMoney.riel,
+        matchedUsd: prevMoney.usd
+      };
+    }
+  }
+
+  return nameOnlyMatch;
+}
+
+/**
+ * Find all donor IDs that have an exact duplicate (same normalized name AND same Riel/USD amount)
+ * inside a single A4 ceremony donor table so duplicate rows highlight red on screen immediately.
+ */
+export function findDuplicateDonorIdsInList(donorsList = []) {
+  const groups = new Map();
+  (donorsList || []).forEach((d) => {
+    if (!d || d.id === undefined || d.id === null) return;
+    const keyName = normalizeKhmerDuplicateName(d.name || '');
+    if (!keyName || keyName.length < 2) return;
+    const { riel, usd } = extractDonorMoneyTotals(d);
+    const sig = `${keyName}::${riel}::${usd}`;
+    if (!groups.has(sig)) groups.set(sig, []);
+    groups.get(sig).push(d.id);
+  });
+
+  const dupIds = new Set();
+  groups.forEach((ids) => {
+    if (ids.length >= 2) {
+      ids.forEach((id) => dupIds.add(id));
+    }
+  });
+  return dupIds;
+}
+
+/**
+ * Check if a scanned budget receipt duplicates either an existing entry in the month OR an earlier
+ * card inside the current scan batch.
+ */
+export function checkReceiptDuplicateStatus(item, existingEntries = [], batchBefore = []) {
+  if (isDuplicateOfExistingEntry(item, existingEntries)) {
+    return { level: 'exact', source: 'existing' };
+  }
+  const riel = Math.round(Number(item?.riel) || 0);
+  const usd = Number((Number(item?.usd) || 0).toFixed(2));
+  if (riel === 0 && usd === 0) return null;
+
+  const normalizeKey = (str) =>
+    splitDescriptionAndPerson(str || '')
+      .baseDesc.toLowerCase()
+      .replace(/[\u200b\s().,:;]+/g, '');
+  const candKey = normalizeKey(item?.description || '');
+  if (!candKey) return null;
+
+  for (let i = 0; i < batchBefore.length; i += 1) {
+    const prev = batchBefore[i];
+    if (!prev || prev.type !== item.type) continue;
+    const pRiel = Math.round(Number(prev.riel) || 0);
+    const pUsd = Number((Number(prev.usd) || 0).toFixed(2));
+    if (pRiel !== riel || pUsd !== usd) continue;
+    const prevKey = normalizeKey(prev.description || '');
+    if (prevKey && (prevKey === candKey || prevKey.includes(candKey) || candKey.includes(prevKey))) {
+      return { level: 'exact', source: 'batch', rowNumber: i + 1 };
+    }
+  }
+  return null;
+}
+
 // Spoken Khmer number words -> multiplier value
 const KHMER_UNIT_WORDS = [
   { word: 'លាន', value: 1000000 },

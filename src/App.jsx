@@ -1,17 +1,21 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  Activity,
   BarChart3,
   Download,
   FilePlus2,
   FileText,
+  KeyRound,
   Lock,
   LockOpen,
   Moon,
   Plus,
   Redo2,
   ScanLine,
+  Shield,
   Sun,
   Undo2,
+  UserCheck,
   Wallet,
   X
 } from 'lucide-react';
@@ -23,6 +27,17 @@ import { CeremonyEditorModal } from './components/CeremonyMenuDropdown';
 import OverallStatisticsView from './components/OverallStatisticsView';
 import YearPortalView from './components/YearPortalView';
 import LotusIcon from './components/LotusIcon';
+import { AccountTeamModal, LoginModal } from './components/AuthTeamModals';
+import { AuthRoleContext } from './utils/AuthRoleContext';
+import {
+  clearAuthSession,
+  fetchCloudState,
+  getRoleCapabilities,
+  getSavedAuthSession,
+  pushCloudState,
+  sendVisitorBeacon,
+  verifyAuthSession
+} from './utils/authSyncService';
 
 /** Crisp hand-writing pen icon for Mobile letter form editor (រូបដៃកំពុងសរសេរ) */
 function WritingHandIcon({ size = 22 }) {
@@ -124,6 +139,22 @@ export default function App() {
   const [showQuickCapture, setShowQuickCapture] = useState(false);
   const [ceremonyModalState, setCeremonyModalState] = useState(null); // null | { mode: 'create' } | { mode: 'edit', ceremony }
 
+  // 4-Tier RBAC Authentication State (Stealth Owner | Admin #1/#2 | Assistant | Viewer)
+  const [authUser, setAuthUser] = useState(() => getSavedAuthSession()?.user || null);
+  const [showLoginModal, setShowLoginModal] = useState(false);
+  const [accountModalState, setAccountModalState] = useState({ open: false, tab: 'account' });
+  const [cloudSyncStatus, setCloudSyncStatus] = useState('');
+  const authUserRef = useRef(authUser);
+  authUserRef.current = authUser;
+  const cloudSyncTimerRef = useRef(null);
+  const lastRemoteUpdatedAtRef = useRef('');
+
+  const capabilities = useMemo(() => getRoleCapabilities(authUser), [authUser]);
+  const authContextValue = useMemo(
+    () => ({ authUser, capabilities }),
+    [authUser, capabilities]
+  );
+
   // Reactive viewport breakpoint (PC: Double-Click inline edit | Mobile: Tap inline edit)
   const [isMobile, setIsMobile] = useState(() =>
     typeof window !== 'undefined' ? window.innerWidth <= 1080 : false
@@ -210,6 +241,63 @@ export default function App() {
   const isHydratedRef = useRef(false);
   const isRemoteUpdateRef = useRef(false);
   const mobileCenterActionRef = useRef(null);
+  const backupToastTimerRef = useRef(null);
+
+  const [storageAlert, setStorageAlert] = useState(null); // null | { level: 'warning' | 'error', sizeKb, message }
+  const [storageSizeKb, setStorageSizeKb] = useState(0);
+  const [backupToast, setBackupToast] = useState(null); // null | { type: 'success' | 'error', message }
+
+  const showBackupToast = (type, message) => {
+    setBackupToast({ type, message });
+    if (backupToastTimerRef.current) {
+      window.clearTimeout(backupToastTimerRef.current);
+    }
+    backupToastTimerRef.current = window.setTimeout(() => {
+      setBackupToast(null);
+      backupToastTimerRef.current = null;
+    }, 6500);
+  };
+
+  useEffect(() => {
+    return () => {
+      if (backupToastTimerRef.current) {
+        window.clearTimeout(backupToastTimerRef.current);
+      }
+    };
+  }, []);
+
+  const persistAppStateSafely = (stateObj) => {
+    try {
+      const serialized = JSON.stringify(stateObj);
+      const kb = Math.max(1, Math.round(serialized.length / 1024));
+      setStorageSizeKb(kb);
+      localStorage.setItem(STORAGE_KEY, serialized);
+      if (serialized.length >= 3800000) {
+        const mbLabel = (serialized.length / (1024 * 1024)).toFixed(2);
+        setStorageAlert({
+          level: 'warning',
+          sizeKb: kb,
+          message: `ទំហំទិន្នន័យជិតពេញដែនកំណត់ Browser (${mbLabel} MB / 5 MB) — សូមទាញយកឯកសារ Backup (.json) ទុកជាប្រចាំ!`
+        });
+      } else {
+        setStorageAlert((prev) => (prev ? null : prev));
+      }
+      return true;
+    } catch (err) {
+      const isQuota =
+        err?.name === 'QuotaExceededError' ||
+        err?.code === 22 ||
+        err?.code === 1014;
+      setStorageAlert({
+        level: 'error',
+        sizeKb: storageSizeKb,
+        message: isQuota
+          ? '⚠️ អង្គចងចាំ Browser ពេញហើយ — ការកែប្រែចុងក្រោយមិនអាចរក្សាទុកស្វ័យប្រវត្តិបានទេ! សូមចុច «ទាញយក Backup (.json)» ភ្លាម!'
+          : '⚠️ Browser កំពុងបិទការរក្សាទុកទិន្នន័យ (Private Mode ឬ Storage Blocked) — សូមទាញយក Backup (.json) ដើម្បីកុំឱ្យបាត់ទិន្នន័យ!'
+      });
+      return false;
+    }
+  };
 
   const [appState, setAppState] = useState(() => {
     try {
@@ -233,17 +321,119 @@ export default function App() {
   const appStateRef = useRef(appState);
   appStateRef.current = appState;
 
+  const scheduleCloudPush = (nextState, summaryNote = '') => {
+    const activeUser = authUserRef.current;
+    if (!activeUser || !['owner', 'admin', 'assistant'].includes(activeUser.role)) return;
+    if (cloudSyncTimerRef.current) {
+      window.clearTimeout(cloudSyncTimerRef.current);
+    }
+    cloudSyncTimerRef.current = window.setTimeout(async () => {
+      cloudSyncTimerRef.current = null;
+      const res = await pushCloudState(nextState, summaryNote);
+      if (res?.ok) {
+        if (res.updatedAt) lastRemoteUpdatedAtRef.current = res.updatedAt;
+        setCloudSyncStatus('☁️ Cloud Synced');
+        if (res.mergedState && authUserRef.current?.role === 'assistant') {
+          isRemoteUpdateRef.current = true;
+          const norm = ensureMultiYearState(res.mergedState);
+          appStateRef.current = norm;
+          setAppState(norm);
+          window.setTimeout(() => {
+            isRemoteUpdateRef.current = false;
+          }, 80);
+        }
+      }
+    }, 900);
+  };
+
   useEffect(() => {
     isHydratedRef.current = true;
+    try {
+      const len = JSON.stringify(appStateRef.current).length;
+      setStorageSizeKb(Math.max(1, Math.round(len / 1024)));
+    } catch {
+      // ignore
+    }
+
+    // 1. Verify live session token & record anonymous visitor beacon
+    let cancelled = false;
+    (async () => {
+      const authRes = await verifyAuthSession();
+      if (!cancelled && !authRes.offline && !authRes.unavailable) {
+        setAuthUser(authRes.authenticated ? authRes.user : null);
+        if (authRes.storageMode === 'supabase') {
+          setCloudSyncStatus('☁️ Supabase Cloud');
+        } else if (authRes.storageMode === 'local_dev_file') {
+          setCloudSyncStatus('💻 Local Test DB');
+        }
+      }
+
+      // Send visitor beacon once per browser session (skip stealth owner's own browsing if logged in as owner)
+      if (!cancelled && authRes?.user?.role !== 'owner') {
+        sendVisitorBeacon(window.innerWidth <= 1080);
+      }
+
+      // 2. Pull authoritative Cloud state (Rule 17 Anti-Echo & updatedAt comparison)
+      const syncRes = await fetchCloudState();
+      if (cancelled || !syncRes?.ok) return;
+      if (syncRes.snapshot?.state) {
+        const remoteTs = Date.parse(syncRes.snapshot.updatedAt || syncRes.snapshot.state.updatedAt || '') || 0;
+        const localTs = Date.parse(appStateRef.current?.updatedAt || '') || 0;
+        lastRemoteUpdatedAtRef.current = syncRes.snapshot.updatedAt || '';
+        if (remoteTs >= localTs || !appStateRef.current?.updatedAt) {
+          isRemoteUpdateRef.current = true;
+          const normalized = ensureMultiYearState(syncRes.snapshot.state);
+          appStateRef.current = normalized;
+          persistAppStateSafely(normalized);
+          setAppState(normalized);
+          window.setTimeout(() => {
+            isRemoteUpdateRef.current = false;
+          }, 80);
+        }
+      } else if (syncRes.cloudConfigured && authRes?.authenticated && ['owner', 'admin'].includes(authRes.user?.role)) {
+        // First-time Cloud DB initialization by Admin/Owner
+        pushCloudState(appStateRef.current, 'ចាប់ផ្ដើមបង្ហោះទិន្នន័យដើមឡើង Cloud');
+      }
+    })();
+
+    // 3. Periodic background Cloud Sync refresh (every 25s while tab visible)
+    const pollTimer = window.setInterval(async () => {
+      if (document.visibilityState !== 'visible') return;
+      if (cloudSyncTimerRef.current) return; // local push pending
+      const syncRes = await fetchCloudState();
+      if (!syncRes?.ok || !syncRes.snapshot?.state) return;
+      const remoteUpdatedAt = syncRes.snapshot.updatedAt || '';
+      if (remoteUpdatedAt && remoteUpdatedAt !== lastRemoteUpdatedAtRef.current) {
+        const remoteTs = Date.parse(remoteUpdatedAt) || 0;
+        const localTs = Date.parse(appStateRef.current?.updatedAt || '') || 0;
+        if (remoteTs > localTs + 1500) {
+          lastRemoteUpdatedAtRef.current = remoteUpdatedAt;
+          isRemoteUpdateRef.current = true;
+          const normalized = ensureMultiYearState(syncRes.snapshot.state);
+          appStateRef.current = normalized;
+          persistAppStateSafely(normalized);
+          setAppState(normalized);
+          window.setTimeout(() => {
+            isRemoteUpdateRef.current = false;
+          }, 80);
+        }
+      }
+    }, 25000);
+
+    return () => {
+      cancelled = true;
+      window.clearInterval(pollTimer);
+      if (cloudSyncTimerRef.current) {
+        window.clearTimeout(cloudSyncTimerRef.current);
+      }
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => {
     if (!isHydratedRef.current || isRemoteUpdateRef.current) return;
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
-    } catch {
-      // ignore
-    }
+    persistAppStateSafely(appState);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [appState]);
 
   useEffect(() => {
@@ -263,17 +453,16 @@ export default function App() {
    * Updates appStateRef & localStorage synchronously so auto-save flushes before
    * tab/year switch or beforeunload/pagehide never lose in-progress partial edits.
    */
-  const mutateAppState = (recipeFn) => {
+  const mutateAppState = (recipeFn, { skipCloudPush = false, summaryNote = '' } = {}) => {
     const prevState = appStateRef.current;
     const nextState = JSON.parse(JSON.stringify(prevState));
     recipeFn(nextState);
     nextState.updatedAt = new Date().toISOString();
     appStateRef.current = nextState;
     if (isHydratedRef.current && !isRemoteUpdateRef.current) {
-      try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(nextState));
-      } catch {
-        // ignore
+      persistAppStateSafely(nextState);
+      if (!skipCloudPush) {
+        scheduleCloudPush(nextState, summaryNote);
       }
     }
     setUndoStack((prevUndo) => [...prevUndo.slice(-20), prevState]);
@@ -314,13 +503,16 @@ export default function App() {
   const handleSelectYear = (yearStr, targetSection, targetSubTab) => {
     flushAllInlineEdits();
     const targetBundle = appStateRef.current.yearsArchive?.[yearStr];
-    mutateAppState((draft) => {
-      if (!draft.yearsArchive[yearStr]) return;
-      draft.activeYear = yearStr;
-      const latestYr = draft.yearsOrder[draft.yearsOrder.length - 1];
-      // Rule 17: Auto-lock archived past years; auto-unlock latest active year
-      draft.isHistoricalLocked = yearStr !== latestYr;
-    });
+    mutateAppState(
+      (draft) => {
+        if (!draft.yearsArchive[yearStr]) return;
+        draft.activeYear = yearStr;
+        const latestYr = draft.yearsOrder[draft.yearsOrder.length - 1];
+        // Rule 17: Auto-lock archived past years; auto-unlock latest active year
+        draft.isHistoricalLocked = yearStr !== latestYr;
+      },
+      { skipCloudPush: true }
+    );
     if (targetSection) {
       setActiveMainSection(targetSection);
       if (targetSubTab) {
@@ -336,6 +528,7 @@ export default function App() {
   };
 
   const handleCreateYear = (newYearStr) => {
+    if (!capabilities.canEditFullDocs) return;
     flushAllInlineEdits();
     mutateAppState((draft) => {
       if (draft.yearsArchive[newYearStr]) return;
@@ -373,6 +566,7 @@ export default function App() {
   };
 
   const toggleHistoricalLock = () => {
+    if (!capabilities.canEditFullDocs) return;
     flushAllInlineEdits();
     mutateAppState((draft) => {
       draft.isHistoricalLocked = !draft.isHistoricalLocked;
@@ -380,17 +574,98 @@ export default function App() {
   };
 
   const handleResetRealData = () => {
+    if (!capabilities.canEditFullDocs) return;
     mutateAppState((draft) => {
       const fresh = ensureMultiYearState(INITIAL_APP_STATE);
       Object.keys(draft).forEach((k) => delete draft[k]);
       Object.assign(draft, fresh);
-    });
+    }, { summaryNote: 'ស្ដារទិន្នន័យដើមឡើងវិញ' });
+  };
+
+  /**
+   * Export full multi-year pagoda backup (.json) covering all years, ceremonies, budgets, and letters.
+   */
+  const handleExportBackupJson = () => {
+    flushAllInlineEdits();
+    try {
+      const snap = appStateRef.current;
+      const stamp = new Date().toISOString().slice(0, 10);
+      const yearsCount = Array.isArray(snap?.yearsOrder) ? snap.yearsOrder.length : 1;
+      const envelope = {
+        backupFormat: 'wat-khemavan-backup-v1',
+        exportedAt: new Date().toISOString(),
+        activeYear: snap?.activeYear || '2026',
+        yearsOrder: snap?.yearsOrder || [],
+        data: snap
+      };
+      const blob = new Blob([JSON.stringify(envelope, null, 2)], {
+        type: 'application/json;charset=utf-8'
+      });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `wat-khemavan-backup-${stamp}.json`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      window.setTimeout(() => URL.revokeObjectURL(url), 2500);
+      showBackupToast(
+        'success',
+        `✅ បានទាញយកឯកសារ Backup ពេញលេញ (${toKhmerDigits(yearsCount)} ឆ្នាំ) រួចរាល់!`
+      );
+    } catch {
+      showBackupToast('error', '❌ មិនអាចបង្កើតឯកសារ Backup បានទេ — សូមសាកម្ដងទៀត');
+    }
+  };
+
+  /**
+   * Validate and restore a `.json` backup file cleanly via central mutateAppState (Rule 7 — Undo supported).
+   */
+  const handleImportBackupJson = async (file) => {
+    if (!file) return false;
+    flushAllInlineEdits();
+    try {
+      const rawText = await file.text();
+      const parsed = JSON.parse(rawText);
+      const candidate =
+        parsed && parsed.backupFormat === 'wat-khemavan-backup-v1' && parsed.data
+          ? parsed.data
+          : parsed;
+      if (
+        !candidate ||
+        typeof candidate !== 'object' ||
+        !candidate.organization ||
+        (!candidate.yearsArchive && !candidate.incomeExpense?.monthsData)
+      ) {
+        showBackupToast(
+          'error',
+          '❌ ឯកសារនេះមិនមែនជា Backup ត្រឹមត្រូវរបស់ប្រព័ន្ធវត្តខេមវ័នទេ'
+        );
+        return false;
+      }
+      const normalized = ensureMultiYearState(candidate);
+      mutateAppState((draft) => {
+        Object.keys(draft).forEach((k) => delete draft[k]);
+        Object.assign(draft, normalized);
+      });
+      const restoredCount = Array.isArray(normalized.yearsOrder)
+        ? normalized.yearsOrder.length
+        : 1;
+      showBackupToast(
+        'success',
+        `✅ បានស្ដារទិន្នន័យពី Backup ជោគជ័យ (${toKhmerDigits(restoredCount)} ឆ្នាំ) — អាចចុច Undo បើចង់ត្រឡប់ក្រោយ!`
+      );
+      return true;
+    } catch {
+      showBackupToast('error', '❌ មិនអាចអានឯកសារ Backup បានទេ (ឯកសារខូច ឬមិនមែន JSON)');
+      return false;
+    }
   };
 
   const handleSelectMainSection = (sectionId) => {
     flushAllInlineEdits();
     if (sectionId === 'quick_scan') {
-      if (appStateRef.current.isHistoricalLocked) return;
+      if (!capabilities.canEditFullDocs || appStateRef.current.isHistoricalLocked) return;
       setShowYearPortal(false);
       setActiveMainSection('budget_home');
       setActiveSubTab('income_expense');
@@ -424,7 +699,7 @@ export default function App() {
   };
 
   const handleEnableBuiltinCeremony = (builtinId) => {
-    if (appState.isHistoricalLocked || !builtinId) return;
+    if (!capabilities.canEditFullDocs || appState.isHistoricalLocked || !builtinId) return;
     mutateActiveYearState((draft) => {
       if (!Array.isArray(draft.ceremonies.enabledBuiltins)) {
         draft.ceremonies.enabledBuiltins = ['pchum_ben', 'cheng_meng', 'khmer_new_year', 'kathin'];
@@ -449,7 +724,7 @@ export default function App() {
   };
 
   const handleSaveCeremonyModal = ({ id, title, icon, orientation }) => {
-    if (appState.isHistoricalLocked) return;
+    if (!capabilities.canEditFullDocs || appState.isHistoricalLocked) return;
     const cleanTitle = String(title || '').trim();
     if (!cleanTitle) return;
 
@@ -501,7 +776,7 @@ export default function App() {
   };
 
   const handleDeleteCeremony = (ceremonyId, isCustom = true) => {
-    if (appState.isHistoricalLocked || !ceremonyId) return;
+    if (!capabilities.canEditFullDocs || appState.isHistoricalLocked || !ceremonyId) return;
     const remainingIds = getVisibleCeremonyIds(activeYearState.ceremonies).filter(
       (id) => id !== ceremonyId
     );
@@ -564,8 +839,43 @@ export default function App() {
   const currentSection =
     CLEAN_NAV_SECTIONS.find((s) => s.id === activeMainSection) || CLEAN_NAV_SECTIONS[0];
 
-  // Mobile-Only Smart Context-Aware Center Button Config (Zero impact on PC)
+  // Mobile-Only Smart Context-Aware Center Button Config (RBAC-Aware: Viewer -> Login; Assistant -> Ceremonies Donor Scan ONLY)
   const mobileSmartCenter = useMemo(() => {
+    if (capabilities.isViewer) {
+      return {
+        kind: 'login',
+        tone: 'scan',
+        label: 'ចូលគណនី',
+        icon: <KeyRound size={21} strokeWidth={2.3} />,
+        title: 'ចូលគណនីគ្រប់គ្រង ដើម្បីប្រើមុខងារកែប្រែ'
+      };
+    }
+
+    if (capabilities.isAssistant) {
+      if (activeMainSection === 'ceremonies') {
+        const cers = activeYearState.ceremonies || {};
+        const visibleIds = getVisibleCeremonyIds(cers);
+        const resolvedCerId = visibleIds.includes(activeSubTab) ? activeSubTab : visibleIds[0];
+        if (resolvedCerId && !(resolvedCerId === 'kathin' && cers.kathin?.docMode === 'monk_requisites')) {
+          return {
+            kind: 'scan_donor',
+            tone: 'scan',
+            label: 'ស្កេន',
+            icon: <ScanLine size={22} strokeWidth={2.3} />,
+            title: 'បន្ថែម ឬស្កេនបញ្ជីឈ្មោះសប្បុរសជនក្នុងពិធីបុណ្យនេះ'
+          };
+        }
+      }
+      return {
+        kind: 'assistant_locked',
+        tone: 'scan',
+        label: 'មើលតែប៉ុណ្ណោះ',
+        icon: <Lock size={20} strokeWidth={2.2} />,
+        title: 'ជំនួយការអាចបន្ថែម/កែបានតែឈ្មោះសប្បុរសជនក្នុងទំព័រ «ពិធីបុណ្យ» ប៉ុណ្ណោះ',
+        disabled: true
+      };
+    }
+
     if (showYearPortal || activeMainSection === 'statistics') {
       return {
         kind: 'scan_budget',
@@ -659,15 +969,20 @@ export default function App() {
       icon: <ScanLine size={22} strokeWidth={2.3} />,
       title: 'ស្កេនបុង, និយាយខ្មែរ, វាយកាត់ៗ ឬ Paste ពី Telegram'
     };
-  }, [showYearPortal, activeMainSection, activeSubTab, activeYearState]);
+  }, [showYearPortal, activeMainSection, activeSubTab, activeYearState, capabilities.isViewer, capabilities.isAssistant]);
 
   const handleMobileSmartCenterClick = () => {
-    if (appStateRef.current.isHistoricalLocked) return;
+    if (mobileSmartCenter.kind === 'login') {
+      setShowLoginModal(true);
+      return;
+    }
+    if (mobileSmartCenter.disabled || appStateRef.current.isHistoricalLocked) return;
     if (mobileSmartCenter.kind === 'scan_budget') {
       handleSelectMainSection('quick_scan');
       return;
     }
     if (mobileSmartCenter.kind === 'add_ceremony') {
+      if (!capabilities.canEditFullDocs) return;
       flushAllInlineEdits();
       setCeremonyModalState({ mode: 'create' });
       return;
@@ -677,10 +992,64 @@ export default function App() {
     }
   };
 
+  const handleLoginSuccess = async (userObj) => {
+    setAuthUser(userObj);
+    showBackupToast('success', `✅ សូមស្វាគមន៍ ${userObj.displayName}!`);
+    // Sync latest Cloud DB right after login
+    const syncRes = await fetchCloudState();
+    if (syncRes?.ok && syncRes.snapshot?.state) {
+      const remoteTs = Date.parse(syncRes.snapshot.updatedAt || '') || 0;
+      const localTs = Date.parse(appStateRef.current?.updatedAt || '') || 0;
+      if (remoteTs > localTs) {
+        isRemoteUpdateRef.current = true;
+        const normalized = ensureMultiYearState(syncRes.snapshot.state);
+        appStateRef.current = normalized;
+        persistAppStateSafely(normalized);
+        setAppState(normalized);
+        window.setTimeout(() => {
+          isRemoteUpdateRef.current = false;
+        }, 80);
+      }
+    } else if (syncRes?.ok && syncRes.cloudConfigured && !syncRes.snapshot && ['owner', 'admin'].includes(userObj.role)) {
+      pushCloudState(appStateRef.current, 'ចាប់ផ្ដើមទិន្នន័យឡើង Cloud');
+    }
+  };
+
+  const handleLogout = () => {
+    flushAllInlineEdits();
+    clearAuthSession();
+    setAuthUser(null);
+    setShowQuickCapture(false);
+    setCeremonyModalState(null);
+    showBackupToast('success', '🚪 បានចាកចេញពីគណនី — ប្ដូរទៅរបៀបមើលធម្មតា (Read-Only)');
+  };
+
+  // Strict RBAC Effective States passed into views:
+  // - Full-Doc views (Budget, Admin Letters, Statistics) are LOCKED for both Viewers & Assistants!
+  // - CeremonyViews is LOCKED for Viewers, Donor-Only for Assistants, Full-Access for Admin/Owner!
+  const fullDocsYearState = useMemo(
+    () =>
+      capabilities.canEditFullDocs
+        ? activeYearState
+        : { ...activeYearState, isHistoricalLocked: true },
+    [activeYearState, capabilities.canEditFullDocs]
+  );
+
+  const ceremonyYearState = useMemo(
+    () =>
+      capabilities.canEditCeremonyDonors
+        ? activeYearState
+        : { ...activeYearState, isHistoricalLocked: true },
+    [activeYearState, capabilities.canEditCeremonyDonors]
+  );
+
   return (
+    <AuthRoleContext.Provider value={authContextValue}>
     <div
       id="ocean-admin-app"
-      className={themeMode === 'eyecare' ? 'oa-theme-eyecare' : 'oa-theme-light'}
+      className={`${themeMode === 'eyecare' ? 'oa-theme-eyecare' : 'oa-theme-light'} ${
+        capabilities.isViewer ? 'oa-role-viewer' : capabilities.isAssistant ? 'oa-role-assistant' : ''
+      }`}
     >
       {/* TIER 1: Clean Compact Top Bar (PC unchanged; Mobile uses sleek 1-row app bar) */}
       <header className={`oa-top-banner ${isMobile ? 'oa-m-top-banner' : ''}`}>
@@ -723,7 +1092,9 @@ export default function App() {
 
           {!isMobile && (
             <nav className="oa-main-nav" aria-label="ម៉ឺនុយមេ">
-              {CLEAN_NAV_SECTIONS.map((sec) => {
+              {CLEAN_NAV_SECTIONS.filter(
+                (sec) => sec.id !== 'quick_scan' || capabilities.canEditFullDocs
+              ).map((sec) => {
                 const isScanAction = sec.id === 'quick_scan';
                 const isActive = !showYearPortal && (
                   isScanAction
@@ -758,7 +1129,7 @@ export default function App() {
 
           {isMobile ? (
             <div className="oa-m-header-actions">
-              {!showYearPortal && undoStack.length > 0 && (
+              {capabilities.canEditFullDocs && !showYearPortal && undoStack.length > 0 && (
                 <button
                   type="button"
                   className="oa-m-icon-btn"
@@ -769,7 +1140,7 @@ export default function App() {
                   <Undo2 size={16} strokeWidth={2.2} />
                 </button>
               )}
-              {!showYearPortal && redoStack.length > 0 && (
+              {capabilities.canEditFullDocs && !showYearPortal && redoStack.length > 0 && (
                 <button
                   type="button"
                   className="oa-m-icon-btn"
@@ -791,17 +1162,55 @@ export default function App() {
                   <Download size={16} strokeWidth={2.3} />
                 </button>
               )}
+              {capabilities.canEditFullDocs && (
+                <button
+                  type="button"
+                  className={`oa-m-icon-btn ${appState.isHistoricalLocked ? 'oa-m-icon-locked' : ''}`}
+                  onClick={toggleHistoricalLock}
+                  aria-label={appState.isHistoricalLocked ? 'បើកសិទ្ធិកែទិន្នន័យ' : 'ចាក់សោការពារ'}
+                  title={appState.isHistoricalLocked ? 'បើកសិទ្ធិកែទិន្នន័យ' : 'ចាក់សោការពារ'}
+                >
+                  {appState.isHistoricalLocked ? (
+                    <Lock size={16} strokeWidth={2.3} />
+                  ) : (
+                    <LockOpen size={16} strokeWidth={2.2} />
+                  )}
+                </button>
+              )}
+              {/* Stealth Owner Quick Activity Button (ONLY rendered for Owner!) */}
+              {capabilities.isOwner && (
+                <button
+                  type="button"
+                  className="oa-m-icon-btn oa-m-owner-btn"
+                  onClick={() => setAccountModalState({ open: true, tab: 'owner' })}
+                  aria-label="តាមដានសកម្មភាព"
+                  title="ផ្ទាំងតាមដាន Owner"
+                >
+                  <Activity size={16} strokeWidth={2.2} />
+                </button>
+              )}
               <button
                 type="button"
-                className={`oa-m-icon-btn ${appState.isHistoricalLocked ? 'oa-m-icon-locked' : ''}`}
-                onClick={toggleHistoricalLock}
-                aria-label={appState.isHistoricalLocked ? 'បើកសិទ្ធិកែទិន្នន័យ' : 'ចាក់សោការពារ'}
-                title={appState.isHistoricalLocked ? 'បើកសិទ្ធិកែទិន្នន័យ' : 'ចាក់សោការពារ'}
+                className={`oa-m-icon-btn ${authUser ? 'oa-m-auth-active' : ''}`}
+                onClick={() =>
+                  authUser
+                    ? setAccountModalState({
+                        open: true,
+                        tab: capabilities.canManageTeam ? 'team' : 'account'
+                      })
+                    : setShowLoginModal(true)
+                }
+                aria-label={authUser ? 'គណនីរបស់អ្នក' : 'ចូលគណនី'}
+                title={authUser ? `${authUser.displayName} (@${authUser.username})` : 'ចូលគណនីគ្រប់គ្រង'}
               >
-                {appState.isHistoricalLocked ? (
-                  <Lock size={16} strokeWidth={2.3} />
+                {authUser ? (
+                  capabilities.canManageTeam ? (
+                    <Shield size={16} strokeWidth={2.2} />
+                  ) : (
+                    <UserCheck size={16} strokeWidth={2.2} />
+                  )
                 ) : (
-                  <LockOpen size={16} strokeWidth={2.2} />
+                  <KeyRound size={16} strokeWidth={2.2} />
                 )}
               </button>
               <button
@@ -822,7 +1231,8 @@ export default function App() {
             </div>
           ) : (
             <div className="oa-header-utilities">
-              {!showYearPortal &&
+              {capabilities.canEditFullDocs &&
+                !showYearPortal &&
                 (activeMainSection === 'budget_home' || activeMainSection === 'ceremonies') && (
                 <>
                   <button
@@ -846,14 +1256,60 @@ export default function App() {
                 </>
               )}
 
-              <button
-                type="button"
-                className={`oa-util-btn ${appState.isHistoricalLocked ? 'oa-lock-active' : ''}`}
-                onClick={toggleHistoricalLock}
-                title="ចាក់សោ ឬ បើកសិទ្ធិកែទិន្នន័យ"
-              >
-                {appState.isHistoricalLocked ? '🔓 បើកសិទ្ធិកែ' : '🔒 ចាក់សោ'}
-              </button>
+              {capabilities.canEditFullDocs && (
+                <button
+                  type="button"
+                  className={`oa-util-btn ${appState.isHistoricalLocked ? 'oa-lock-active' : ''}`}
+                  onClick={toggleHistoricalLock}
+                  title="ចាក់សោ ឬ បើកសិទ្ធិកែទិន្នន័យ"
+                >
+                  {appState.isHistoricalLocked ? '🔓 បើកសិទ្ធិកែ' : '🔒 ចាក់សោ'}
+                </button>
+              )}
+
+              {/* Stealth Owner Quick Activity Button (ONLY rendered for Owner!) */}
+              {capabilities.isOwner && (
+                <button
+                  type="button"
+                  className="oa-util-btn oa-util-owner-btn"
+                  onClick={() => setAccountModalState({ open: true, tab: 'owner' })}
+                  title="តាមដានសកម្មភាព អ្នកចូលមើល និងសមាជិក"
+                >
+                  👁️ តាមដាន
+                </button>
+              )}
+
+              {authUser ? (
+                <button
+                  type="button"
+                  className="oa-util-btn oa-util-auth-btn"
+                  onClick={() =>
+                    setAccountModalState({
+                      open: true,
+                      tab: capabilities.canManageTeam ? 'team' : 'account'
+                    })
+                  }
+                  title="គណនី និងការគ្រប់គ្រងសមាជិក"
+                >
+                  {capabilities.isOwner
+                    ? '👁️'
+                    : capabilities.isPrimaryAdmin
+                      ? '👑'
+                      : capabilities.isAdmin
+                        ? '🛡️'
+                        : '📝'}{' '}
+                  {authUser.username}
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  className="oa-util-btn oa-util-login-btn"
+                  onClick={() => setShowLoginModal(true)}
+                  title="ចូលគណនីគ្រប់គ្រង"
+                >
+                  🔑 ចូលប្រព័ន្ធ
+                </button>
+              )}
 
               {!isPwaInstalled && (
                 <button
@@ -926,7 +1382,7 @@ export default function App() {
               })}
             </div>
 
-            {!isMobile && (
+            {!isMobile && capabilities.canEditFullDocs && (
               <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
                 <button
                   type="button"
@@ -952,6 +1408,55 @@ export default function App() {
         </div>
       )}
 
+      {/* GLOBAL STORAGE WARNING & BACKUP STATUS BANNER (Non-printing, only shown when active) */}
+      {(storageAlert || backupToast) && (
+        <div className="oa-global-alerts-stack oa-no-print" role="status" aria-live="polite">
+          {storageAlert && (
+            <div
+              className={`oa-storage-alert-banner ${
+                storageAlert.level === 'error' ? 'oa-alert-error' : 'oa-alert-warning'
+              }`}
+            >
+              <span className="oa-storage-alert-text">{storageAlert.message}</span>
+              <div className="oa-storage-alert-actions">
+                <button
+                  type="button"
+                  className="oa-storage-alert-btn"
+                  onClick={handleExportBackupJson}
+                >
+                  💾 ទាញយក Backup (.json)
+                </button>
+                <button
+                  type="button"
+                  className="oa-storage-alert-close"
+                  onClick={() => setStorageAlert(null)}
+                  aria-label="បិទ"
+                >
+                  <X size={14} />
+                </button>
+              </div>
+            </div>
+          )}
+          {backupToast && (
+            <div
+              className={`oa-storage-alert-banner ${
+                backupToast.type === 'error' ? 'oa-alert-error' : 'oa-alert-success'
+              }`}
+            >
+              <span className="oa-storage-alert-text">{backupToast.message}</span>
+              <button
+                type="button"
+                className="oa-storage-alert-close"
+                onClick={() => setBackupToast(null)}
+                aria-label="បិទ"
+              >
+                <X size={14} />
+              </button>
+            </div>
+          )}
+        </div>
+      )}
+
       {/* MAIN WORKSPACE */}
       <main className="oa-workspace-wrap">
         {showYearPortal ? (
@@ -960,17 +1465,21 @@ export default function App() {
             onSelectYear={handleSelectYear}
             onCreateYear={handleCreateYear}
             onClosePortal={() => setShowYearPortal(false)}
+            onExportBackup={handleExportBackupJson}
+            onImportBackup={handleImportBackupJson}
+            storageSizeKb={storageSizeKb}
+            canEditFullDocs={capabilities.canEditFullDocs}
           />
         ) : (
           <>
             {activeMainSection === 'budget_home' && (
               <BudgetViews
                 activeSubTab={activeSubTab}
-                appState={activeYearState}
+                appState={fullDocsYearState}
                 yearsArchive={appState.yearsArchive}
                 mutateAppState={mutateActiveYearState}
                 isMobile={isMobile}
-                showQuickCapture={showQuickCapture}
+                showQuickCapture={capabilities.canEditFullDocs && showQuickCapture}
                 onCloseQuickCapture={() => setShowQuickCapture(false)}
                 mobileCenterActionRef={mobileCenterActionRef}
               />
@@ -979,7 +1488,7 @@ export default function App() {
             {activeMainSection === 'admin_letters' && (
               <AdminLetterViews
                 activeSubTab={activeSubTab}
-                appState={activeYearState}
+                appState={fullDocsYearState}
                 mutateAppState={mutateActiveYearState}
                 isMobile={isMobile}
                 mobileCenterActionRef={mobileCenterActionRef}
@@ -989,30 +1498,41 @@ export default function App() {
             {activeMainSection === 'ceremonies' && (
               <CeremonyViews
                 activeSubTab={activeSubTab}
-                appState={activeYearState}
+                appState={ceremonyYearState}
                 yearsArchive={appState.yearsArchive}
                 mutateAppState={mutateActiveYearState}
                 isMobile={isMobile}
                 mobileCenterActionRef={mobileCenterActionRef}
                 onSelectCeremony={handleSelectCeremonyFromMenu}
-                onRequestAddCeremony={() => setCeremonyModalState({ mode: 'create' })}
-                onRequestEditCeremony={(cerObj) =>
-                  setCeremonyModalState({ mode: 'edit', ceremony: cerObj })
+                onRequestAddCeremony={
+                  capabilities.canEditFullDocs
+                    ? () => setCeremonyModalState({ mode: 'create' })
+                    : null
                 }
-                onDeleteCeremony={handleDeleteCeremony}
+                onRequestEditCeremony={
+                  capabilities.canEditFullDocs
+                    ? (cerObj) => setCeremonyModalState({ mode: 'edit', ceremony: cerObj })
+                    : null
+                }
+                onDeleteCeremony={capabilities.canEditFullDocs ? handleDeleteCeremony : null}
+                isAssistantDonorOnly={capabilities.isAssistant}
               />
             )}
 
             {activeMainSection === 'statistics' && (
               <OverallStatisticsView
                 multiYearState={appState}
-                isHistoricalLocked={appState.isHistoricalLocked}
+                isHistoricalLocked={fullDocsYearState.isHistoricalLocked}
                 mutateActiveYearState={mutateActiveYearState}
                 onSelectYear={(yr) => handleSelectYear(yr)}
                 onOpenYearPortal={() => setShowYearPortal(true)}
                 onJumpToMonth={handleJumpToMonth}
                 onSelectSubTab={handleSelectSubTab}
                 onResetRealData={handleResetRealData}
+                onExportBackup={handleExportBackupJson}
+                onImportBackup={handleImportBackupJson}
+                canExportDocuments={capabilities.canExportDocuments}
+                canEditFullDocs={capabilities.canEditFullDocs}
               />
             )}
           </>
@@ -1029,7 +1549,10 @@ export default function App() {
                 ? showQuickCapture && mobileSmartCenter.kind === 'scan_budget'
                 : tab.id === activeMainSection && !(tab.id === 'budget_home' && showQuickCapture)
             );
-            const isDisabled = isSmartHero && appState.isHistoricalLocked;
+            const isDisabled =
+              isSmartHero &&
+              mobileSmartCenter.kind !== 'login' &&
+              (Boolean(mobileSmartCenter.disabled) || appState.isHistoricalLocked);
             const resolvedIcon = isSmartHero ? mobileSmartCenter.icon : tab.icon;
             const resolvedLabel = isSmartHero ? mobileSmartCenter.label : tab.label;
             const heroToneClass = isSmartHero ? `oa-mbn-tone-${mobileSmartCenter.tone}` : '';
@@ -1064,7 +1587,7 @@ export default function App() {
       )}
 
       <CeremonyEditorModal
-        isOpen={Boolean(ceremonyModalState)}
+        isOpen={capabilities.canEditFullDocs && Boolean(ceremonyModalState)}
         initialCeremony={ceremonyModalState?.mode === 'edit' ? ceremonyModalState.ceremony : null}
         ceremonies={activeYearState.ceremonies}
         activeYear={activeYear}
@@ -1072,6 +1595,23 @@ export default function App() {
         onEnableBuiltinCeremony={handleEnableBuiltinCeremony}
         onSave={handleSaveCeremonyModal}
       />
+
+      <LoginModal
+        isOpen={showLoginModal}
+        onClose={() => setShowLoginModal(false)}
+        onLoginSuccess={handleLoginSuccess}
+      />
+
+      <AccountTeamModal
+        isOpen={accountModalState.open}
+        initialTab={accountModalState.tab}
+        authUser={authUser}
+        capabilities={capabilities}
+        cloudSyncStatus={cloudSyncStatus}
+        onClose={() => setAccountModalState((prev) => ({ ...prev, open: false }))}
+        onLogout={handleLogout}
+      />
     </div>
+    </AuthRoleContext.Provider>
   );
 }

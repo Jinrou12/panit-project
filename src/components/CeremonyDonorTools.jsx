@@ -12,6 +12,7 @@ import {
   scoreKhmerPhoneticMatch
 } from '../utils/khmerPhoneticSearch';
 import {
+  checkDonorDuplicateStatus,
   parseDonorQuickNoteText,
   splitDonorHonorificAndName
 } from '../utils/smartEntryParser';
@@ -312,6 +313,7 @@ export function QuickAddDonorModal({
   onClose,
   contextLabel = '',
   initialName = '',
+  existingDonors = [],
   supportQr = false,
   supportTypeToggle = false,
   onSubmitDonor,
@@ -1176,22 +1178,126 @@ export function QuickAddDonorModal({
                 </div>
               )}
 
-              {!isAiBusy && previewDonors.length > 0 && (
-                <div className="oa-qc-preview-list">
-                  {previewDonors.map((it, idx) => {
-                    const activeCur = getCardCurrency(it);
-                    const isUsd = activeCur === 'usd';
-                    const otherHasValue = isUsd
-                      ? Number(it.riel) > 0
-                      : Number(it.usd) > 0;
-                    const chosenHon =
-                      DONOR_HONORIFICS.find((h) => h.id === it.honorificId) ||
-                      DONOR_HONORIFICS[0];
-                    const resolvedFull = buildFullDonorName(it.honorificId, it.baseName);
+              {!isAiBusy && previewDonors.length > 0 && (() => {
+                // Real-time duplicate check against BOTH existing saved donors (including teammates) & same-batch rows
+                const dupStatusById = new Map();
+                const seenBatch = [];
+                let exactDupCount = 0;
+                let nameDupCount = 0;
 
-                    return (
-                      <div key={it.id} className="oa-qc-preview-card">
-                        <div className="oa-qc-card-main">
+                previewDonors.forEach((it) => {
+                  const fullName = buildFullDonorName(it.honorificId, it.baseName);
+                  const candObj = {
+                    name: fullName,
+                    riel: Number(it.riel) || 0,
+                    usd: Number(it.usd) || 0
+                  };
+                  const dupInfo = checkDonorDuplicateStatus(candObj, existingDonors, seenBatch);
+                  if (dupInfo) {
+                    dupStatusById.set(it.id, dupInfo);
+                    if (dupInfo.level === 'exact') exactDupCount += 1;
+                    else nameDupCount += 1;
+                  }
+                  seenBatch.push(candObj);
+                });
+
+                const handleRemoveExactDuplicates = () => {
+                  setPreviewDonors((prev) =>
+                    prev.filter((d) => dupStatusById.get(d.id)?.level !== 'exact')
+                  );
+                };
+
+                return (
+                <>
+                  {(exactDupCount > 0 || nameDupCount > 0) && (
+                    <div
+                      className={`oa-dup-scan-banner ${
+                        exactDupCount > 0 ? 'oa-dup-is-exact' : 'oa-dup-is-warn'
+                      }`}
+                      role="alert"
+                    >
+                      <div className="oa-dup-scan-banner-text">
+                        {exactDupCount > 0 ? (
+                          <>
+                            <strong>
+                              🔴 រកឃើញឈ្មោះ & ទឹកប្រាក់ជាន់គ្នា {toKhmerDigits(exactDupCount)} នាក់!
+                            </strong>
+                            <span>
+                              សូមពិនិត្យប្រអប់ពណ៌ក្រហមខាងក្រោម ដើម្បីការពារការបញ្ចូលឈ្មោះស្ទួនគ្នា។
+                            </span>
+                          </>
+                        ) : (
+                          <>
+                            <strong>
+                              ⚠️ មានឈ្មោះដូចគ្នាក្នុងបញ្ជី {toKhmerDigits(nameDupCount)} នាក់
+                            </strong>
+                            <span>ទឹកប្រាក់ខុសគ្នា — សូមផ្ទៀងផ្ទាត់មុនបញ្ចូល។</span>
+                          </>
+                        )}
+                      </div>
+                      {exactDupCount > 0 && (
+                        <button
+                          type="button"
+                          className="oa-dup-remove-all-btn"
+                          onClick={handleRemoveExactDuplicates}
+                        >
+                          🗑️ លុបជួរជាន់គ្នា ({toKhmerDigits(exactDupCount)})
+                        </button>
+                      )}
+                    </div>
+                  )}
+
+                  <div className="oa-qc-preview-list">
+                    {previewDonors.map((it, idx) => {
+                      const activeCur = getCardCurrency(it);
+                      const isUsd = activeCur === 'usd';
+                      const otherHasValue = isUsd
+                        ? Number(it.riel) > 0
+                        : Number(it.usd) > 0;
+                      const chosenHon =
+                        DONOR_HONORIFICS.find((h) => h.id === it.honorificId) ||
+                        DONOR_HONORIFICS[0];
+                      const resolvedFull = buildFullDonorName(it.honorificId, it.baseName);
+                      const dupInfo = dupStatusById.get(it.id) || null;
+                      const dupCardClass =
+                        dupInfo?.level === 'exact'
+                          ? 'oa-qc-card-dup'
+                          : dupInfo?.level === 'name_only'
+                            ? 'oa-qc-card-dup-warn'
+                            : '';
+
+                      return (
+                        <div key={it.id} className={`oa-qc-preview-card ${dupCardClass}`}>
+                          {dupInfo && (
+                            <div
+                              className={`oa-dup-card-badge ${
+                                dupInfo.level === 'exact' ? 'oa-is-exact' : 'oa-is-warn'
+                              }`}
+                            >
+                              {dupInfo.level === 'exact' ? (
+                                dupInfo.source === 'existing' ? (
+                                  <>
+                                    🔴 ជាន់ឈ្មោះ និងទឹកប្រាក់ដូចគ្នា — មានរួចហើយនៅជួរទី{' '}
+                                    {toKhmerDigits(dupInfo.rowNumber)}
+                                    {dupInfo.bucketLabel ? ` (${dupInfo.bucketLabel})` : ''}
+                                  </>
+                                ) : (
+                                  <>
+                                    🔴 ជាន់គ្នាក្នុងការស្កេននេះ — ដូចជួរទី{' '}
+                                    {toKhmerDigits(dupInfo.rowNumber)} ខាងលើ
+                                  </>
+                                )
+                              ) : (
+                                <>
+                                  ⚠️ មានឈ្មោះនេះរួចហើយ (ជួរទី {toKhmerDigits(dupInfo.rowNumber)}
+                                  {dupInfo.bucketLabel ? ` • ${dupInfo.bucketLabel}` : ''}
+                                  {dupInfo.matchedRiel > 0 ? ` • ${formatRiel(dupInfo.matchedRiel)}` : ''}
+                                  {dupInfo.matchedUsd > 0 ? ` • ${formatUsd(dupInfo.matchedUsd)}` : ''})
+                                </>
+                              )}
+                            </div>
+                          )}
+                          <div className="oa-qc-card-main">
                           <div className="oa-qc-card-left">
                             {it.receiptPreviewUrl ? (
                               <button
@@ -1417,7 +1523,9 @@ export function QuickAddDonorModal({
                     );
                   })}
                 </div>
-              )}
+                </>
+                );
+              })()}
             </div>
 
             <div className="oa-qc-footer">

@@ -4,7 +4,7 @@
  * - Uses Network-First for HTML navigation so new Vercel deployments always load immediately.
  * - Strictly bypasses /api/* (Telegram, Gemini OCR, Key Health) & cross-origin Cloud Sync.
  */
-const CACHE_NAME = 'wat-khemavan-pwa-v1';
+const CACHE_NAME = 'wat-khemavan-pwa-v2';
 const PRECACHE_URLS = [
   '/',
   '/manifest.webmanifest',
@@ -73,7 +73,16 @@ self.addEventListener('fetch', (event) => {
           }
           return res;
         })
-        .catch(() => caches.match('/') || caches.match(request))
+        .catch(async () => {
+          const cachedRoot = await caches.match('/');
+          if (cachedRoot) return cachedRoot;
+          const cachedReq = await caches.match(request);
+          if (cachedReq) return cachedReq;
+          return new Response(
+            '<!doctype html><html lang="km"><meta charset="utf-8"><body style="font-family:sans-serif;text-align:center;padding:40px"><h2>គ្មានសេវាអ៊ីនធឺណិត (Offline)</h2><p>សូមភ្ជាប់ Wi-Fi ឬទិន្នន័យចល័ត រួចផ្ទុកទំព័រឡើងវិញ។</p></body></html>',
+            { status: 503, headers: { 'Content-Type': 'text/html; charset=utf-8' } }
+          );
+        })
     );
     return;
   }

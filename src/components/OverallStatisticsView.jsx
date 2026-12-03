@@ -471,7 +471,11 @@ export default function OverallStatisticsView({
   onOpenYearPortal,
   onJumpToMonth,
   onSelectSubTab,
-  onResetRealData
+  onResetRealData,
+  onExportBackup,
+  onImportBackup,
+  canExportDocuments = true,
+  canEditFullDocs = true
 }) {
   // 0. Top-Level 3 Simple Sections ('finance' | 'ceremonies' | 'admin')
   const [sectionMode, setSectionMode] = useState('finance');
@@ -503,6 +507,7 @@ export default function OverallStatisticsView({
   const [ceremonyTransferToast, setCeremonyTransferToast] = useState(null);
   const transferToastTimerRef = useRef(null);
   const cerCardsGridRef = useRef(null);
+  const statsRestoreInputRef = useRef(null);
 
   const scrollCeremonyCards = (dir) => {
     const el = cerCardsGridRef.current;
@@ -2239,28 +2244,30 @@ export default function OverallStatisticsView({
             />
           </div>
 
-          <div className="oa-ak-export-group">
-            <button
-              type="button"
-              className="oa-ak-export-btn oa-ak-export-excel"
-              onClick={handleExportExcel}
-              title="ទាញយកទិន្នន័យជាឯកសារ Microsoft Excel (.xlsx)"
-            >
-              <FileSpreadsheet size={15} />
-              <span className="oa-ak-sec-label-full">Export Excel</span>
-              <span className="oa-ak-sec-label-short">Excel</span>
-            </button>
+          {canExportDocuments && (
+            <div className="oa-ak-export-group">
+              <button
+                type="button"
+                className="oa-ak-export-btn oa-ak-export-excel"
+                onClick={handleExportExcel}
+                title="ទាញយកទិន្នន័យជាឯកសារ Microsoft Excel (.xlsx)"
+              >
+                <FileSpreadsheet size={15} />
+                <span className="oa-ak-sec-label-full">Export Excel</span>
+                <span className="oa-ak-sec-label-short">Excel</span>
+              </button>
 
-            <button
-              type="button"
-              className="oa-ak-export-btn oa-ak-export-print"
-              onClick={printStatisticsPage}
-              title="បោះពុម្ព ឬ រក្សាទុកជា PDF"
-            >
-              <Printer size={15} />
-              <span>បោះពុម្ព</span>
-            </button>
-          </div>
+              <button
+                type="button"
+                className="oa-ak-export-btn oa-ak-export-print"
+                onClick={printStatisticsPage}
+                title="បោះពុម្ព ឬ រក្សាទុកជា PDF"
+              >
+                <Printer size={15} />
+                <span>បោះពុម្ព</span>
+              </button>
+            </div>
+          )}
         </div>
       </div>
 
@@ -5791,44 +5798,79 @@ export default function OverallStatisticsView({
           ✅ តួលេខទាំងអស់បូកសរុបស្វ័យប្រវត្តិពីឯកសារឆ្នាំ {summary.activeYearKh}
         </span>
 
-        <div>
-          {!confirmReset ? (
-            <button
-              type="button"
-              className="oa-ak-reset-subtle-btn"
-              onClick={() => setConfirmReset(true)}
-              disabled={isHistoricalLocked}
-              title={
-                isHistoricalLocked
-                  ? 'សូមដោះសោទិន្នន័យជាមុនសិន ដើម្បីទាញទិន្នន័យដើមឡើងវិញ'
-                  : 'ស្ដារទិន្នន័យដើមឡើងវិញ'
-              }
-            >
-              🔄 ស្ដារទិន្នន័យដើម
-            </button>
-          ) : (
-            <div className="oa-ak-reset-confirm">
-              <span>បញ្ជាក់ស្ដារទិន្នន័យដើមឡើងវិញ?</span>
+        {canEditFullDocs && (
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+            {onExportBackup && (
               <button
                 type="button"
-                className="oa-ak-confirm-yes"
-                onClick={() => {
-                  onResetRealData();
-                  setConfirmReset(false);
-                }}
+                className="oa-ak-reset-subtle-btn"
+                onClick={onExportBackup}
+                title="ទាញយកឯកសារ Backup ទិន្នន័យទាំងអស់ (.json)"
               >
-                ✓ បញ្ជាក់
+                💾 Backup (.json)
               </button>
+            )}
+            {onImportBackup && (
+              <>
+                <input
+                  ref={statsRestoreInputRef}
+                  type="file"
+                  accept=".json,application/json"
+                  style={{ display: 'none' }}
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    e.target.value = '';
+                    if (file) onImportBackup(file);
+                  }}
+                />
+                <button
+                  type="button"
+                  className="oa-ak-reset-subtle-btn"
+                  onClick={() => statsRestoreInputRef.current?.click()}
+                  title="ស្ដារទិន្នន័យពីឯកសារ Backup (.json)"
+                >
+                  📂 ស្ដារ Backup
+                </button>
+              </>
+            )}
+            {!confirmReset ? (
               <button
                 type="button"
-                className="oa-ak-confirm-no"
-                onClick={() => setConfirmReset(false)}
+                className="oa-ak-reset-subtle-btn"
+                onClick={() => setConfirmReset(true)}
+                disabled={isHistoricalLocked}
+                title={
+                  isHistoricalLocked
+                    ? 'សូមដោះសោទិន្នន័យជាមុនសិន ដើម្បីទាញទិន្នន័យដើមឡើងវិញ'
+                    : 'ស្ដារទិន្នន័យដើមឡើងវិញ'
+                }
               >
-                បោះបង់
+                🔄 ស្ដារទិន្នន័យដើម
               </button>
-            </div>
-          )}
-        </div>
+            ) : (
+              <div className="oa-ak-reset-confirm">
+                <span>បញ្ជាក់ស្ដារទិន្នន័យដើមឡើងវិញ?</span>
+                <button
+                  type="button"
+                  className="oa-ak-confirm-yes"
+                  onClick={() => {
+                    onResetRealData();
+                    setConfirmReset(false);
+                  }}
+                >
+                  ✓ បញ្ជាក់
+                </button>
+                <button
+                  type="button"
+                  className="oa-ak-confirm-no"
+                  onClick={() => setConfirmReset(false)}
+                >
+                  បោះបង់
+                </button>
+              </div>
+            )}
+          </div>
+        )}
       </div>
     </section>
   );

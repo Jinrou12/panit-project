@@ -2,9 +2,9 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { SendHorizontal, Trash2 } from 'lucide-react';
 import {
   buildHistoricalPersonIndex,
+  checkReceiptDuplicateStatus,
   enrichQuickCaptureItem,
   formatDescriptionWithPerson,
-  isDuplicateOfExistingEntry,
   parseQuickNoteText,
   recommendResponsiblePerson
 } from '../utils/smartEntryParser';
@@ -929,21 +929,64 @@ export default function QuickCaptureModal({
                   />
                 )}
 
-                {!isAiBusy && (
-                  <div className="oa-qc-preview-list">
-                    {previewItems.map((it, idx) => {
-                      const isDup = isDuplicateOfExistingEntry(it, existingEntries);
-                      const isKnownInDropdown =
-                        !it.person || historyIndex.allPersons.includes(it.person);
-                      const showCustomInput =
-                        Boolean(customPersonIds[it.id]) || (Boolean(it.person) && !isKnownInDropdown);
+                {!isAiBusy && (() => {
+                  const receiptDupMap = new Map();
+                  const seenBatch = [];
+                  let exactDupCount = 0;
 
-                      return (
-                        <div
-                          key={it.id}
-                          className={`oa-qc-preview-card ${isDup ? 'oa-qc-card-dup' : ''}`}
+                  previewItems.forEach((it) => {
+                    const dupInfo = checkReceiptDuplicateStatus(it, existingEntries, seenBatch);
+                    if (dupInfo) {
+                      receiptDupMap.set(it.id, dupInfo);
+                      exactDupCount += 1;
+                    }
+                    seenBatch.push(it);
+                  });
+
+                  return (
+                  <>
+                    {exactDupCount > 0 && (
+                      <div className="oa-dup-scan-banner oa-dup-is-exact" role="alert">
+                        <div className="oa-dup-scan-banner-text">
+                          <strong>
+                            🔴 រកឃើញបុងជាន់ឈ្មោះ & ទឹកប្រាក់ដូចគ្នា {toKhmerDigits(exactDupCount)} ខ្ទង់!
+                          </strong>
+                          <span>សូមពិនិត្យប្រអប់ពណ៌ក្រហមខាងក្រោម ដើម្បីកុំឱ្យកត់ត្រាបុងស្ទួន។</span>
+                        </div>
+                        <button
+                          type="button"
+                          className="oa-dup-remove-all-btn"
+                          onClick={() =>
+                            setPreviewItems((prev) => prev.filter((x) => !receiptDupMap.has(x.id)))
+                          }
                         >
-                          <div className="oa-qc-card-main">
+                          🗑️ លុបជួរជាន់គ្នា ({toKhmerDigits(exactDupCount)})
+                        </button>
+                      </div>
+                    )}
+
+                    <div className="oa-qc-preview-list">
+                      {previewItems.map((it, idx) => {
+                        const dupInfo = receiptDupMap.get(it.id) || null;
+                        const isDup = Boolean(dupInfo);
+                        const isKnownInDropdown =
+                          !it.person || historyIndex.allPersons.includes(it.person);
+                        const showCustomInput =
+                          Boolean(customPersonIds[it.id]) || (Boolean(it.person) && !isKnownInDropdown);
+
+                        return (
+                          <div
+                            key={it.id}
+                            className={`oa-qc-preview-card ${isDup ? 'oa-qc-card-dup' : ''}`}
+                          >
+                            {dupInfo && (
+                              <div className="oa-dup-card-badge oa-is-exact">
+                                {dupInfo.source === 'existing'
+                                  ? '🔴 ជាន់បរិយាយ & ទឹកប្រាក់ដូចបុងដែលមានរួចហើយក្នុងខែនេះ'
+                                  : `🔴 ជាន់គ្នាក្នុងការស្កេននេះ — ដូចជួរទី ${toKhmerDigits(dupInfo.rowNumber)} ខាងលើ`}
+                              </div>
+                            )}
+                            <div className="oa-qc-card-main">
                             {/* Left Full-Height Column: Large Receipt Thumbnail (or Item Index) */}
                             <div className="oa-qc-card-left">
                               {it.receiptPreviewUrl ? (
@@ -1185,17 +1228,13 @@ export default function QuickCaptureModal({
                               </button>
                             </div>
                           </div>
-
-                          {isDup && (
-                            <div className="oa-qc-dup-badge">
-                              ⚠️ មានខ្ទង់ និងទឹកប្រាក់ដូចគ្នាស្រាប់ក្នុងខែ «{activeMonthKey}» — សូមផ្ទៀងផ្ទាត់កុំឱ្យស្ទួន
-                            </div>
-                          )}
                         </div>
                       );
                     })}
                   </div>
-                )}
+                  </>
+                  );
+                })()}
               </div>
 
               <div className="oa-qc-footer">
