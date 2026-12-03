@@ -12035,6 +12035,21 @@ body {
   color: var(--oa-text-secondary);
 }
 
+@media (max-width: 1080px), (hover: none) and (pointer: coarse) {
+  /* Mobile (/mobile): Prevent iOS Safari / PWA auto-zoom when focusing Login/Account inputs (<16px) */
+  #ocean-admin-app .oa-auth-field input,
+  #ocean-admin-app .oa-auth-field select {
+    font-size: 16px;
+    height: 42px;
+    line-height: 1.35;
+  }
+
+  #ocean-admin-app .oa-auth-submit-btn,
+  #ocean-admin-app .oa-auth-logout-btn {
+    min-height: 42px;
+  }
+}
+
 @media (max-width: 640px) {
   #ocean-admin-app .oa-auth-grid-2 {
     grid-template-columns: 1fr;
@@ -12042,6 +12057,46 @@ body {
 
   #ocean-admin-app .oa-auth-modal {
     border-radius: 15px;
+  }
+}
+
+@media (max-width: 430px) {
+  /* Mobile (/mobile): Keep 1-row top header crisp even with 4-5 Owner/Admin icons on 375px-430px phones */
+  #ocean-admin-app .oa-top-banner.oa-m-top-banner {
+    padding-left: 8px;
+    padding-right: 8px;
+  }
+
+  #ocean-admin-app .oa-top-banner.oa-m-top-banner .oa-top-banner-inner {
+    gap: 5px;
+  }
+
+  #ocean-admin-app .oa-top-banner.oa-m-top-banner .oa-brand-trigger {
+    padding: 3px 8px 3px 4px;
+    gap: 6px;
+  }
+
+  #ocean-admin-app .oa-top-banner.oa-m-top-banner .oa-brand-logo {
+    width: 28px;
+    height: 28px;
+  }
+
+  #ocean-admin-app .oa-top-banner.oa-m-top-banner .oa-brand-title {
+    font-size: 12.5px;
+  }
+
+  #ocean-admin-app .oa-top-banner.oa-m-top-banner .oa-brand-year-pill {
+    padding: 1px 6px;
+    font-size: 10.5px;
+  }
+
+  #ocean-admin-app .oa-m-header-actions {
+    gap: 4px;
+  }
+
+  #ocean-admin-app .oa-m-icon-btn {
+    width: 31px;
+    height: 31px;
   }
 }
 

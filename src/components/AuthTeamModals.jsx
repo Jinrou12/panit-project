@@ -52,6 +52,26 @@ function getActionLabelKh(action) {
   return map[action] || action;
 }
 
+function isMobileTouchViewport() {
+  if (typeof window === 'undefined') return false;
+  return (
+    window.innerWidth <= 1080 ||
+    Boolean(window.matchMedia && window.matchMedia('(hover: none) and (pointer: coarse)').matches)
+  );
+}
+
+function resetMobileViewportAfterInput() {
+  if (!isMobileTouchViewport()) return;
+  try {
+    if (document.activeElement && typeof document.activeElement.blur === 'function') {
+      document.activeElement.blur();
+    }
+    window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
+  } catch {
+    // ignore
+  }
+}
+
 /**
  * Login Modal — Used by Viewer to authenticate as Owner / Admin / Assistant.
  * Never reveals any hidden Owner role or credentials.
@@ -72,6 +92,14 @@ export function LoginModal({ isOpen, onClose, onLoginSuccess }) {
 
   if (!isOpen) return null;
 
+  const handleClose = () => {
+    resetMobileViewportAfterInput();
+    onClose();
+    if (isMobileTouchViewport()) {
+      window.setTimeout(resetMobileViewportAfterInput, 80);
+    }
+  };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (loading) return;
@@ -79,8 +107,12 @@ export function LoginModal({ isOpen, onClose, onLoginSuccess }) {
     setLoading(true);
     try {
       const result = await loginWithCredentials(username.trim(), password);
+      resetMobileViewportAfterInput();
       onLoginSuccess(result.user);
       onClose();
+      if (isMobileTouchViewport()) {
+        window.setTimeout(resetMobileViewportAfterInput, 80);
+      }
     } catch (err) {
       setErrorMsg(err?.message || 'ឈ្មោះគណនី ឬពាក្យសម្ងាត់មិនត្រឹមត្រូវទេ');
     } finally {
@@ -89,7 +121,7 @@ export function LoginModal({ isOpen, onClose, onLoginSuccess }) {
   };
 
   return (
-    <div className="oa-auth-backdrop oa-no-print" onClick={onClose} role="dialog" aria-modal="true" aria-label="ចូលគណនីប្រព័ន្ធ">
+    <div className="oa-auth-backdrop oa-no-print" onClick={handleClose} role="dialog" aria-modal="true" aria-label="ចូលគណនីប្រព័ន្ធ">
       <div className="oa-auth-modal oa-auth-login-card" onClick={(e) => e.stopPropagation()}>
         <div className="oa-auth-modal-head">
           <div className="oa-auth-modal-title-wrap">
@@ -101,7 +133,7 @@ export function LoginModal({ isOpen, onClose, onLoginSuccess }) {
               <p>វត្តខេមវ័ន (បឹងស្នាយ)</p>
             </div>
           </div>
-          <button type="button" className="oa-auth-close-btn" onClick={onClose} aria-label="បិទ">
+          <button type="button" className="oa-auth-close-btn" onClick={handleClose} aria-label="បិទ">
             <X size={18} />
           </button>
         </div>
@@ -113,11 +145,14 @@ export function LoginModal({ isOpen, onClose, onLoginSuccess }) {
               id="oa-login-username"
               type="text"
               autoComplete="username"
+              autoCapitalize="none"
+              autoCorrect="off"
+              spellCheck={false}
               value={username}
               onChange={(e) => setUsername(e.target.value)}
               placeholder="បញ្ចូលឈ្មោះគណនី..."
               required
-              autoFocus
+              autoFocus={!isMobileTouchViewport()}
             />
           </div>
 
@@ -332,8 +367,16 @@ export function AccountTeamModal({
         ? 'សិទ្ធិគ្រប់គ្រងពេញលេញលើឯកសារទាំងអស់ និងអាចអញ្ជើញ Admin/Assistant (មិនអាចលុប Admin ទី ១ ឬ Assistant)'
         : 'អាចមើលទិន្នន័យគ្រប់ទំព័រ និងបន្ថែម/កែតែឈ្មោះ និងបច្ច័យសប្បុរសជនក្នុងពិធីបុណ្យប៉ុណ្ណោះ';
 
+  const handleCloseModal = () => {
+    resetMobileViewportAfterInput();
+    onClose();
+    if (isMobileTouchViewport()) {
+      window.setTimeout(resetMobileViewportAfterInput, 80);
+    }
+  };
+
   return (
-    <div className="oa-auth-backdrop oa-no-print" onClick={onClose} role="dialog" aria-modal="true" aria-label="គណនី និងការគ្រប់គ្រង">
+    <div className="oa-auth-backdrop oa-no-print" onClick={handleCloseModal} role="dialog" aria-modal="true" aria-label="គណនី និងការគ្រប់គ្រង">
       <div className="oa-auth-modal oa-auth-panel-wide" onClick={(e) => e.stopPropagation()}>
         <div className="oa-auth-modal-head">
           <div className="oa-auth-modal-title-wrap">
@@ -351,7 +394,7 @@ export function AccountTeamModal({
               </p>
             </div>
           </div>
-          <button type="button" className="oa-auth-close-btn" onClick={onClose} aria-label="បិទ">
+          <button type="button" className="oa-auth-close-btn" onClick={handleCloseModal} aria-label="បិទ">
             <X size={18} />
           </button>
         </div>
@@ -454,8 +497,12 @@ export function AccountTeamModal({
                 type="button"
                 className="oa-auth-logout-btn"
                 onClick={() => {
+                  resetMobileViewportAfterInput();
                   onLogout();
                   onClose();
+                  if (isMobileTouchViewport()) {
+                    window.setTimeout(resetMobileViewportAfterInput, 80);
+                  }
                 }}
               >
                 <LogOut size={15} />
