@@ -14,6 +14,9 @@
 const ACTIVE_EDIT_CONTAINER_SELECTOR =
   '.oa-editing-active-row, .oa-inline-rich-editor-box, [data-oa-active-edit="true"]';
 
+const MOBILE_PEEK_PAPER_SELECTOR =
+  '.admin-a4-page-sheet, .oa-a4-viewport, .oa-a4-desk-panel, .oa-m-desk-stage, .oa-split-layout';
+
 const registeredFlushers = new Set();
 let globalListenersAttached = false;
 
@@ -57,6 +60,15 @@ function handleGlobalPointerDown(event) {
     if (target.closest(ACTIVE_EDIT_CONTAINER_SELECTOR)) {
       // User clicked inside the active editing row / rich-text box (e.g. another cell,
       // formatting button, ✓ Save, or ✕ Cancel) — do not auto-flush here.
+      return;
+    }
+    if (
+      typeof document !== 'undefined' &&
+      document.querySelector('.oa-mbs-backdrop.oa-mbs-peek') &&
+      target.closest(MOBILE_PEEK_PAPER_SELECTOR)
+    ) {
+      // Mobile (/mobile) Peek-Through Mode: allow scrolling/pinching the A4 paper above
+      // the compact bottom sheet or tapping another row directly without aborting mid-scroll.
       return;
     }
   }

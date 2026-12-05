@@ -2,6 +2,7 @@ import React from 'react';
 import { ArrowLeftRight } from 'lucide-react';
 import { toKhmerDigits } from '../utils/khmerUtils';
 import { getQuickComparisonYearPairs } from '../utils/yearDataManager';
+import RoyalPopoverSelect from './RoyalPopoverSelect';
 
 /**
  * Shared Non-Printing Cross-Year Comparison Selector Bar (/pm — PC & Mobile, Light & Eye-Care Parity)
@@ -18,19 +19,37 @@ export default function YearComparisonBar({
   const quickPairs = getQuickComparisonYearPairs(availableYears, activeYear);
   const hasComparableYears = availableYears.length >= 2;
 
+  const normYearA = String(yearA ?? '');
+  const normYearB = String(yearB ?? '');
+  const normActive = String(activeYear ?? '');
+
+  const yearOptions = availableYears.map((yr) => {
+    const yrStr = String(yr);
+    return {
+      value: yrStr,
+      label: `ឆ្នាំ ${toKhmerDigits(yrStr)}`,
+      hasData: true,
+      badge: yrStr === normActive ? 'បច្ចុប្បន្ន' : ''
+    };
+  });
+
+  const useTwoCols = availableYears.length >= 6;
+
   const handleChangeA = (nextA) => {
-    if (nextA === yearB) {
-      onSelectPair(nextA, yearA);
+    const nextStr = String(nextA);
+    if (nextStr === normYearB) {
+      onSelectPair(nextStr, normYearA);
     } else {
-      onSelectPair(nextA, yearB);
+      onSelectPair(nextStr, normYearB);
     }
   };
 
   const handleChangeB = (nextB) => {
-    if (nextB === yearA) {
-      onSelectPair(yearB, nextB);
+    const nextStr = String(nextB);
+    if (nextStr === normYearA) {
+      onSelectPair(normYearB, nextStr);
     } else {
-      onSelectPair(yearA, nextB);
+      onSelectPair(normYearA, nextStr);
     }
   };
 
@@ -45,39 +64,41 @@ export default function YearComparisonBar({
         <>
           <div className="oa-cer-compare-selects">
             <span className="oa-cer-compare-label">ប្រៀបធៀប៖</span>
-            <select
-              className="oa-cer-compare-select"
-              aria-label="ជ្រើសឆ្នាំទី ១"
-              value={yearA}
-              onChange={(e) => handleChangeA(e.target.value)}
-            >
-              {availableYears.map((yr) => (
-                <option key={yr} value={yr}>
-                  ឆ្នាំ {toKhmerDigits(yr)}
-                </option>
-              ))}
-            </select>
+            <RoyalPopoverSelect
+              variant="modal"
+              tone="royal"
+              columns={useTwoCols ? 2 : 1}
+              menuWidth={useTwoCols ? 236 : 188}
+              className="oa-cer-compare-select-pop"
+              value={normYearA}
+              triggerLabel={`ឆ្នាំ ${toKhmerDigits(normYearA)}`}
+              triggerTitle="ជ្រើសឆ្នាំទី ១"
+              sectionLabel="ជ្រើសឆ្នាំទី ១"
+              options={yearOptions}
+              onChange={handleChangeA}
+            />
             <button
               type="button"
               className="oa-cer-compare-swap-btn"
               title="ឆ្លាស់ឆ្នាំប្រៀបធៀប"
               aria-label="ឆ្លាស់ឆ្នាំប្រៀបធៀប"
-              onClick={() => onSelectPair(yearB, yearA)}
+              onClick={() => onSelectPair(normYearB, normYearA)}
             >
               <ArrowLeftRight size={14} strokeWidth={2.2} aria-hidden="true" />
             </button>
-            <select
-              className="oa-cer-compare-select"
-              aria-label="ជ្រើសឆ្នាំទី ២"
-              value={yearB}
-              onChange={(e) => handleChangeB(e.target.value)}
-            >
-              {availableYears.map((yr) => (
-                <option key={yr} value={yr}>
-                  ឆ្នាំ {toKhmerDigits(yr)}
-                </option>
-              ))}
-            </select>
+            <RoyalPopoverSelect
+              variant="modal"
+              tone="royal"
+              columns={useTwoCols ? 2 : 1}
+              menuWidth={useTwoCols ? 236 : 188}
+              className="oa-cer-compare-select-pop"
+              value={normYearB}
+              triggerLabel={`ឆ្នាំ ${toKhmerDigits(normYearB)}`}
+              triggerTitle="ជ្រើសឆ្នាំទី ២"
+              sectionLabel="ជ្រើសឆ្នាំទី ២"
+              options={yearOptions}
+              onChange={handleChangeB}
+            />
           </div>
 
           <div className="oa-cer-compare-right-group">

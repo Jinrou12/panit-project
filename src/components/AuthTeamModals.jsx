@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import {
   Activity,
+  Check,
   Eye,
   EyeOff,
   KeyRound,
@@ -548,24 +549,55 @@ export function AccountTeamModal({
                     />
                   </div>
                 </div>
-                <div className="oa-auth-grid-2">
-                  <div className="oa-auth-field">
-                    <label>ឋានៈ (Role)</label>
-                    <select value={newRole} onChange={(e) => setNewRole(e.target.value)}>
-                      <option value="assistant">📝 Assistant (បន្ថែម/កែតែសប្បុរសជន)</option>
-                      <option value="admin">🛡️ Admin (គ្រប់គ្រងឯកសារទាំងអស់)</option>
-                    </select>
+                <div className="oa-auth-field">
+                  <label>ឋានៈ (Role)</label>
+                  <div
+                    className="oa-auth-role-grid"
+                    role="radiogroup"
+                    aria-label="ជ្រើសឋានៈសមាជិក"
+                  >
+                    <button
+                      type="button"
+                      role="radio"
+                      aria-checked={newRole === 'assistant'}
+                      className={`oa-auth-role-card ${newRole === 'assistant' ? 'oa-is-selected' : ''}`}
+                      onClick={() => setNewRole('assistant')}
+                    >
+                      <span className="oa-auth-role-card-head">
+                        <span className="oa-auth-role-card-title">📝 Assistant</span>
+                        <span className="oa-auth-role-check" aria-hidden="true">
+                          {newRole === 'assistant' && <Check size={11} strokeWidth={3} />}
+                        </span>
+                      </span>
+                      <span className="oa-auth-role-card-desc">បន្ថែម/កែតែសប្បុរសជន</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      role="radio"
+                      aria-checked={newRole === 'admin'}
+                      className={`oa-auth-role-card ${newRole === 'admin' ? 'oa-is-selected' : ''}`}
+                      onClick={() => setNewRole('admin')}
+                    >
+                      <span className="oa-auth-role-card-head">
+                        <span className="oa-auth-role-card-title">🛡️ Admin</span>
+                        <span className="oa-auth-role-check" aria-hidden="true">
+                          {newRole === 'admin' && <Check size={11} strokeWidth={3} />}
+                        </span>
+                      </span>
+                      <span className="oa-auth-role-card-desc">គ្រប់គ្រងឯកសារទាំងអស់</span>
+                    </button>
                   </div>
-                  <div className="oa-auth-field">
-                    <label>ពាក្យសម្ងាត់ដំបូង</label>
-                    <input
-                      type="text"
-                      value={newPassword}
-                      onChange={(e) => setNewPassword(e.target.value)}
-                      placeholder="ឧ. 123456"
-                      required
-                    />
-                  </div>
+                </div>
+                <div className="oa-auth-field">
+                  <label>ពាក្យសម្ងាត់ដំបូង</label>
+                  <input
+                    type="text"
+                    value={newPassword}
+                    onChange={(e) => setNewPassword(e.target.value)}
+                    placeholder="ឧ. 123456"
+                    required
+                  />
                 </div>
                 {teamMsg && (
                   <div className={`oa-auth-alert ${teamMsg.type === 'error' ? 'oa-is-error' : 'oa-is-ok'}`}>

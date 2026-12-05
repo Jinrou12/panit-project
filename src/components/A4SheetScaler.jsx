@@ -1,10 +1,13 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   ArrowDownLeft,
   ArrowUpRight,
   ChevronDown,
   ChevronUp,
   Download,
+  FileSpreadsheet,
+  FileText,
   Printer,
   RotateCcw
 } from 'lucide-react';
@@ -146,8 +149,24 @@ export default function A4SheetScaler({
   const [isExportingWord, setIsExportingWord] = useState(false);
   const [isExportingExcel, setIsExportingExcel] = useState(false);
   const [isPrinting, setIsPrinting] = useState(false);
+  const [exportProgress, setExportProgress] = useState(null); // { kind: 'print'|'pdf'|'word'|'excel', pct, label, startedAt, elapsedSec }
   // Mobile (/m): Start collapsed by default (clean compact summary bar like Image 2); tap to expand KPI breakdown
   const [heroCollapsed, setHeroCollapsed] = useState(true);
+
+  useEffect(() => {
+    if (!exportProgress) return undefined;
+    const iv = window.setInterval(() => {
+      setExportProgress((prev) =>
+        prev
+          ? {
+              ...prev,
+              elapsedSec: Number(((Date.now() - prev.startedAt) / 1000).toFixed(1))
+            }
+          : prev
+      );
+    }, 200);
+    return () => window.clearInterval(iv);
+  }, [exportProgress?.kind, exportProgress?.startedAt]);
 
   const safeScale = Number.isFinite(scale) && scale >= 0.25 ? scale : 1;
   const effectiveSheetH = Math.max(
@@ -409,53 +428,86 @@ export default function A4SheetScaler({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [paperWidth]);
 
+  const startProgressSession = (kind, initialLabel) => {
+    const startedAt = Date.now();
+    setExportProgress({
+      kind,
+      pct: 2,
+      label: initialLabel,
+      startedAt,
+      elapsedSec: 0
+    });
+    return ({ pct, label }) => {
+      setExportProgress((prev) => {
+        if (!prev || prev.kind !== kind) return prev;
+        const safePct = Math.max(prev.pct, Math.min(100, Math.round(Number(pct) || prev.pct)));
+        return {
+          ...prev,
+          pct: safePct,
+          label: label || prev.label,
+          elapsedSec: Number(((Date.now() - prev.startedAt) / 1000).toFixed(1))
+        };
+      });
+    };
+  };
+
   const handleDownloadWord = async () => {
-    if (isExportingWord) return;
+    if (isExportingWord || exportProgress) return;
     setIsExportingWord(true);
+    const pushProgress = startProgressSession('word', 'កំពុងត្រៀមបង្កើតឯកសារ Word...');
     try {
       await flushInlineEditsAndWaitFrame();
       if (!sheetRef.current) return;
-      await exportA4SheetToWord(sheetRef.current, pdfFileName, orientation);
+      await exportA4SheetToWord(sheetRef.current, pdfFileName, orientation, pushProgress);
     } finally {
       setIsExportingWord(false);
+      setExportProgress(null);
     }
   };
 
   const handleDownloadExcel = async () => {
-    if (isExportingExcel) return;
+    if (isExportingExcel || exportProgress) return;
     setIsExportingExcel(true);
+    const pushProgress = startProgressSession('excel', 'កំពុងត្រៀមបង្កើតតារាង Excel...');
     try {
       await flushInlineEditsAndWaitFrame();
       if (!sheetRef.current) return;
-      await exportA4SheetToExcel(sheetRef.current, pdfFileName, orientation);
+      await exportA4SheetToExcel(sheetRef.current, pdfFileName, orientation, pushProgress);
     } finally {
       setIsExportingExcel(false);
+      setExportProgress(null);
     }
   };
 
   const handleDownloadPdf = async () => {
-    if (isExporting) return;
+    if (isExporting || exportProgress) return;
     setIsExporting(true);
+    const pushProgress = startProgressSession('pdf', 'កំពុងត្រៀមបង្កើតឯកសារ PDF...');
     try {
       await flushInlineEditsAndWaitFrame();
       if (!sheetRef.current) return;
-      await exportA4SheetToPdf(sheetRef.current, pdfFileName, orientation);
+      await exportA4SheetToPdf(sheetRef.current, pdfFileName, orientation, pushProgress);
     } finally {
       setIsExporting(false);
+      setExportProgress(null);
     }
   };
 
   const handlePrintSheet = async () => {
-    if (isPrinting) return;
+    if (isPrinting || exportProgress) return;
     setIsPrinting(true);
+    const pushProgress = startProgressSession('print', 'កំពុងត្រៀមឯកសារសម្រាប់ Print...');
     try {
       await flushInlineEditsAndWaitFrame();
       if (!sheetRef.current) return;
-      await printA4Sheet(sheetRef.current, orientation);
+      await printA4Sheet(sheetRef.current, orientation, pushProgress);
     } finally {
       setIsPrinting(false);
+      setExportProgress(null);
     }
   };
+
+  const liveExportPct = exportProgress ? exportProgress.pct : 0;
 
   const useMobileHero = isMobileView && Boolean(mobileHeroSummary);
   const useMobileSubMode = isMobileView && Boolean(mobileSubModeBar);
@@ -468,11 +520,11 @@ export default function A4SheetScaler({
         type="button"
         className="oa-btn-matte oa-btn-matte-pdf oa-m-exp-btn"
         onClick={handleDownloadPdf}
-        disabled={isExporting}
+        disabled={isExporting || Boolean(exportProgress)}
         title="ទាញយកជាឯកសារ PDF"
       >
         <Download size={15} strokeWidth={2.2} className="oa-m-exp-icon" aria-hidden="true" />
-        <span>{isExporting ? 'PDF...' : 'PDF'}</span>
+        <span>{isExporting ? `${liveExportPct}%` : 'PDF'}</span>
       </button>
       <TelegramSendButton
         sheetRef={sheetRef}
@@ -485,11 +537,11 @@ export default function A4SheetScaler({
         type="button"
         className="oa-btn-matte oa-btn-matte-print oa-m-exp-btn"
         onClick={handlePrintSheet}
-        disabled={isPrinting}
+        disabled={isPrinting || Boolean(exportProgress)}
         title="បោះពុម្ពឯកសារ A4"
       >
         <Printer size={15} strokeWidth={2.2} className="oa-m-exp-icon" aria-hidden="true" />
-        <span>{isPrinting ? 'Print...' : 'Print'}</span>
+        <span>{isPrinting ? `${liveExportPct}%` : 'Print'}</span>
       </button>
     </div>
   );
@@ -587,28 +639,28 @@ export default function A4SheetScaler({
                 type="button"
                 className="oa-btn-matte oa-btn-matte-word oa-pc-only-btn"
                 onClick={handleDownloadWord}
-                disabled={isExportingWord}
+                disabled={isExportingWord || Boolean(exportProgress)}
                 title="ទាញយកជាឯកសារ Microsoft Word (.docx)"
               >
-                {isExportingWord ? '⏳ Word...' : '📝 Word'}
+                {isExportingWord ? `⏳ ${liveExportPct}%` : '📝 Word'}
               </button>
               <button
                 type="button"
                 className="oa-btn-matte oa-btn-matte-excel oa-pc-only-btn"
                 onClick={handleDownloadExcel}
-                disabled={isExportingExcel}
+                disabled={isExportingExcel || Boolean(exportProgress)}
                 title="ទាញយកជាតារាង Microsoft Excel (.xlsx)"
               >
-                {isExportingExcel ? '⏳ Excel...' : '📊 Excel'}
+                {isExportingExcel ? `⏳ ${liveExportPct}%` : '📊 Excel'}
               </button>
               <button
                 type="button"
                 className="oa-btn-matte oa-btn-matte-pdf"
                 onClick={handleDownloadPdf}
-                disabled={isExporting}
+                disabled={isExporting || Boolean(exportProgress)}
                 title="ទាញយកជាឯកសារ PDF"
               >
-                {isExporting ? '⏳ PDF...' : '📥 PDF'}
+                {isExporting ? `⏳ ${liveExportPct}%` : '📥 PDF'}
               </button>
               <TelegramSendButton
                 sheetRef={sheetRef}
@@ -620,10 +672,10 @@ export default function A4SheetScaler({
                 type="button"
                 className="oa-btn-matte oa-btn-matte-print"
                 onClick={handlePrintSheet}
-                disabled={isPrinting}
+                disabled={isPrinting || Boolean(exportProgress)}
                 title="បោះពុម្ពឯកសារ A4"
               >
-                {isPrinting ? '⏳ Print...' : '🖨️ Print'}
+                {isPrinting ? `⏳ ${liveExportPct}%` : '🖨️ Print'}
               </button>
             </div>
           )}
@@ -847,6 +899,44 @@ export default function A4SheetScaler({
           </div>
         );
       })()}
+
+      {exportProgress &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div className="oa-tg-progress-card oa-no-print" role="status" aria-live="polite">
+            <div className="oa-tg-progress-top">
+              <span className="oa-tg-progress-title">
+                {exportProgress.kind === 'print' ? (
+                  <Printer size={14} className="oa-tg-progress-icon" />
+                ) : exportProgress.kind === 'pdf' ? (
+                  <Download size={14} className="oa-tg-progress-icon" />
+                ) : exportProgress.kind === 'excel' ? (
+                  <FileSpreadsheet size={14} className="oa-tg-progress-icon" />
+                ) : (
+                  <FileText size={14} className="oa-tg-progress-icon" />
+                )}
+                <span>
+                  {exportProgress.kind === 'print'
+                    ? 'កំពុងរៀបចំបោះពុម្ព (Print)'
+                    : exportProgress.kind === 'pdf'
+                      ? 'កំពុងទាញយក PDF'
+                      : exportProgress.kind === 'excel'
+                        ? 'កំពុងបង្កើត Excel (.xlsx)'
+                        : 'កំពុងបង្កើត Word (.docx)'}
+                </span>
+              </span>
+              <span className="oa-tg-progress-pct">{exportProgress.pct}%</span>
+            </div>
+            <div className="oa-tg-progress-track">
+              <div className="oa-tg-progress-fill" style={{ width: `${exportProgress.pct}%` }} />
+            </div>
+            <div className="oa-tg-progress-meta">
+              <span className="oa-tg-progress-stage">{exportProgress.label}</span>
+              <span className="oa-tg-progress-time">{exportProgress.elapsedSec.toFixed(1)}s</span>
+            </div>
+          </div>,
+          document.getElementById('ocean-admin-app') || document.body
+        )}
     </div>
   );
 }

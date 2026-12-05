@@ -1580,7 +1580,9 @@ export default function BudgetViews({
       );
 
     const isOpeningEditing = !isMobile && editingRow?.kind === 'opening';
+    const isOpeningMobileSelected = isMobile && editingRow?.kind === 'opening';
     const isEomDepositEditing = !isMobile && editingRow?.kind === 'eom_deposit';
+    const isEomDepositMobileSelected = isMobile && editingRow?.kind === 'eom_deposit';
     const budgetExportTitle =
       viewSubMode === 'eom_bank'
         ? `ថវិកាសម្រាប់ដំណាច់${monthFullTitle}`
@@ -1626,14 +1628,46 @@ export default function BudgetViews({
           }
         };
 
+        const voucherIdx = entriesWithRunning.findIndex((it) => it.id === id);
+        const prevVoucher = !isNew && voucherIdx > 0 ? entriesWithRunning[voucherIdx - 1] : null;
+        const nextVoucher =
+          !isNew && voucherIdx >= 0 && voucherIdx < entriesWithRunning.length - 1
+            ? entriesWithRunning[voucherIdx + 1]
+            : null;
+        const voucherBadge = isNew
+          ? 'ជួរថ្មី'
+          : voucherIdx >= 0
+            ? `ល.រ ${toKhmerDigits(voucherIdx + 2)}${
+                draft.voucherNo ? ` • សក្ខី. ${toKhmerDigits(draft.voucherNo)}` : ''
+              }`
+            : '';
+
         return (
           <MobileBottomSheetEditor
             isOpen
-            title={isNew ? 'បន្ថែមក្រឡោងថ្មី' : 'កែក្រឡោងចំណូល-ចំណាយ'}
-            subtitle={monthFullTitle}
-            icon={isNew ? <PlusCircle size={18} strokeWidth={2.2} /> : <Pencil size={16} strokeWidth={2.2} />}
+            activeKey={id}
+            title={isNew ? 'បន្ថែមចំណូល-ចំណាយ' : 'កែចំណូល-ចំណាយ'}
+            rowBadge={voucherBadge}
+            subtitle={isNew ? monthFullTitle : ''}
+            icon={isNew ? <PlusCircle size={16} strokeWidth={2.2} /> : <Pencil size={15} strokeWidth={2.2} />}
             onClose={cancelEditingRow}
             onSave={() => commitEditingRow()}
+            onPrev={
+              !isNew
+                ? () =>
+                    prevVoucher &&
+                    startVoucherRowEdit(prevVoucher, editingRow.focusField || 'description')
+                : null
+            }
+            onNext={
+              !isNew
+                ? () =>
+                    nextVoucher &&
+                    startVoucherRowEdit(nextVoucher, editingRow.focusField || 'description')
+                : null
+            }
+            hasPrev={Boolean(prevVoucher)}
+            hasNext={Boolean(nextVoucher)}
             onSaveAndContinue={
               isNew
                 ? () => {
@@ -1645,7 +1679,6 @@ export default function BudgetViews({
             onDelete={!isNew ? () => handleDeleteVoucher(id) : null}
           >
             <MobileSheetSegment
-              label="ប្រភេទប្រតិបត្តិការ"
               value={activeType}
               onChange={switchType}
               options={[
@@ -1653,13 +1686,13 @@ export default function BudgetViews({
                   value: 'income',
                   label: 'ចំណូល',
                   tone: 'income',
-                  icon: <ArrowDownLeft size={15} strokeWidth={2.5} />
+                  icon: <ArrowDownLeft size={14} strokeWidth={2.5} />
                 },
                 {
                   value: 'expense',
                   label: 'ចំណាយ',
                   tone: 'expense',
-                  icon: <ArrowUpRight size={15} strokeWidth={2.5} />
+                  icon: <ArrowUpRight size={14} strokeWidth={2.5} />
                 }
               ]}
             />
@@ -1669,6 +1702,7 @@ export default function BudgetViews({
               value={draft.description}
               placeholder="ឧ. ទិញសម្ភារៈសំណង់ ឬ ចំណូលបុណ្យ..."
               autoFocus={isNew || editingRow.focusField === 'description'}
+              onEnter={() => commitEditingRow()}
               onChange={(val) => {
                 const nextPatch = { description: val };
                 const autoAmt = findAutoFixedAmountRiel(val);
@@ -1693,6 +1727,7 @@ export default function BudgetViews({
                 value={activeRielVal}
                 currency="៛"
                 autoFocus={!isNew && (editingRow.focusField === 'incomeRiel' || editingRow.focusField === 'expenseRiel')}
+                onEnter={() => commitEditingRow()}
                 onChangeRaw={(raw) =>
                   updateVoucherDraftSmart(
                     activeType === 'income'
@@ -1707,6 +1742,7 @@ export default function BudgetViews({
                 value={activeUsdVal}
                 currency="$"
                 autoFocus={!isNew && (editingRow.focusField === 'incomeUsd' || editingRow.focusField === 'expenseUsd')}
+                onEnter={() => commitEditingRow()}
                 onChangeRaw={(raw) =>
                   updateVoucherDraftSmart(
                     activeType === 'income'
@@ -1719,11 +1755,12 @@ export default function BudgetViews({
 
             <div className="oa-mbs-grid-2">
               <MobileSheetTextInput
-                label="លេខសក្ខីបត្រ (ស្វ័យប្រវត្តិ)"
+                label="លេខសក្ខីបត្រ"
                 value={draft.voucherNo}
                 placeholder="ស្វ័យប្រវត្តិ"
                 inputMode="numeric"
                 autoFocus={!isNew && editingRow.focusField === 'voucherNo'}
+                onEnter={() => commitEditingRow()}
                 onChange={(val) =>
                   updateRowDraft({
                     voucherNo: val,
@@ -1736,6 +1773,7 @@ export default function BudgetViews({
                 value={draft.date}
                 placeholder={getTodayDDMMYYYY()}
                 autoFocus={!isNew && editingRow.focusField === 'date'}
+                onEnter={() => commitEditingRow()}
                 onChange={(val) => updateRowDraft({ date: val })}
               />
             </div>
@@ -1744,20 +1782,27 @@ export default function BudgetViews({
       }
 
       if (kind === 'opening') {
+        const firstEntry = entriesWithRunning[0] || null;
         return (
           <MobileBottomSheetEditor
             isOpen
+            activeKey="opening"
             title="កែសមតុល្យដើមគ្រា"
-            subtitle={monthFullTitle}
-            icon={<Pencil size={16} strokeWidth={2.2} />}
+            rowBadge="ល.រ ១"
+            icon={<Pencil size={15} strokeWidth={2.2} />}
             onClose={cancelEditingRow}
             onSave={() => commitEditingRow()}
+            onPrev={null}
+            onNext={firstEntry ? () => startVoucherRowEdit(firstEntry, 'description') : null}
+            hasPrev={false}
+            hasNext={Boolean(firstEntry)}
           >
             <MobileSheetTextInput
               label="ថ្ងៃ.ខែ.ឆ្នាំ ដើមគ្រា"
               value={draft.openingDate}
               placeholder={autoMonthDates.openingDate}
               autoFocus={editingRow.focusField === 'openingDate'}
+              onEnter={() => commitEditingRow()}
               onChange={(val) => updateRowDraft({ openingDate: val })}
             />
             <div className="oa-mbs-grid-2">
@@ -1766,6 +1811,7 @@ export default function BudgetViews({
                 value={draft.openingRiel}
                 currency="៛"
                 autoFocus={editingRow.focusField === 'openingRiel'}
+                onEnter={() => commitEditingRow()}
                 onChangeRaw={(raw) => updateRowDraft({ openingRiel: raw })}
               />
               <MobileSheetMoneyInput
@@ -1774,6 +1820,7 @@ export default function BudgetViews({
                 value={draft.openingUsd}
                 currency="$"
                 autoFocus={editingRow.focusField === 'openingUsd'}
+                onEnter={() => commitEditingRow()}
                 onChangeRaw={(raw) => updateRowDraft({ openingUsd: raw })}
               />
             </div>
@@ -1782,14 +1829,20 @@ export default function BudgetViews({
       }
 
       if (kind === 'eom_deposit') {
+        const firstWithdraw = withdrawList[0] || null;
         return (
           <MobileBottomSheetEditor
             isOpen
+            activeKey="eom_deposit"
             title="កែសាច់ប្រាក់ផ្ញើធនាគារ"
-            subtitle={`ដំណាច់${monthFullTitle}`}
-            icon={<Pencil size={16} strokeWidth={2.2} />}
+            rowBadge="ល.រ ១"
+            icon={<Pencil size={15} strokeWidth={2.2} />}
             onClose={cancelEditingRow}
             onSave={() => commitEditingRow()}
+            onPrev={null}
+            onNext={firstWithdraw ? () => startWithdrawRowEdit(firstWithdraw, 'description') : null}
+            hasPrev={false}
+            hasNext={Boolean(firstWithdraw)}
           >
             <div className="oa-mbs-grid-2">
               <MobileSheetMoneyInput
@@ -1797,6 +1850,7 @@ export default function BudgetViews({
                 value={draft.bankDepositRiel}
                 currency="៛"
                 autoFocus={editingRow.focusField === 'bankDepositRiel'}
+                onEnter={() => commitEditingRow()}
                 onChangeRaw={(raw) => updateRowDraft({ bankDepositRiel: raw })}
               />
               <MobileSheetMoneyInput
@@ -1805,6 +1859,7 @@ export default function BudgetViews({
                 value={draft.bankDepositUsd}
                 currency="$"
                 autoFocus={editingRow.focusField === 'bankDepositUsd'}
+                onEnter={() => commitEditingRow()}
                 onChangeRaw={(raw) => updateRowDraft({ bankDepositUsd: raw })}
               />
             </div>
@@ -1813,14 +1868,43 @@ export default function BudgetViews({
       }
 
       if (kind === 'withdraw') {
+        const withdrawIdx = withdrawList.findIndex((it) => it.id === id);
+        const prevWithdraw = !isNew && withdrawIdx > 0 ? withdrawList[withdrawIdx - 1] : null;
+        const nextWithdraw =
+          !isNew && withdrawIdx >= 0 && withdrawIdx < withdrawList.length - 1
+            ? withdrawList[withdrawIdx + 1]
+            : null;
+        const withdrawBadge = isNew
+          ? 'ជួរថ្មី'
+          : withdrawIdx >= 0
+            ? `ល.រ ${toKhmerDigits(withdrawIdx + 1)}`
+            : '';
+
         return (
           <MobileBottomSheetEditor
             isOpen
+            activeKey={id}
             title={isNew ? 'បន្ថែមចំណាយដំណាច់ខែ' : 'កែចំណាយដំណាច់ខែ'}
-            subtitle={`ដំណាច់${monthFullTitle}`}
-            icon={isNew ? <PlusCircle size={18} strokeWidth={2.2} /> : <Pencil size={16} strokeWidth={2.2} />}
+            rowBadge={withdrawBadge}
+            icon={isNew ? <PlusCircle size={16} strokeWidth={2.2} /> : <Pencil size={15} strokeWidth={2.2} />}
             onClose={cancelEditingRow}
             onSave={() => commitEditingRow()}
+            onPrev={
+              !isNew
+                ? () =>
+                    prevWithdraw &&
+                    startWithdrawRowEdit(prevWithdraw, editingRow.focusField || 'description')
+                : null
+            }
+            onNext={
+              !isNew
+                ? () =>
+                    nextWithdraw &&
+                    startWithdrawRowEdit(nextWithdraw, editingRow.focusField || 'description')
+                : null
+            }
+            hasPrev={Boolean(prevWithdraw)}
+            hasNext={Boolean(nextWithdraw)}
             onSaveAndContinue={
               isNew
                 ? () => {
@@ -1836,6 +1920,7 @@ export default function BudgetViews({
               value={draft.description}
               placeholder="វាយបរិយាយចំណាយ..."
               autoFocus={isNew || editingRow.focusField === 'description'}
+              onEnter={() => commitEditingRow()}
               onChange={(val) => {
                 const nextPatch = { description: val };
                 const autoAmt = findAutoFixedAmountRiel(val);
@@ -1852,6 +1937,7 @@ export default function BudgetViews({
                 value={draft.amountRiel}
                 currency="៛"
                 autoFocus={!isNew && editingRow.focusField === 'amountRiel'}
+                onEnter={() => commitEditingRow()}
                 onChangeRaw={(raw) => updateRowDraft({ amountRiel: raw })}
               />
               <MobileSheetMoneyInput
@@ -1860,12 +1946,12 @@ export default function BudgetViews({
                 value={draft.amountUsd}
                 currency="$"
                 autoFocus={!isNew && editingRow.focusField === 'amountUsd'}
+                onEnter={() => commitEditingRow()}
                 onChangeRaw={(raw) => updateRowDraft({ amountUsd: raw })}
               />
             </div>
 
             <MobileSheetSegment
-              label="ស្ថានភាពទូទាត់"
               value={draft.statusMode}
               onChange={(mode) => {
                 if (mode === 'unpaid') {
@@ -1903,6 +1989,7 @@ export default function BudgetViews({
                 label="នៅសល់ត្រូវដកបន្ថែម (រៀល)"
                 value={draft.remainingRiel}
                 currency="៛"
+                onEnter={() => commitEditingRow()}
                 onChangeRaw={(raw) => updateRowDraft({ remainingRiel: raw })}
               />
             )}
@@ -1912,6 +1999,7 @@ export default function BudgetViews({
               value={draft.note}
               placeholder="ផ្សេងៗ..."
               autoFocus={!isNew && editingRow.focusField === 'note'}
+              onEnter={() => commitEditingRow()}
               onChange={(val) => updateRowDraft({ note: val })}
             />
           </MobileBottomSheetEditor>
@@ -2005,9 +2093,9 @@ export default function BudgetViews({
                     className={
                       isOpeningEditing
                         ? 'oa-editing-active-row'
-                        : !isHistoricalLocked
-                          ? 'oa-editable-data-row'
-                          : ''
+                        : `${!isHistoricalLocked ? 'oa-editable-data-row' : ''} ${
+                            isOpeningMobileSelected ? 'oa-m-row-selected' : ''
+                          }`.trim()
                     }
                     onClick={isOpeningEditing ? (e) => e.stopPropagation() : undefined}
                   >
@@ -2559,9 +2647,9 @@ export default function BudgetViews({
                     className={
                       isEomDepositEditing
                         ? 'oa-editing-active-row'
-                        : !isHistoricalLocked
-                          ? 'oa-editable-data-row'
-                          : ''
+                        : `${!isHistoricalLocked ? 'oa-editable-data-row' : ''} ${
+                            isEomDepositMobileSelected ? 'oa-m-row-selected' : ''
+                          }`.trim()
                     }
                     onClick={isEomDepositEditing ? (e) => e.stopPropagation() : undefined}
                   >
@@ -3458,6 +3546,7 @@ export default function BudgetViews({
         {isMobile && mobileLetterForm?.kind === 'annual_meta' && (
           <MobileBottomSheetEditor
             isOpen
+            peekPaper={false}
             title="កែកាលបរិច្ឆេទ និងហត្ថលេខាប្រចាំឆ្នាំ"
             subtitle={`តារាងតាមដានថវិកា ប្រចាំឆ្នាំ${activeYearKh}`}
             icon={<Pencil size={16} strokeWidth={2.2} />}
@@ -3979,6 +4068,7 @@ export default function BudgetViews({
       {isMobile && mobileLetterForm?.kind === 'budget_req' && (
         <MobileBottomSheetEditor
           isOpen
+          peekPaper={false}
           title="កែលិខិតស្នើសុំថវិកា"
           subtitle={monthFullTitle}
           icon={<Pencil size={16} strokeWidth={2.2} />}

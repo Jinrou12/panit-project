@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   ArrowLeft,
   ArrowRight,
@@ -1470,8 +1471,49 @@ export default function OverallStatisticsView({
     return { count, riel, usd };
   }, [displayedPersons]);
 
+  const [statsExcelProgress, setStatsExcelProgress] = useState(null);
+
+  useEffect(() => {
+    if (!statsExcelProgress) return undefined;
+    const iv = window.setInterval(() => {
+      setStatsExcelProgress((prev) =>
+        prev
+          ? {
+              ...prev,
+              elapsedSec: Number(((Date.now() - prev.startedAt) / 1000).toFixed(1))
+            }
+          : prev
+      );
+    }, 200);
+    return () => window.clearInterval(iv);
+  }, [statsExcelProgress?.startedAt]);
+
   // ---- Export Styled Excel (.xlsx) matching the EXACT Active View & Active Filters on Screen ----
   const handleExportExcel = async () => {
+    if (statsExcelProgress) return;
+    const startedAt = Date.now();
+    setStatsExcelProgress({
+      pct: 3,
+      label: 'កំពុងត្រៀមបង្កើតតារាង Excel...',
+      startedAt,
+      elapsedSec: 0
+    });
+    const pushExcelProgress = ({ pct, label }) => {
+      setStatsExcelProgress((prev) => {
+        if (!prev) return prev;
+        const safePct = Math.max(prev.pct, Math.min(100, Math.round(Number(pct) || prev.pct)));
+        return {
+          ...prev,
+          pct: safePct,
+          label: label || prev.label,
+          elapsedSec: Number(((Date.now() - prev.startedAt) / 1000).toFixed(1))
+        };
+      });
+    };
+    const exportWithProgress = (opts) =>
+      exportStatisticsToExcelXlsx({ ...opts, onProgress: pushExcelProgress });
+
+    try {
     const periodTitleKh = summary.periodLabel || `ឆ្នាំ${summary.activeYearKh}`;
     const RIEL_FMT = '#,##0" ៛"';
     const USD_FMT = '"$"#,##0.00';
@@ -1482,7 +1524,7 @@ export default function OverallStatisticsView({
       activeFinanceView === 'expenses' &&
       expenseStageMode === 'comparison'
     ) {
-      await exportStatisticsToExcelXlsx({
+      await exportWithProgress({
         filename: `ស្ថិតិប្រៀបធៀបប្រភេទចំណាយទាំង៥ (${expCompYearAKh}-${expCompYearBKh}).xlsx`,
         sheetName: `ប្រភេទចំណាយ ${expCompYearA}-${expCompYearB}`,
         title: `ស្ថិតិប្រៀបធៀបប្រភេទចំណាយទាំង ៥ (${expCompYearAKh}–${expCompYearBKh})`,
@@ -1549,7 +1591,7 @@ export default function OverallStatisticsView({
 
     // 1A-YoY. Finance -> Cross-Year Comparison (Income & Expense by Month)
     if (sectionMode === 'finance' && activeFinanceView === 'comparison') {
-      await exportStatisticsToExcelXlsx({
+      await exportWithProgress({
         filename: `ស្ថិតិប្រៀបធៀបចំណូល-ចំណាយប្រចាំឆ្នាំ (${finCompYearAKh}-${finCompYearBKh}).xlsx`,
         sheetName: `ប្រៀបធៀប ${finCompYearA}-${finCompYearB}`,
         title: `ស្ថិតិប្រៀបធៀបចំណូល-ចំណាយប្រចាំឆ្នាំ (${finCompYearAKh}–${finCompYearBKh}) — វត្តខេមវ័ន`,
@@ -1620,7 +1662,7 @@ export default function OverallStatisticsView({
     // 1A. Finance -> Monthly Summary (matches the 6-col Monthly Summary table shown on screen)
     if (sectionMode === 'finance' && activeFinanceView === 'summary') {
       const mRows = finance.monthlyBreakdown || [];
-      await exportStatisticsToExcelXlsx({
+      await exportWithProgress({
         filename: `ស្ថិតិសង្ខេបចំណូល-ចំណាយតាមខែ ${periodTitleKh}.xlsx`,
         sheetName: 'សង្ខេបតាមខែ',
         title: `ស្ថិតិសង្ខេបចំណូល-ចំណាយតាមខែ — វត្តខេមវ័ន (បឹងស្នាយ)`,
@@ -1689,7 +1731,7 @@ export default function OverallStatisticsView({
       const totExpU = Number(
         displayedFinanceEntries.reduce((s, e) => s + (Number(e.expenseUsd) || 0), 0).toFixed(2)
       );
-      await exportStatisticsToExcelXlsx({
+      await exportWithProgress({
         filename: `ស្ថិតិបញ្ជីចំណូល-ចំណាយលម្អិត ${periodTitleKh}.xlsx`,
         sheetName: 'បញ្ជីលម្អិត',
         title: `បញ្ជីចំណូល-ចំណាយលម្អិត — វត្តខេមវ័ន (បឹងស្នាយ)`,
@@ -1766,7 +1808,7 @@ export default function OverallStatisticsView({
 
     // 2A-YoY. Ceremonies -> Cross-Year Comparison (Income, Expense, Balance across all ceremonies)
     if (sectionMode === 'ceremonies' && ceremonySubView === 'comparison') {
-      await exportStatisticsToExcelXlsx({
+      await exportWithProgress({
         filename: `ស្ថិតិប្រៀបធៀបកម្មវិធីបុណ្យ (${cerCompYearAKh}-${cerCompYearBKh}).xlsx`,
         sheetName: `ប្រៀបធៀបបុណ្យ ${cerCompYearA}-${cerCompYearB}`,
         title: `ស្ថិតិប្រៀបធៀបចំណូល-ចំណាយកម្មវិធីបុណ្យ (${cerCompYearAKh}–${cerCompYearBKh})`,
@@ -1837,7 +1879,7 @@ export default function OverallStatisticsView({
     // 2A. Ceremonies -> Summary of All Ceremonies (matches screen when viewing Summary)
     if (sectionMode === 'ceremonies' && ceremonyFilter === 'all' && ceremonySubView === 'summary') {
       const cRows = ceremonies.summaryRows || [];
-      await exportStatisticsToExcelXlsx({
+      await exportWithProgress({
         filename: `ស្ថិតិសង្ខេបកម្មវិធីបុណ្យទាំងអស់ ឆ្នាំ${summary.activeYearKh}.xlsx`,
         sheetName: 'សង្ខេបបុណ្យ',
         title: `ស្ថិតិសង្ខេបកម្មវិធីបុណ្យទាំងអស់ ឆ្នាំ ${summary.activeYearKh}`,
@@ -1906,7 +1948,7 @@ export default function OverallStatisticsView({
       const totExpU = Number(
         displayedCeremonyRecords.reduce((s, r) => s + (Number(r.expenseUsd) || 0), 0).toFixed(2)
       );
-      await exportStatisticsToExcelXlsx({
+      await exportWithProgress({
         filename: selectedCeremonyObj
           ? `ស្ថិតិលម្អិត ${selectedCeremonyObj.label} ឆ្នាំ${summary.activeYearKh}.xlsx`
           : `ស្ថិតិកម្មវិធីបុណ្យលម្អិត ឆ្នាំ${summary.activeYearKh}.xlsx`,
@@ -1975,7 +2017,7 @@ export default function OverallStatisticsView({
 
     // 3. Admin Letters Registry
     if (sectionMode === 'admin') {
-      await exportStatisticsToExcelXlsx({
+      await exportWithProgress({
         filename: `ស្ថិតិលិខិតរដ្ឋបាល ឆ្នាំ${summary.activeYearKh}.xlsx`,
         sheetName: 'ស្ថិតិរដ្ឋបាល',
         title: `បញ្ជីតាមដានលិខិតរដ្ឋបាល — ឆ្នាំ ${summary.activeYearKh}`,
@@ -2020,7 +2062,7 @@ export default function OverallStatisticsView({
       const totExpU = Number(
         displayedCategoryExpenseItems.reduce((s, e) => s + (Number(e.expenseUsd) || 0), 0).toFixed(2)
       );
-      await exportStatisticsToExcelXlsx({
+      await exportWithProgress({
         filename: `ស្ថិតិវិភាគចំណាយតាមប្រភេទ ${periodTitleKh}.xlsx`,
         sheetName: 'ប្រភេទចំណាយ',
         title: `វិភាគចំណាយតាមប្រភេទ — វត្តខេមវ័ន (បឹងស្នាយ)`,
@@ -2069,7 +2111,7 @@ export default function OverallStatisticsView({
     }
 
     // 4B. Finance Expenses -> Responsible Persons Breakdown
-    await exportStatisticsToExcelXlsx({
+    await exportWithProgress({
       filename: `ស្ថិតិចំណាយតាមអ្នកទទួលបន្ទុក ${periodTitleKh}.xlsx`,
       sheetName: 'អ្នកទទួលបន្ទុក',
       title: `ស្ថិតិចំណាយតាមអ្នកទទួលបន្ទុក — វត្តខេមវ័ន (បឹងស្នាយ)`,
@@ -2108,6 +2150,9 @@ export default function OverallStatisticsView({
       alignments: ['center', 'left', 'center', 'right', 'right', 'left'],
       numFmts: ['', '', '#,##0', RIEL_FMT, USD_FMT, '']
     });
+    } finally {
+      setStatsExcelProgress(null);
+    }
   };
 
   const accentClass =
@@ -2250,11 +2295,16 @@ export default function OverallStatisticsView({
                 type="button"
                 className="oa-ak-export-btn oa-ak-export-excel"
                 onClick={handleExportExcel}
+                disabled={Boolean(statsExcelProgress)}
                 title="ទាញយកទិន្នន័យជាឯកសារ Microsoft Excel (.xlsx)"
               >
                 <FileSpreadsheet size={15} />
-                <span className="oa-ak-sec-label-full">Export Excel</span>
-                <span className="oa-ak-sec-label-short">Excel</span>
+                <span className="oa-ak-sec-label-full">
+                  {statsExcelProgress ? `⏳ ${statsExcelProgress.pct}%` : 'Export Excel'}
+                </span>
+                <span className="oa-ak-sec-label-short">
+                  {statsExcelProgress ? `${statsExcelProgress.pct}%` : 'Excel'}
+                </span>
               </button>
 
               <button
@@ -5872,6 +5922,33 @@ export default function OverallStatisticsView({
           </div>
         )}
       </div>
+
+      {statsExcelProgress &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div className="oa-tg-progress-card oa-no-print" role="status" aria-live="polite">
+            <div className="oa-tg-progress-top">
+              <span className="oa-tg-progress-title">
+                <FileSpreadsheet size={14} className="oa-tg-progress-icon" />
+                <span>កំពុងបង្កើត Excel ស្ថិតិ (.xlsx)</span>
+              </span>
+              <span className="oa-tg-progress-pct">{statsExcelProgress.pct}%</span>
+            </div>
+            <div className="oa-tg-progress-track">
+              <div
+                className="oa-tg-progress-fill"
+                style={{ width: `${statsExcelProgress.pct}%` }}
+              />
+            </div>
+            <div className="oa-tg-progress-meta">
+              <span className="oa-tg-progress-stage">{statsExcelProgress.label}</span>
+              <span className="oa-tg-progress-time">
+                {statsExcelProgress.elapsedSec.toFixed(1)}s
+              </span>
+            </div>
+          </div>,
+          document.getElementById('ocean-admin-app') || document.body
+        )}
     </section>
   );
 }

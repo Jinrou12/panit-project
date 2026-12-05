@@ -185,11 +185,21 @@ export default function TelegramSendButton({
       if (format === 'pdf') {
         built = await buildA4SheetPdfBlob(sheetRef.current, pdfFileName, orientation, pushProgress);
       } else if (format === 'word') {
-        pushProgress({ pct: 14, label: 'កំពុងបង្កើតឯកសារ Word (.docx)...' });
-        built = await buildA4SheetWordBlob(sheetRef.current, pdfFileName, orientation);
+        built = await buildA4SheetWordBlob(
+          sheetRef.current,
+          pdfFileName,
+          orientation,
+          pushProgress,
+          [4, 34]
+        );
       } else if (format === 'excel') {
-        pushProgress({ pct: 14, label: 'កំពុងបង្កើតឯកសារ Excel (.xlsx)...' });
-        built = await buildA4SheetExcelBlob(sheetRef.current, pdfFileName, orientation);
+        built = await buildA4SheetExcelBlob(
+          sheetRef.current,
+          pdfFileName,
+          orientation,
+          pushProgress,
+          [4, 34]
+        );
       }
 
       if (!built || !built.blob) {

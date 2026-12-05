@@ -9,8 +9,70 @@
  *   Zero Microsoft Excel format warnings.
  */
 
+import { toKhmerDigits } from './khmerUtils';
+
 const KHMER_BODY_FONT = 'Khmer OS Siemreap';
 const KHMER_MOUL_FONT = 'Khmer OS Muol Light';
+
+function nextPaintFrame() {
+  return new Promise((resolve) => {
+    if (typeof window !== 'undefined' && typeof window.requestAnimationFrame === 'function') {
+      window.requestAnimationFrame(() => window.setTimeout(resolve, 0));
+    } else {
+      setTimeout(resolve, 0);
+    }
+  });
+}
+
+function makeProgressReporter(onProgress, progressRange = [4, 96], stage = 'export') {
+  const [minPct, maxPct] = progressRange;
+  const spanPct = Math.max(1, maxPct - minPct);
+  return (fraction, label) => {
+    if (typeof onProgress !== 'function') return;
+    const pct = Math.min(
+      maxPct,
+      Math.max(minPct, Math.round(minPct + spanPct * Math.min(1, Math.max(0, fraction))))
+    );
+    onProgress({ pct, stage, label });
+  };
+}
+
+/**
+ * Temporarily enforces authentic B&W export styles and strips mobile portrait-preview
+ * and selection highlight classes while reading computed layout/styles for Word & Excel,
+ * then restores every class cleanly.
+ */
+async function withCleanExportSheet(sheetElement, asyncFn) {
+  const STRIP_CLASSES = [
+    'oa-m-portrait-preview',
+    'oa-m-pc-mirror-sheet',
+    'oa-m-row-selected',
+    'oa-m-cell-selected',
+    'oa-donor-jump-highlight',
+    'oa-donor-dup-row'
+  ];
+  const hadExportBw = sheetElement.classList.contains('oa-export-bw');
+  const restored = [];
+
+  STRIP_CLASSES.forEach((cls) => {
+    if (sheetElement.classList.contains(cls)) {
+      sheetElement.classList.remove(cls);
+      restored.push([sheetElement, cls]);
+    }
+    sheetElement.querySelectorAll(`.${cls}`).forEach((el) => {
+      el.classList.remove(cls);
+      restored.push([el, cls]);
+    });
+  });
+
+  if (!hadExportBw) sheetElement.classList.add('oa-export-bw');
+  try {
+    return await asyncFn();
+  } finally {
+    if (!hadExportBw) sheetElement.classList.remove('oa-export-bw');
+    restored.forEach(([el, cls]) => el.classList.add(cls));
+  }
+}
 
 function stripFileExtension(filename = 'ឯកសាររដ្ឋបាល-A4') {
   return (
@@ -257,9 +319,15 @@ function getUnscaledWidth(el, sheetElement, exactSheetWidth) {
 export async function buildA4SheetWordBlob(
   sheetElement,
   filename = 'ឯកសាររដ្ឋបាល-A4.docx',
-  orientation = 'portrait'
+  orientation = 'portrait',
+  onProgress = null,
+  progressRange = [4, 95]
 ) {
   if (!sheetElement) return null;
+
+  const report = makeProgressReporter(onProgress, progressRange, 'word');
+  report(0.04, 'កំពុងផ្ទុកម៉ាស៊ីនបង្កើត Word (.docx)...');
+  await nextPaintFrame();
 
   const docx = await import('docx');
   const {
@@ -298,7 +366,13 @@ export async function buildA4SheetWordBlob(
   const marginRightTwips = marginLeftTwips;
   const printableWidthTwips = pageWidthTwips - marginLeftTwips - marginRightTwips;
 
+  report(0.12, 'កំពុងទាញរូបភាព និងក្បាច់រដ្ឋបាល...');
   const mediaMap = await preExtractSheetMedia(sheetElement);
+  const totalSheetRows = Math.max(
+    1,
+    Array.from(sheetElement.querySelectorAll('table tr')).filter((tr) => !isHiddenOrNoPrint(tr)).length
+  );
+  let processedSheetRows = 0;
 
   const NO_BORDER = { style: BorderStyle.NONE, size: 0, color: 'FFFFFF' };
   const NO_BORDERS = {
@@ -562,7 +636,7 @@ export async function buildA4SheetWordBlob(
     });
   }
 
-  function buildDataTable(tableEl, availableWidthTwips, inheritedCtx) {
+  async function buildDataTable(tableEl, availableWidthTwips, inheritedCtx) {
     const rows = Array.from(tableEl.querySelectorAll('tr')).filter((tr) => !isHiddenOrNoPrint(tr));
     if (rows.length === 0) return null;
 
@@ -620,11 +694,11 @@ export async function buildA4SheetWordBlob(
     const occupied = [];
     const wordRows = [];
 
-    rows.forEach((tr, rIdx) => {
+    for (let rIdx = 0; rIdx < rows.length; rIdx += 1) {
+      const tr = rows[rIdx];
       if (!occupied[rIdx]) occupied[rIdx] = [];
       let colCursor = 0;
       const wordCells = [];
-      const isHeaderRow = Boolean(tr.closest('thead'));
 
       Array.from(tr.children).forEach((cellEl) => {
         if (isHiddenOrNoPrint(cellEl)) return;
@@ -708,7 +782,17 @@ export async function buildA4SheetWordBlob(
           })
         );
       }
-    });
+
+      processedSheetRows += 1;
+      if (totalSheetRows > 45 && (processedSheetRows % 40 === 0 || processedSheetRows === totalSheetRows)) {
+        const frac = 0.16 + (processedSheetRows / totalSheetRows) * 0.62;
+        report(
+          frac,
+          `កំពុងរៀបចំ Word (ជួរ ${toKhmerDigits(processedSheetRows)}/${toKhmerDigits(totalSheetRows)})...`
+        );
+        await nextPaintFrame();
+      }
+    }
 
     if (wordRows.length === 0) return null;
 
@@ -755,7 +839,7 @@ export async function buildA4SheetWordBlob(
     });
   }
 
-  function convertBlockElementToDocxNodes(el, availableWidthTwips, inheritedCtx) {
+  async function convertBlockElementToDocxNodes(el, availableWidthTwips, inheritedCtx) {
     if (!el || el.nodeType !== 1 || isHiddenOrNoPrint(el)) return [];
 
     const cs = window.getComputedStyle(el);
@@ -763,7 +847,7 @@ export async function buildA4SheetWordBlob(
 
     // 1. Real data table
     if (el.tagName === 'TABLE') {
-      const tbl = buildDataTable(el, availableWidthTwips, ctx);
+      const tbl = await buildDataTable(el, availableWidthTwips, ctx);
       return tbl ? [tbl] : [];
     }
 
@@ -778,9 +862,9 @@ export async function buildA4SheetWordBlob(
       );
       const rightWidthTwips = availableWidthTwips - leftWidthTwips;
       const leftChildren = [];
-      Array.from(el.children).forEach((child) => {
-        leftChildren.push(...convertBlockElementToDocxNodes(child, leftWidthTwips, ctx));
-      });
+      for (const child of Array.from(el.children)) {
+        leftChildren.push(...(await convertBlockElementToDocxNodes(child, leftWidthTwips, ctx)));
+      }
       if (leftChildren.length === 0) return [];
       return [
         buildBorderlessLayoutTable(
@@ -802,7 +886,9 @@ export async function buildA4SheetWordBlob(
         );
         const sumW = widths.reduce((s, w) => s + w, 0) || 1;
         const marginTopPx = Math.max(0, parseFloat(cs.marginTop) || 0);
-        const cellSpecs = visibleChildren.map((child, idx) => {
+        const cellSpecs = [];
+        for (let idx = 0; idx < visibleChildren.length; idx += 1) {
+          const child = visibleChildren[idx];
           const cellW = Math.round((widths[idx] / sumW) * availableWidthTwips);
           const childCs = window.getComputedStyle(child);
           const childPadTop = Math.max(0, parseFloat(childCs.paddingTop) || 0);
@@ -815,15 +901,17 @@ export async function buildA4SheetWordBlob(
               })
             );
           }
-          Array.from(child.children).forEach((gc) => {
-            childNodes.push(...convertBlockElementToDocxNodes(gc, cellW, readStyleContext(child, ctx)));
-          });
+          for (const gc of Array.from(child.children)) {
+            childNodes.push(
+              ...(await convertBlockElementToDocxNodes(gc, cellW, readStyleContext(child, ctx)))
+            );
+          }
           if (childNodes.length === 0) {
             const p = buildParagraphFromElement(child, ctx);
             if (p) childNodes.push(p);
           }
-          return { widthTwips: cellW, children: childNodes };
-        });
+          cellSpecs.push({ widthTwips: cellW, children: childNodes });
+        }
 
         const out = [];
         if (marginTopPx > 6) {
@@ -882,7 +970,7 @@ export async function buildA4SheetWordBlob(
         if (cs.justifyContent === 'flex-end') {
           const rightW = Math.round(availableWidthTwips * childRatio);
           const leftW = availableWidthTwips - rightW;
-          const rightNodes = convertBlockElementToDocxNodes(child, rightW, ctx);
+          const rightNodes = await convertBlockElementToDocxNodes(child, rightW, ctx);
           const out = [];
           if (marginTopPx > 6) {
             out.push(
@@ -907,7 +995,7 @@ export async function buildA4SheetWordBlob(
         if (cs.justifyContent === 'flex-start' && childW / parentW < 0.72) {
           const leftW = Math.round(availableWidthTwips * childRatio);
           const rightW = availableWidthTwips - leftW;
-          const leftNodes = convertBlockElementToDocxNodes(child, leftW, ctx);
+          const leftNodes = await convertBlockElementToDocxNodes(child, leftW, ctx);
           return [
             buildBorderlessLayoutTable(
               [
@@ -934,13 +1022,14 @@ export async function buildA4SheetWordBlob(
         if (leftIndentTwips > 40) {
           specs.push({ widthTwips: leftIndentTwips, children: [] });
         }
-        visibleChildren.forEach((child, idx) => {
+        for (let idx = 0; idx < visibleChildren.length; idx += 1) {
+          const child = visibleChildren[idx];
           const cellW = Math.max(220, Math.round((widths[idx] / sumW) * usableW));
           const childNodes = hasBlockChild(child)
-            ? convertBlockElementToDocxNodes(child, cellW, ctx)
+            ? await convertBlockElementToDocxNodes(child, cellW, ctx)
             : [buildParagraphFromElement(child, ctx)].filter(Boolean);
           specs.push({ widthTwips: cellW, children: childNodes });
-        });
+        }
 
         return [buildBorderlessLayoutTable(specs, availableWidthTwips)];
       }
@@ -959,9 +1048,9 @@ export async function buildA4SheetWordBlob(
           })
         );
       }
-      Array.from(el.children).forEach((child) => {
-        out.push(...convertBlockElementToDocxNodes(child, availableWidthTwips, ctx));
-      });
+      for (const child of Array.from(el.children)) {
+        out.push(...(await convertBlockElementToDocxNodes(child, availableWidthTwips, ctx)));
+      }
       return out;
     }
 
@@ -979,15 +1068,11 @@ export async function buildA4SheetWordBlob(
   };
 
   const docChildren = [];
-  // Temporarily enforce pure Black & White while reading computed styles so Word exports stay 100% B&W
-  sheetElement.classList.add('oa-export-bw');
-  try {
-    Array.from(sheetElement.children).forEach((child) => {
-      docChildren.push(...convertBlockElementToDocxNodes(child, printableWidthTwips, rootCtx));
-    });
-  } finally {
-    sheetElement.classList.remove('oa-export-bw');
-  }
+  await withCleanExportSheet(sheetElement, async () => {
+    for (const child of Array.from(sheetElement.children)) {
+      docChildren.push(...(await convertBlockElementToDocxNodes(child, printableWidthTwips, rootCtx)));
+    }
+  });
 
   // Prevent Microsoft Word from auto-merging two consecutive <w:tbl> blocks with different column grids
   const separatedDocChildren = [];
@@ -1043,7 +1128,11 @@ export async function buildA4SheetWordBlob(
     ]
   });
 
+  report(0.86, 'កំពុងខ្ចប់ឯកសារ Word (.docx)...');
+  await nextPaintFrame();
+
   const blob = await Packer.toBlob(wordDoc);
+  report(1, 'បង្កើត Word រួចរាល់');
   const cleanBase = stripFileExtension(filename);
   return {
     blob,
@@ -1055,11 +1144,19 @@ export async function buildA4SheetWordBlob(
 export async function exportA4SheetToWord(
   sheetElement,
   filename = 'ឯកសាររដ្ឋបាល-A4.docx',
-  orientation = 'portrait'
+  orientation = 'portrait',
+  onProgress = null
 ) {
-  const result = await buildA4SheetWordBlob(sheetElement, filename, orientation);
+  const result = await buildA4SheetWordBlob(sheetElement, filename, orientation, onProgress, [4, 94]);
   if (!result) return;
+  if (typeof onProgress === 'function') {
+    onProgress({ pct: 98, stage: 'word', label: 'កំពុងទាញយកឯកសារ Word...' });
+  }
+  await nextPaintFrame();
   triggerBlobDownload(result.blob, result.filename);
+  if (typeof onProgress === 'function') {
+    onProgress({ pct: 100, stage: 'word', label: 'ទាញយក Word រួចរាល់ ១០០%!' });
+  }
 }
 
 // ============================================================================
@@ -1149,16 +1246,28 @@ async function loadExcelJS() {
 export async function buildA4SheetExcelBlob(
   sheetElement,
   filename = 'ឯកសាររដ្ឋបាល-A4.xlsx',
-  orientation = 'portrait'
+  orientation = 'portrait',
+  onProgress = null,
+  progressRange = [4, 95]
 ) {
   if (!sheetElement) return null;
+
+  const report = makeProgressReporter(onProgress, progressRange, 'excel');
+  report(0.04, 'កំពុងផ្ទុកម៉ាស៊ីនបង្កើត Excel (.xlsx)...');
+  await nextPaintFrame();
 
   const ExcelJS = await loadExcelJS();
   const isLandscape = orientation === 'landscape';
   const exactSheetWidth = isLandscape ? 1123 : 794;
   const cleanBase = stripFileExtension(filename);
 
+  report(0.12, 'កំពុងទាញរូបភាព និងទិន្នន័យតារាង...');
   const mediaMap = await preExtractSheetMedia(sheetElement);
+  const totalSheetRows = Math.max(
+    1,
+    Array.from(sheetElement.querySelectorAll('table tr')).filter((tr) => !isHiddenOrNoPrint(tr)).length
+  );
+  let processedSheetRows = 0;
 
   const wb = new ExcelJS.Workbook();
   wb.creator = 'Wat Khemavan Admin System';
@@ -1303,7 +1412,7 @@ export async function buildA4SheetExcelBlob(
     return r;
   }
 
-  function writeDataTableToExcel(tableEl) {
+  async function writeDataTableToExcel(tableEl) {
     const rows = Array.from(tableEl.querySelectorAll('tr')).filter((tr) => !isHiddenOrNoPrint(tr));
     if (rows.length === 0) return;
 
@@ -1321,11 +1430,13 @@ export async function buildA4SheetExcelBlob(
       if (sum > tableCols) tableCols = sum;
     });
 
-    rows.forEach((tr, rIdx) => {
+    for (let rIdx = 0; rIdx < rows.length; rIdx += 1) {
+      const tr = rows[rIdx];
       const excelRowNum = startRow + rIdx;
       if (!occupied[rIdx]) occupied[rIdx] = [];
       let colCursor = 0;
-      let maxRowHeight = isExcelTable ? 20 : 22;
+      // Generous minimum row height so Khmer vowels & subscripts never clip when printed from Excel
+      let maxRowHeight = isExcelTable ? 23 : 25;
 
       Array.from(tr.children).forEach((cellEl) => {
         if (isHiddenOrNoPrint(cellEl)) return;
@@ -1407,20 +1518,29 @@ export async function buildA4SheetExcelBlob(
           }
         }
 
-        // Estimate wrapped height so long Khmer descriptions never clip
+        // Estimate wrapped height generously so Khmer subjoined consonants & upper vowels never clip
         const spanWidthChars = colCharWidths
           .slice(c1 - 1, c2)
           .reduce((s, w) => s + w, 0);
         if (typeof value === 'string' && value.length > 0 && rSpan === 1) {
-          const estLines = Math.ceil(value.length / Math.max(8, spanWidthChars * 0.85));
-          maxRowHeight = Math.max(maxRowHeight, estLines * (fontSize + 8));
+          const estLines = Math.ceil(value.length / Math.max(8, spanWidthChars * 0.8));
+          maxRowHeight = Math.max(maxRowHeight, estLines * (fontSize + 10) + 4);
         }
 
         colCursor += cSpan;
       });
 
       ws.getRow(excelRowNum).height = maxRowHeight;
-    });
+      processedSheetRows += 1;
+      if (totalSheetRows > 45 && (processedSheetRows % 45 === 0 || processedSheetRows === totalSheetRows)) {
+        const frac = 0.16 + (processedSheetRows / totalSheetRows) * 0.64;
+        report(
+          frac,
+          `កំពុងរៀបចំ Excel (ជួរ ${toKhmerDigits(processedSheetRows)}/${toKhmerDigits(totalSheetRows)})...`
+        );
+        await nextPaintFrame();
+      }
+    }
 
     curRow = startRow + rows.length;
   }
@@ -1543,12 +1663,12 @@ export async function buildA4SheetExcelBlob(
     curRow = startRow + maxLines;
   }
 
-  function walkElementForExcel(el) {
+  async function walkElementForExcel(el) {
     if (!el || el.nodeType !== 1 || isHiddenOrNoPrint(el)) return;
     const cs = window.getComputedStyle(el);
 
     if (el.tagName === 'TABLE') {
-      writeDataTableToExcel(el);
+      await writeDataTableToExcel(el);
       curRow += 1; // clean breathing row below table
       return;
     }
@@ -1703,7 +1823,9 @@ export async function buildA4SheetExcelBlob(
     });
 
     if (hasBlock) {
-      visibleChildren.forEach(walkElementForExcel);
+      for (const vc of visibleChildren) {
+        await walkElementForExcel(vc);
+      }
       return;
     }
 
@@ -1735,15 +1857,17 @@ export async function buildA4SheetExcelBlob(
     });
   }
 
-  // Temporarily enforce pure Black & White while reading computed styles so Excel exports stay 100% B&W
-  sheetElement.classList.add('oa-export-bw');
-  try {
-    Array.from(sheetElement.children).forEach(walkElementForExcel);
-  } finally {
-    sheetElement.classList.remove('oa-export-bw');
-  }
+  await withCleanExportSheet(sheetElement, async () => {
+    for (const child of Array.from(sheetElement.children)) {
+      await walkElementForExcel(child);
+    }
+  });
+
+  report(0.86, 'កំពុងខ្ចប់ឯកសារ Excel (.xlsx)...');
+  await nextPaintFrame();
 
   const buffer = await wb.xlsx.writeBuffer();
+  report(1, 'បង្កើត Excel រួចរាល់');
   const mimeType = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
   const blob = new Blob([buffer], { type: mimeType });
   return {
@@ -1756,11 +1880,19 @@ export async function buildA4SheetExcelBlob(
 export async function exportA4SheetToExcel(
   sheetElement,
   filename = 'ឯកសាររដ្ឋបាល-A4.xlsx',
-  orientation = 'portrait'
+  orientation = 'portrait',
+  onProgress = null
 ) {
-  const result = await buildA4SheetExcelBlob(sheetElement, filename, orientation);
+  const result = await buildA4SheetExcelBlob(sheetElement, filename, orientation, onProgress, [4, 94]);
   if (!result) return;
+  if (typeof onProgress === 'function') {
+    onProgress({ pct: 98, stage: 'excel', label: 'កំពុងទាញយកឯកសារ Excel...' });
+  }
+  await nextPaintFrame();
   triggerBlobDownload(result.blob, result.filename);
+  if (typeof onProgress === 'function') {
+    onProgress({ pct: 100, stage: 'excel', label: 'ទាញយក Excel រួចរាល់ ១០០%!' });
+  }
 }
 
 // ============================================================================
@@ -1778,8 +1910,13 @@ export async function exportStatisticsToExcelXlsx({
   rows = [],
   totalsRow = null,
   alignments = [],
-  numFmts = []
+  numFmts = [],
+  onProgress = null
 }) {
+  const report = makeProgressReporter(onProgress, [4, 94], 'excel');
+  report(0.05, 'កំពុងផ្ទុកម៉ាស៊ីនបង្កើត Excel (.xlsx)...');
+  await nextPaintFrame();
+
   const ExcelJS = await loadExcelJS();
   const wb = new ExcelJS.Workbook();
   wb.creator = 'Wat Khemavan Admin System';
@@ -1894,7 +2031,8 @@ export async function exportStatisticsToExcelXlsx({
   const maxLens = headers.map((h) => Math.max(8, String(h || '').length + 4));
 
   // Data Rows
-  rows.forEach((rowArr, rIdx) => {
+  for (let rIdx = 0; rIdx < rows.length; rIdx += 1) {
+    const rowArr = rows[rIdx];
     const r = curRow;
     const isAlt = rIdx % 2 === 1;
     rowArr.forEach((val, cIdx) => {
@@ -1930,9 +2068,17 @@ export async function exportStatisticsToExcelXlsx({
         maxLens[cIdx] = Math.min(44, displayLen);
       }
     });
-    ws.getRow(r).height = 22;
+    ws.getRow(r).height = 24;
     curRow += 1;
-  });
+
+    if (rows.length > 45 && ((rIdx + 1) % 45 === 0 || rIdx === rows.length - 1)) {
+      report(
+        0.16 + ((rIdx + 1) / Math.max(1, rows.length)) * 0.66,
+        `កំពុងរៀបចំ Excel (ជួរ ${toKhmerDigits(rIdx + 1)}/${toKhmerDigits(rows.length)})...`
+      );
+      await nextPaintFrame();
+    }
+  }
 
   // Optional Totals Footer Row
   if (Array.isArray(totalsRow) && totalsRow.length > 0) {
@@ -1977,10 +2123,20 @@ export async function exportStatisticsToExcelXlsx({
   // Freeze header pane
   ws.views = [{ state: 'frozen', ySplit: headerRowNum, showGridLines: true }];
 
+  report(0.88, 'កំពុងខ្ចប់ឯកសារ Excel (.xlsx)...');
+  await nextPaintFrame();
+
   const buffer = await wb.xlsx.writeBuffer();
   const blob = new Blob([buffer], {
     type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
   });
   const cleanBase = stripFileExtension(filename);
+  if (typeof onProgress === 'function') {
+    onProgress({ pct: 98, stage: 'excel', label: 'កំពុងទាញយកឯកសារ Excel...' });
+  }
+  await nextPaintFrame();
   triggerBlobDownload(blob, `${cleanBase}.xlsx`);
+  if (typeof onProgress === 'function') {
+    onProgress({ pct: 100, stage: 'excel', label: 'ទាញយក Excel រួចរាល់ ១០០%!' });
+  }
 }
