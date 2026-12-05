@@ -61,11 +61,17 @@ Use for ceremony donor sheets, attendance/leave slips, or customer payment lists
 ក្បួន៖
 - ពិនិត្យទិសរូបភាព (rotateClockwiseDegrees: 0, 90, 180, ឬ 270)។
 - អានឈ្មោះខ្មែរតាមតួអក្សរពិត (ហាមកែឈ្មោះមនុស្សទៅជាពាក្យផ្សេងដោយស្វ័យប្រវត្តិ)។
-- ពាក្យវត្ត/កឋិន/ពិធីបុណ្យ៖ រក្សាពាក្យកាត់ "ឧ.ស" / "ឧបាសិកា/ឧបាសក" និង "កូនចៅ"; បំបែកពាក្យ "ត្រៃធំ / ត្រៃ / លៀង / អោយរួច" ដាក់ក្នុងប្រអប់ "note" (ចំណាំ៖ ពាក្យ "លៀង" ហាមអានច្រឡំជា "វៀន" ជាដាច់ខាត!)។
 - សញ្ញាចម្លងជួរលើ ("—〃—" ឬ "〃")៖ ត្រូវចម្លងតម្លៃទឹកប្រាក់ពីជួរខាងលើមកដាក់ឱ្យគ្រប់; បំប្លែងពាក្យខ្មែរ ("16 ម៉ឺន" = 160000, "40 ម៉ឺនរៀល" = 400000); យកតម្លៃថ្មីបើតម្លៃចាស់ត្រូវគូសឆូតចោល។
 - អានតួលេខគ្រប់ខ្ទង់ឱ្យត្រឹមត្រូវ ១០០% (បំប្លែងលេខខ្មែរ ០-៩ ទៅជាលេខអារ៉ាប់)។
 - ១ ជួរឈ្មោះ = ១ ខ្ទង់ក្នុង items (រំលងជួរសរុប/Total នៅខាងក្រោម និងហាមស្ទួនជួរពីតំបន់ត្រួតគ្នានៃរូបពង្រីកលើ/ក្រោម)។
+{{PROJECT_CONTEXT}}
 ```
+
+> **Optional `{{PROJECT_CONTEXT}}` Example (Pagoda / Ceremony Donor Lists ONLY)**:
+> Inject domain vocabulary strictly through `{{PROJECT_CONTEXT}}` — NEVER bake pagoda terms into school, clinic, or retail apps:
+> ```text
+> - ពាក្យវត្ត/កឋិន/ពិធីបុណ្យ៖ រក្សាពាក្យកាត់ "ឧ.ស" / "ឧបាសិកា/ឧបាសក" និង "កូនចៅ"; បំបែកពាក្យ "ត្រៃធំ / ត្រៃ / លៀង / អោយរួច" ដាក់ក្នុងប្រអប់ "note" (ចំណាំ៖ ពាក្យ "លៀង" ហាមអានច្រឡំជា "វៀន" ជាដាច់ខាត!)។
+> ```
 
 > **Orientation Note (Headerless Handwritten Notes)**: For sideways plain pen-ink notes with no printed shop header, single-pass `rotateClockwiseDegrees` can occasionally confuse `90°` vs `270°`. Use the 4-Thumbnail Upright Picker (`A=0°, B=90°, C=180°, D=270°`) when 100% sideways auto-rotation is required.
 

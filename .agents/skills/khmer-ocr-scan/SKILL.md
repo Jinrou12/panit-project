@@ -31,8 +31,8 @@ Never mix prompts, crops, or post-processing rules across different document typ
    - **Mode A — Receipts & Plain Handwritten Notes** (`financeOcrEngine` / `parseReceiptImageWithGemini`): income/expense bills, shop invoices, AND plain pen-ink notes on scrap/recycled paper.
    - **Mode B — Name + Money / Roster / Leave Slips** (`leaveOcrEngine` / donor list): handwritten Khmer person names matched against an optional master roster with medium-confidence review hints.
    - **Mode C — Khmer Voice-to-Table** (`parseKhmerAudioWithGemini`): spoken Khmer amounts (`៣លាន៣សែន២ពាន់ -> 3302000`) converted directly into structured rows.
-3. **Project Profile (Only 5–10 lines customized per project)**:
-   - Organization/shop context, known recurring names/roster (only attached when actually seen/heard), default currency (`KHR` vs `USD`), and domain-specific shortcuts (e.g., utility bill `alreadyPaid: true`).
+3. **Project Profile (Only 5–10 lines customized per project — injected as `{{PROJECT_CONTEXT}}`)**:
+   - Organization/shop/ceremony context, known recurring names/roster (only attached when actually seen/heard), default currency (`KHR` vs `USD`), and domain-specific shortcuts (e.g., utility bill `alreadyPaid: true`). Never bake one organization's vocabulary into generic Mode A or Mode B prompts.
 
 ---
 
@@ -57,12 +57,14 @@ Never mix prompts, crops, or post-processing rules across different document typ
    - Always attach a secondary zoomed crop (`contrast(1.12–1.14)`) focused on the key zone:
      - Receipts & handwritten notes: `x: 4%..96%, y: 12%..92%` (wide enough not to clip top handwritten lines).
      - Structured forms / leave slips (`ann klee`): dedicated Name-Line crop (`y: 25%..44%`, 1.4x upscale) + Reason/Date crop + bottom-right Signature cross-check crop.
-7. **Use `thinkingLevel: 'MEDIUM'` on `gemini-3-flash-preview` & Skip Thought Parts**:
-   - `LOW` thinking misses sideways orientation and drops digits on messy Khmer cursive. Use `thinkingLevel: 'MEDIUM'` (24s timeout, 12.5s hedged race to fallback model) on `gemini-3-flash-preview`, and `thinkingBudget: 1024` on fallback models (`gemini-3.6-flash` -> `gemini-3.5-flash`).
+7. **Resilient Thinking Config, Multi-Model Pool & Self-Healing Transport Guards**:
+   - `LOW` thinking misses sideways orientation and drops digits on messy Khmer cursive receipts/notes, while dense 10–25 row lists stall in `MEDIUM`. Match thinking depth to document type (`MEDIUM` for 1–8 line handwritten notes/receipts, `LOW` + 2-half crops for dense 10–25 row sheets, `MINIMAL` for 4-thumb routing).
+   - Route across a resilient multi-model Flash pool (e.g., `gemini-3-flash-preview`, `gemini-3.5-flash-lite`, `gemini-3.5-flash`, `gemini-3.6-flash`, `gemini-3.7-flash`) with hedged parallel racing, **HTTP 400 `stripThinking` auto-retry** (if a model rejects `thinkingConfig`, immediately retry once without it), **Weak-Network adaptive timeouts** (`+5s` timeout & `+3s` hedge delay on slow mobile connections), and **Cross-Model Flakiness Guard** (quarantine a flaky model rather than blaming healthy keys when backup models rescue `>= 3` keys).
    - Always filter out `{ thought: true }` parts before parsing JSON, and unwrap accidental `[ {...} ]` top-level arrays.
-8. **Dual-Mode Client + Vercel Serverless Proxy (`/api/gemini`)**:
-   - Local dev can use `VITE_GEMINI_API_KEY` or user-saved key; production Vercel deployments MUST call `/api/gemini` reading server-side `GEMINI_API_KEY` so PC and all mobile devices get identical results with zero leaked keys.
-   - Keep `thinkingConfig` and timeouts 100% synced between client service and `api/gemini.js`.
+8. **Dual-Mode Client + Vercel Serverless Proxy (`/api/gemini`) & Zero Hardcoded Secrets**:
+   - Local dev can use `VITE_GEMINI_API_KEY` or a user-saved key; production Vercel deployments MUST call `/api/gemini` reading server-side `process.env.GEMINI_API_KEY` (or `GEMINI_API_KEYS`) so PC and all mobile devices get identical results with zero leaked keys.
+   - **Zero Hardcoded Secrets**: NEVER hardcode API keys, Supabase service keys, or Telegram alert bot tokens inside `api/*.js` fallbacks — read every secret strictly from `process.env.*`.
+   - Keep `thinkingConfig`, model pool order, and timeouts 100% synced between client service and `api/gemini.js`.
 9. **100% Honest Khmer Error Classification (Never Blame Wi-Fi Falsely)**:
    - Strictly distinguish: `navigator.onLine === false` (Offline) vs `Failed to fetch` (Network Drop) vs `503/500` (Google AI Overloaded) vs `429` (Rate Limit — 60s RPM vs 30m Daily cooldown) vs `Timeout` (AI Slow — explicitly tell user *"មិនមែនដាច់អ៊ីនធឺណិតទេ"*).
 10. **Human-in-the-Loop Review UX & Self-Learning Disambiguation**:
@@ -84,11 +86,14 @@ When asked to add or upgrade Khmer OCR/scanning in a new or existing project:
    - Load [prompts-and-parsing.md](./references/prompts-and-parsing.md) before writing prompts, JSON normalizers, currency/digit parsers, or learned-correction memory.
    - Load [transport-and-ui.md](./references/transport-and-ui.md) before implementing `/api/gemini`, hedged racing, 4-thumb auto-orient, `ReceiptCameraModal` (`object-fit: cover` crop + torch), or the 2-panel review UI.
 3. **Implement Isolated Files**:
-   - `api/gemini.js` (Vercel serverless proxy with synced `thinkingConfig` + 3-model fallback)
-   - `src/utils/ocrCore.js` or `src/utils/geminiCaptureService.js` (transport, image prep, rotation, honest errors)
-   - Dedicated domain engine(s) with **Project Profile** injected cleanly at the bottom of the prompt
+   - `api/gemini.js` (Vercel serverless proxy reading strictly `process.env.*` with synced `thinkingConfig` + resilient multi-model fallback chain)
+   - `src/utils/ocrCore.js` or `src/utils/geminiCaptureService.js` (transport, image prep, rotation, 400 `stripThinking` retry, weak-network adaptation, honest errors)
+   - Dedicated domain engine(s) with **Project Profile (`{{PROJECT_CONTEXT}}`)** injected cleanly at the bottom of the prompt
    - Guide-frame camera modal + 2-panel review modal (both Mobile and PC)
-4. **Verify Before Declaring Done**:
-   - Test against at least one **real rotated handwritten note** and one **shop receipt** (confirm `rotateClockwiseDegrees`, exact multi-digit amounts, zero hallucinated shop words, and clean bullet stripping).
-   - Verify production build (`npm run build` / `npm.cmd run build`) exits with code `0`.
-   - Remind the user to set `GEMINI_API_KEY` in Vercel Project Settings before deploying.
+4. **Verify Against Standard Cambodian OCR Benchmark Checklist Before Declaring Done**:
+   - **Rotated handwritten note (`90°` / `270°`)**: confirm upright auto-orientation, clean bullet stripping (`- ` / `• `), and zero hallucinated print-shop terms.
+   - **Scrap/recycled paper with faint bleed-through**: confirm only real pen ink is read and back-side print is ignored.
+   - **Non-round & edge-case numbers**: verify exact multi-digit KHR (`31,010៛`, `41,012៛`), dot thousands (`21.200៛ -> 21200`), Khmer digits (`១២,៥០០៛`), crossed-out `$` replaced with `៛`, and dual-currency totals (`35$ = 140,000៛`) are NOT double-counted.
+   - **Dense multi-row name+money sheet (if Mode B used)**: verify 15–25 rows finish promptly with 2-half crops, ditto marks (`—〃—`) inherit upper-row amounts, and subtotal/Total rows are skipped.
+   - **Error honesty & secret safety**: confirm offline/timeout/503/429 return accurate Khmer messages and zero secrets are hardcoded in `api/*.js`.
+   - **Production build**: run `npm run build` / `npm.cmd run build` (must exit with code `0`) and remind the user to configure `GEMINI_API_KEY` (and any alert tokens) in Vercel Project Settings before deploying.

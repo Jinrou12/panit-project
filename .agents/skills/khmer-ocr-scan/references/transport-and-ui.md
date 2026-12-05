@@ -4,26 +4,34 @@ Distilled from `phanit/api/gemini.js`, `phanit/src/utils/geminiCaptureService.js
 
 ---
 
-## 1. Model Chain, `thinkingConfig` & Vercel Serverless Proxy
+## 1. Resilient Model Chain, `thinkingConfig` & Vercel Serverless Proxy
 
 Keep client and server settings **100% synced** so PC and Mobile produce identical results on Vercel:
 
-- **Primary model**: `gemini-3-flash-preview` (`temperature: 0.0`, `responseMimeType: 'application/json'`):
-  - **Short receipts / 1–8 line handwritten notes**: `thinkingConfig: { thinkingLevel: 'MEDIUM' }` (~7–9s).
-  - **Dense 10–25 row donor/name sheets**: `thinkingConfig: { thinkingLevel: 'LOW' }` + **2-Half Zoomed Strips** (`topHalf 0..55%` + `bottomHalf 48..100%`) so dense sheets finish in ~6–12s instead of stalling >180s in `MEDIUM` thinking!
-- **Fallback models (4-model free-tier resilient chain)**: `gemini-3.6-flash` -> `gemini-3.5-flash` -> `gemini-3.7-flash` (`thinkingBudget: 512` for dense lists, `1024` for receipts/notes). Note: `gemini-3.1-pro-preview` has `limit: 0` on free tier and `gemini-2.5-flash` is retired for new keys.
+- **Thinking Depth by Document Complexity (`temperature: 0.0`, `responseMimeType: 'application/json'`)**:
+  - **4-thumbnail routing / angle detection**: `thinkingConfig: { thinkingLevel: 'MINIMAL' }` (or `thinkingBudget: 0`), `timeoutMs: 10000`.
+  - **Short receipts / 1–8 line handwritten notes**: `gemini-3-flash-preview` with `thinkingConfig: { thinkingLevel: 'MEDIUM' }` (~7–9s; fallback `thinkingBudget: 1024`).
+  - **Dense 10–25 row donor/name sheets**: `thinkingConfig: { thinkingLevel: 'LOW' }` (fallback `thinkingBudget: 512`) + **2-Half Zoomed Strips** (`topHalf 0..55%` + `bottomHalf 48..100%`) so dense sheets finish in ~6–12s instead of stalling >180s in `MEDIUM` thinking!
+- **Resilient Multi-Model Pool (Free-Tier Safe)**:
+  - Single-key Vercel proxy chain (accuracy-first): `gemini-3-flash-preview` -> `gemini-3.6-flash` -> `gemini-3.5-flash` -> `gemini-3.7-flash`.
+  - Multi-key 2-Basket fastest-first pool (as in `ann klee`): `['gemini-3.5-flash-lite', 'gemini-3-flash-preview', 'gemini-3.5-flash', 'gemini-3.6-flash', 'gemini-3.7-flash', 'gemini-3.8-flash']` sorted dynamically by verified probe latency.
+  - Note: `gemini-3.1-pro-preview` has `limit: 0` on free tier and `gemini-2.5-flash` is retired for new keys.
+- **HTTP 400 `stripThinking` Auto-Retry (from `ann klee/ocrCore.js`)**:
+  - Only send `{ thinkingLevel }` to models that support it (e.g., `gemini-3-flash-preview`); send `{ thinkingBudget }` to other Flash variants.
+  - If ANY model returns HTTP `400` because it rejects `thinkingConfig`, immediately retry once cleanly with `stripThinking: true` (omitting `thinkingConfig`) instead of quarantining the key or failing the scan!
 - **UI Guard Rule for Vercel Proxy**: NEVER block photo/audio scan on client with `if (!apiKey) return;` — let the service automatically fall back to `POST /api/gemini` on Vercel! Only open the API Key input box if `/api/gemini` itself fails with a missing-key error.
-- **Timeouts & Hedged Racing**:
-  - `MODEL_TIMEOUT_MS = 24000` (24s per model attempt)
-  - `HEDGE_DELAY_MS = 12500` (if Model #1 stalls past 12.5s, launch Model #2 in parallel and take the first valid JSON winner, aborting the loser!).
-- **Dual-Mode Routing**:
-  - If explicit local key (`localStorage` or `VITE_GEMINI_API_KEY`) is present -> call Google API directly with hedged racing.
-  - Otherwise (production Vercel) -> `POST /api/gemini` with `{ prompt, mimeType, base64Data, tableCropBase64 }`. The serverless function reads hidden `process.env.GEMINI_API_KEY` and executes the exact same 3-model fallback chain.
+- **Timeouts, Hedged Racing & Weak-Network Adaptation**:
+  - Standard defaults: `MODEL_TIMEOUT_MS = 24000` (16–24s by mode), `HEDGE_DELAY_MS = 6000–12500` (if Attempt #1 stalls past `hedgeDelayMs`, launch Attempt #2 in parallel on `(Model #2, Key #2)` and take the first valid JSON winner, aborting the loser without quarantining the aborted key!).
+  - **Weak-Network Adaptation**: Detect weak cellular links via `navigator.connection` (`effectiveType` in `['slow-2g', '2g', '3g']` or `rtt >= 400ms` or `downlink < 1.5`) and automatically add `+5000ms` to `timeoutMs` and `+3000ms` to `hedgeDelayMs` so rural mobile scans don't time out prematurely.
+- **Dual-Mode Routing & Zero Hardcoded Secrets**:
+  - If an explicit local key (`localStorage` or `VITE_GEMINI_API_KEY`) is present -> call Google API directly with hedged racing.
+  - Otherwise (production Vercel) -> `POST /api/gemini` with `{ prompt, mimeType, base64Data, tableCropBase64 }`. The serverless function reads hidden `process.env.GEMINI_API_KEY` (or `GEMINI_API_KEYS`) and executes the exact same resilient multi-model fallback chain.
+  - **Security Rule**: NEVER hardcode API keys, Supabase keys, or Telegram alert bot tokens as fallbacks inside `api/*.js` — read all credentials strictly from `process.env.*`.
 - **2-Basket Self-Healing Monitor (`geminiKeyMonitor.js` + `/api/key-health`, adapted from `ann klee`)**:
   - **Level 1 — Model Baskets**: Basket 1 (`🟢 Healthy`) sorted fastest-first vs Basket 2 (`🔒 Quarantined` 503/404/Timeout for `90s`, auto-healed via real 1×1 PNG vision probe).
   - **Level 2 — Key Baskets**: Basket 1 (`🟢 Healthy`, Round-Robin balanced across `GEMINI_API_KEYS` multi-key pool) vs Basket 2 (`🔒 Quarantined`: `65s` RPM `429`, `30m` Daily `429`, `60m` `401/403`, auto-healed in background).
+  - **Cross-Model Flakiness Guard**: When probing keys on the primary model, if a key hits Timeout/503, immediately cross-verify against a backup healthy model before blaming the key! If `>= 3` keys fail on the primary model but are rescued by the backup model, quarantine the *primary model* instead of the keys. Likewise, if `0` models are healthy (global Google outage), NEVER mark keys as broken!
   - Persist ONLY non-reversible key fingerprints + masked labels (`AQ.Ab8...xxxx`) in storage/API responses — NEVER expose raw keys.
-  - Hedged Racing pairs `(Model #1, Key #1)` against `(Model #2, Key #2)` so a quota-hit key immediately hands off to a healthy key in milliseconds!
 
 ---
 
