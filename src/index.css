@@ -3948,21 +3948,234 @@ body {
     grid-column: span 1;
   }
 
-  .oa-year-portal-hero {
-    padding: 14px 14px;
+  /* Compact PC-Parity Mobile Year Archive Portal (/mobile ONLY — zero PC impact) */
+  #ocean-admin-app .oa-year-portal-wrap {
+    gap: 10px;
   }
 
-  .oa-year-portal-title {
-    font-size: 14.5px;
+  #ocean-admin-app .oa-year-portal-hero {
+    padding: 11px 12px;
+    border-radius: 16px;
+    gap: 9px;
   }
 
-  .oa-year-cards-grid {
-    grid-template-columns: 1fr;
+  #ocean-admin-app .oa-year-portal-hero-left {
+    gap: 9px;
+    width: 100%;
   }
 
-  .oa-year-back-btn {
+  #ocean-admin-app .oa-year-hero-emblem {
+    width: 38px;
+    height: 38px;
+  }
+
+  #ocean-admin-app .oa-year-portal-title {
+    font-size: 12.8px;
+    line-height: 1.38;
+  }
+
+  #ocean-admin-app .oa-year-portal-subtitle {
+    margin-top: 2px;
+    font-size: 10.6px;
+    line-height: 1.4;
+  }
+
+  #ocean-admin-app .oa-year-back-btn {
     width: 100%;
     justify-content: center;
+    padding: 6.5px 12px;
+    font-size: 11.6px;
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  #ocean-admin-app .oa-year-cards-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  #ocean-admin-app .oa-year-card {
+    border-radius: 15px;
+    border-width: 1.25px;
+  }
+
+  #ocean-admin-app .oa-year-card-head {
+    padding: 8px 9px;
+    gap: 4px;
+    align-items: flex-start;
+  }
+
+  #ocean-admin-app .oa-year-card-head > div {
+    min-width: 0;
+  }
+
+  #ocean-admin-app .oa-year-card-eyebrow {
+    font-size: 9.2px;
+    line-height: 1.25;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  #ocean-admin-app .oa-year-card-number {
+    font-size: 14.5px;
+    line-height: 1.3;
+    margin-top: 1px;
+  }
+
+  #ocean-admin-app .oa-year-open-pill {
+    padding: 2px 6px;
+    font-size: 8.8px;
+    flex-shrink: 0;
+  }
+
+  #ocean-admin-app .oa-year-card-body {
+    padding: 8px 8px 9px;
+    gap: 6px;
+  }
+
+  #ocean-admin-app .oa-year-balance-box {
+    padding: 6px 8px;
+    border-radius: 10px;
+  }
+
+  #ocean-admin-app .oa-year-balance-label {
+    font-size: 9.4px;
+    line-height: 1.25;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  #ocean-admin-app .oa-year-balance-riel {
+    font-size: 13.4px;
+    line-height: 1.25;
+    margin-top: 1px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  #ocean-admin-app .oa-year-balance-usd {
+    font-size: 10.6px;
+    line-height: 1.25;
+  }
+
+  #ocean-admin-app .oa-year-kpi-grid {
+    grid-template-columns: 1fr;
+    gap: 4px;
+  }
+
+  #ocean-admin-app .oa-year-kpi-tile {
+    padding: 5px 7px;
+    border-radius: 9px;
+    gap: 1px;
+  }
+
+  #ocean-admin-app .oa-year-kpi-label {
+    font-size: 9.4px;
+    line-height: 1.25;
+  }
+
+  #ocean-admin-app .oa-year-kpi-val {
+    font-size: 11.2px;
+    line-height: 1.25;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  #ocean-admin-app .oa-year-kpi-sub {
+    font-size: 10px;
+    line-height: 1.2;
+  }
+
+  #ocean-admin-app .oa-year-tags-row {
+    gap: 3px;
+  }
+
+  #ocean-admin-app .oa-year-meta-tag {
+    padding: 2px 5.5px;
+    font-size: 9.2px;
+    gap: 2.5px;
+  }
+
+  #ocean-admin-app .oa-year-quick-links {
+    gap: 4px;
+  }
+
+  #ocean-admin-app .oa-year-quick-chip {
+    flex: 1 1 auto;
+    min-width: 0;
+    padding: 4px 6px;
+    font-size: 9.6px;
+    gap: 3px;
+    white-space: nowrap;
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  #ocean-admin-app .oa-year-enter-btn {
+    padding: 7px 6px;
+    font-size: 10.6px;
+    border-radius: 10px;
+    line-height: 1.3;
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  #ocean-admin-app .oa-year-create-inner {
+    padding: 12px 9px;
+    gap: 6px;
+  }
+
+  #ocean-admin-app .oa-year-create-icon {
+    width: 34px;
+    height: 34px;
+    font-size: 20px;
+  }
+
+  #ocean-admin-app .oa-year-create-title {
+    font-size: 12.2px;
+    line-height: 1.3;
+  }
+
+  #ocean-admin-app .oa-year-create-desc {
+    font-size: 9.6px;
+    line-height: 1.42;
+  }
+
+  #ocean-admin-app .oa-year-create-form {
+    gap: 5px;
+    margin-top: 2px;
+  }
+
+  #ocean-admin-app .oa-year-create-form .oa-field-label {
+    font-size: 10px;
+  }
+
+  #ocean-admin-app .oa-year-create-form input {
+    height: 34px;
+    padding: 4px 8px;
+    font-size: 16px;
+    border-radius: 9px;
+  }
+
+  #ocean-admin-app .oa-year-error-text {
+    font-size: 10px;
+  }
+}
+
+@media (min-width: 720px) and (max-width: 1080px) {
+  #ocean-admin-app .oa-year-cards-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px;
+  }
+}
+
+@media (max-width: 340px) {
+  #ocean-admin-app .oa-year-cards-grid {
+    grid-template-columns: 1fr;
   }
 }
 
@@ -11730,8 +11943,19 @@ body {
   }
 
   #ocean-admin-app .oa-backup-safety-bar {
-    padding: 10px 12px;
-    gap: 8px;
+    margin-top: 0;
+    padding: 9px 11px;
+    border-radius: 14px;
+    gap: 7px;
+  }
+
+  #ocean-admin-app .oa-backup-safety-info strong {
+    font-size: 12px;
+  }
+
+  #ocean-admin-app .oa-backup-safety-info span {
+    font-size: 10.5px;
+    line-height: 1.38;
   }
 
   #ocean-admin-app .oa-backup-safety-actions {
@@ -11743,9 +11967,12 @@ body {
 
   #ocean-admin-app .oa-backup-btn-primary,
   #ocean-admin-app .oa-backup-btn-secondary {
-    padding: 7.5px 8px;
-    font-size: 11.2px;
+    padding: 6.5px 8px;
+    font-size: 11px;
+    border-radius: 9px;
     width: 100%;
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
   }
 }
 
