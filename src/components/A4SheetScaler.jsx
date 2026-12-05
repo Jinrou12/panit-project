@@ -3,13 +3,16 @@ import { createPortal } from 'react-dom';
 import {
   ArrowDownLeft,
   ArrowUpRight,
+  CheckCircle2,
   ChevronDown,
   ChevronUp,
   Download,
+  ExternalLink,
   FileSpreadsheet,
   FileText,
   Printer,
-  RotateCcw
+  RotateCcw,
+  X
 } from 'lucide-react';
 import {
   exportA4SheetToExcel,
@@ -17,6 +20,7 @@ import {
   exportA4SheetToWord,
   printA4Sheet
 } from '../utils/pdfExporter';
+import { toKhmerDigits } from '../utils/khmerUtils';
 import { flushInlineEditsAndWaitFrame } from '../utils/inlineEditGuard';
 import TelegramSendButton from './TelegramSendButton';
 import LotusIcon from './LotusIcon';
@@ -150,8 +154,49 @@ export default function A4SheetScaler({
   const [isExportingExcel, setIsExportingExcel] = useState(false);
   const [isPrinting, setIsPrinting] = useState(false);
   const [exportProgress, setExportProgress] = useState(null); // { kind: 'print'|'pdf'|'word'|'excel', pct, label, startedAt, elapsedSec }
+  const [mobilePrintReady, setMobilePrintReady] = useState(null); // Mobile (/m) fresh-gesture Print-Ready sheet payload
+  const mobilePrintBlobUrlRef = useRef(null);
   // Mobile (/m): Start collapsed by default (clean compact summary bar like Image 2); tap to expand KPI breakdown
   const [heroCollapsed, setHeroCollapsed] = useState(true);
+
+  const revokeBlobUrlLater = (url, delayMs = 2000) => {
+    if (!url) return;
+    if (delayMs <= 0) {
+      try {
+        URL.revokeObjectURL(url);
+      } catch {
+        // ignore already-revoked URL
+      }
+      return;
+    }
+    window.setTimeout(() => {
+      try {
+        URL.revokeObjectURL(url);
+      } catch {
+        // ignore already-revoked URL
+      }
+    }, delayMs);
+  };
+
+  const closeMobilePrintReady = (delayMs = 2000) => {
+    const activeUrl = mobilePrintBlobUrlRef.current;
+    mobilePrintBlobUrlRef.current = null;
+    setMobilePrintReady(null);
+    revokeBlobUrlLater(activeUrl, delayMs);
+  };
+
+  useEffect(() => {
+    return () => {
+      if (mobilePrintBlobUrlRef.current) {
+        try {
+          URL.revokeObjectURL(mobilePrintBlobUrlRef.current);
+        } catch {
+          // ignore
+        }
+        mobilePrintBlobUrlRef.current = null;
+      }
+    };
+  }, []);
 
   useEffect(() => {
     if (!exportProgress) return undefined;
@@ -495,16 +540,58 @@ export default function A4SheetScaler({
 
   const handlePrintSheet = async () => {
     if (isPrinting || exportProgress) return;
+    if (mobilePrintBlobUrlRef.current) {
+      closeMobilePrintReady(0);
+    }
     setIsPrinting(true);
     const pushProgress = startProgressSession('print', 'កំពុងត្រៀមឯកសារសម្រាប់ Print...');
     try {
       await flushInlineEditsAndWaitFrame();
       if (!sheetRef.current) return;
-      await printA4Sheet(sheetRef.current, orientation, pushProgress);
+      await printA4Sheet(sheetRef.current, orientation, pushProgress, {
+        filename: pdfFileName,
+        title,
+        onMobileReady: (payload) => {
+          if (mobilePrintBlobUrlRef.current && mobilePrintBlobUrlRef.current !== payload?.blobUrl) {
+            revokeBlobUrlLater(mobilePrintBlobUrlRef.current, 0);
+          }
+          mobilePrintBlobUrlRef.current = payload?.blobUrl || null;
+          setMobilePrintReady(payload);
+        }
+      });
     } finally {
       setIsPrinting(false);
       setExportProgress(null);
     }
+  };
+
+  const handleTriggerMobileAirPrint = () => {
+    if (!mobilePrintReady) return;
+    const { file, title: docTitle, blobUrl, canShareFiles } = mobilePrintReady;
+
+    if (
+      canShareFiles &&
+      file &&
+      typeof navigator !== 'undefined' &&
+      typeof navigator.share === 'function'
+    ) {
+      // Synchronous call inside onClick preserves 100% fresh iOS Safari/PWA user gesture
+      navigator
+        .share({
+          files: [file],
+          title: docTitle
+        })
+        .then(() => {
+          closeMobilePrintReady(1500);
+        })
+        .catch((err) => {
+          if (err?.name === 'AbortError') return;
+          window.open(blobUrl, '_blank', 'noopener,noreferrer');
+        });
+      return;
+    }
+
+    window.open(blobUrl, '_blank', 'noopener,noreferrer');
   };
 
   const liveExportPct = exportProgress ? exportProgress.pct : 0;
@@ -933,6 +1020,100 @@ export default function A4SheetScaler({
             <div className="oa-tg-progress-meta">
               <span className="oa-tg-progress-stage">{exportProgress.label}</span>
               <span className="oa-tg-progress-time">{exportProgress.elapsedSec.toFixed(1)}s</span>
+            </div>
+          </div>,
+          document.getElementById('ocean-admin-app') || document.body
+        )}
+
+      {mobilePrintReady &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div
+            className="oa-m-print-ready-backdrop oa-no-print"
+            role="presentation"
+            onClick={(e) => {
+              if (e.target === e.currentTarget) closeMobilePrintReady(1500);
+            }}
+          >
+            <div
+              className="oa-m-print-ready-card"
+              role="dialog"
+              aria-modal="true"
+              aria-label="ឯកសារត្រៀមបោះពុម្ព A4"
+            >
+              <div className="oa-m-print-ready-head">
+                <div className="oa-m-print-ready-title-wrap">
+                  <span className="oa-m-print-ready-check" aria-hidden="true">
+                    <CheckCircle2 size={18} strokeWidth={2.3} />
+                  </span>
+                  <div className="oa-m-print-ready-titles">
+                    <div className="oa-m-print-ready-title">ឯកសារត្រៀម Print រួចរាល់</div>
+                    <div className="oa-m-print-ready-filename">{mobilePrintReady.filename}</div>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  className="oa-m-print-ready-close"
+                  onClick={() => closeMobilePrintReady(1500)}
+                  aria-label="បិទ"
+                >
+                  <X size={18} strokeWidth={2.2} />
+                </button>
+              </div>
+
+              <div className="oa-m-print-ready-badges">
+                <span
+                  className={`oa-m-print-ready-pill ${
+                    mobilePrintReady.orientation === 'landscape' ? 'oa-is-landscape' : 'oa-is-portrait'
+                  }`}
+                >
+                  {mobilePrintReady.orientation === 'landscape'
+                    ? 'ក្រដាស A4 ផ្ដេក (Landscape)'
+                    : 'ក្រដាស A4 បញ្ឈរ (Portrait)'}
+                </span>
+                <span className="oa-m-print-ready-pill oa-is-meta">
+                  {toKhmerDigits(mobilePrintReady.pageCount)} ទំព័រ • {toKhmerDigits(mobilePrintReady.sizeKb)} KB
+                </span>
+              </div>
+
+              <button
+                type="button"
+                className="oa-m-print-ready-primary"
+                onClick={handleTriggerMobileAirPrint}
+              >
+                <Printer size={18} strokeWidth={2.2} aria-hidden="true" />
+                <span>
+                  {mobilePrintReady.canShareFiles
+                    ? 'បើកផ្ទាំង Print / Share (AirPrint)'
+                    : 'បើកក្រដាស A4 សម្រាប់ Print'}
+                </span>
+              </button>
+
+              <p className="oa-m-print-ready-tip">
+                {mobilePrintReady.canShareFiles
+                  ? 'ចុចប៊ូតុងខាងលើ រួចជ្រើស «Print» ក្នុងផ្ទាំង Share — ក្រដាសនឹងចេញខ្នាត A4 ពិតប្រាកដ (មិនកាត់ផ្ដេក និងគ្មានអក្សរវេបសាយ)។'
+                  : 'បើកឯកសារ PDF ពិតប្រាកដ រួចជ្រើស Share → Print ដើម្បីបោះពុម្ពខ្នាត A4 ត្រឹមត្រូវ។'}
+              </p>
+
+              <div className="oa-m-print-ready-sec-row">
+                <a
+                  className="oa-m-print-ready-sec-btn"
+                  href={mobilePrintReady.blobUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  <ExternalLink size={15} strokeWidth={2.1} aria-hidden="true" />
+                  <span>បើកមើល PDF</span>
+                </a>
+                <a
+                  className="oa-m-print-ready-sec-btn"
+                  href={mobilePrintReady.blobUrl}
+                  download={mobilePrintReady.filename}
+                >
+                  <Download size={15} strokeWidth={2.1} aria-hidden="true" />
+                  <span>ទាញយក PDF</span>
+                </a>
+              </div>
             </div>
           </div>,
           document.getElementById('ocean-admin-app') || document.body

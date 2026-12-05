@@ -916,7 +916,11 @@ function clearDynamicPrintPageRule() {
 
 function isMobileTouchDevice() {
   if (typeof navigator === 'undefined') return false;
-  return /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || '');
+  const ua = navigator.userAgent || '';
+  if (/Android|iPhone|iPad|iPod|Mobile/i.test(ua)) return true;
+  // iPadOS 13+ reports Macintosh UA with multi-touch support
+  if (navigator.platform === 'MacIntel' && (navigator.maxTouchPoints || 0) > 1) return true;
+  return false;
 }
 
 let activePrintIframe = null;
@@ -986,15 +990,32 @@ function fallbackDomPrintA4Sheet(sheetElement, orientation = 'portrait') {
 }
 
 /**
- * 100% Clean A4 Sheet Print for PC & Mobile (/mp) with REAL page-by-page % progress.
- * - Prints the EXACT generated A4 PDF blob inside a clean print iframe so Chrome / Edge / Microsoft Print to PDF
- *   NEVER adds browser date/time, page title, URL, or `1/10` headers/footers.
- * - Dynamically scales iframe load timeout for large 20+ page PDFs so the Print dialog never opens blank.
+ * 100% Clean A4 Sheet Print for PC & Mobile with REAL page-by-page % progress.
+ * - PC (!isMobileTouchDevice): Prints the EXACT generated A4 PDF blob inside a clean print iframe
+ *   so Chrome / Edge / Microsoft Print to PDF NEVER adds browser date/time, URL, or `1/10` footers.
+ * - Mobile (/m, isMobileTouchDevice): NEVER falls back to HTML `window.print()` (which triggers
+ *   iOS "blocked from automatically printing" after async PDF build and ignores Landscape @page).
+ *   Instead, shares the authentic A4 Landscape/Portrait PDF via Web Share (iOS AirPrint) or hands
+ *   the ready PDF File to `onMobileReady` for a fresh synchronous-gesture 1-tap Print sheet.
  */
-export async function printA4Sheet(sheetElement, orientation = 'portrait', onProgress = null) {
+export async function printA4Sheet(
+  sheetElement,
+  orientation = 'portrait',
+  onProgress = null,
+  options = {}
+) {
+  const {
+    filename = 'ឯកសាររដ្ឋបាល-A4.pdf',
+    title = '',
+    onMobileReady = null
+  } = options || {};
+  const isMobile = isMobileTouchDevice();
+
   if (!sheetElement || typeof document === 'undefined') {
-    window.print();
-    return;
+    if (!isMobile && typeof window !== 'undefined') {
+      window.print();
+    }
+    return { status: 'missing-sheet' };
   }
 
   const emit = (pct, label) => {
@@ -1009,8 +1030,12 @@ export async function printA4Sheet(sheetElement, orientation = 'portrait', onPro
       progressRange: [4, 90]
     });
     if (!pdf) {
+      if (isMobile) {
+        emit(100, 'មិនអាចបង្កើតឯកសារ Print បានទេ');
+        return { status: 'empty' };
+      }
       fallbackDomPrintA4Sheet(sheetElement, orientation);
-      return;
+      return { status: 'fallback-dom' };
     }
 
     emit(93, 'កំពុងបង្កើតឯកសារសម្រាប់បោះពុម្ព...');
@@ -1020,19 +1045,70 @@ export async function printA4Sheet(sheetElement, orientation = 'portrait', onPro
     const pdfBlob = pdf.output('blob');
     const blobUrl = URL.createObjectURL(pdfBlob);
 
-    // Mobile browsers (iOS Safari / Android Chrome) don't support hidden PDF iframe print reliably -> open clean PDF tab
-    if (isMobileTouchDevice()) {
-      emit(98, 'កំពុងបើកក្រដាសសម្រាប់ Print...');
-      await nextPaintFrame();
-      const opened = window.open(blobUrl, '_blank');
-      if (!opened) {
-        URL.revokeObjectURL(blobUrl);
-        fallbackDomPrintA4Sheet(sheetElement, orientation);
-        return;
+    // Mobile (/m): Native iOS Share/AirPrint or Fresh-Gesture Mobile Print-Ready Sheet
+    // Always uses authentic A4 Landscape (297x210mm) / Portrait (210x297mm) PDF MediaBox
+    if (isMobile) {
+      const cleanFilename = sanitizePdfFilename(filename);
+      const docTitle = String(title || '').trim() || cleanFilename.replace(/\.pdf$/i, '');
+      const pageCount =
+        typeof pdf.getNumberOfPages === 'function' ? Math.max(1, pdf.getNumberOfPages()) : 1;
+      const sizeKb = Math.max(1, Math.round(pdfBlob.size / 1024));
+      const pdfFile =
+        typeof File === 'function'
+          ? new File([pdfBlob], cleanFilename, { type: 'application/pdf' })
+          : null;
+      const canShareFiles = Boolean(
+        pdfFile &&
+          typeof navigator !== 'undefined' &&
+          typeof navigator.share === 'function' &&
+          (!navigator.canShare || navigator.canShare({ files: [pdfFile] }))
+      );
+
+      // Try native Share/AirPrint immediately while gesture may still be fresh (no extra frame delay)
+      if (canShareFiles) {
+        emit(98, 'កំពុងបើកផ្ទាំង Print / Share...');
+        try {
+          await navigator.share({
+            files: [pdfFile],
+            title: docTitle
+          });
+          URL.revokeObjectURL(blobUrl);
+          emit(100, 'រួចរាល់ ១០០%!');
+          return { status: 'shared' };
+        } catch (shareErr) {
+          if (shareErr?.name === 'AbortError') {
+            URL.revokeObjectURL(blobUrl);
+            emit(100, 'បានបិទផ្ទាំង Print');
+            return { status: 'cancelled' };
+          }
+          // NotAllowedError (gesture expired during async PDF render) -> open fresh-gesture sheet below
+        }
       }
-      emit(100, 'រួចរាល់ ១០០%!');
-      window.setTimeout(() => URL.revokeObjectURL(blobUrl), 60000);
-      return;
+
+      emit(100, 'ឯកសារត្រៀម Print រួចរាល់!');
+      if (typeof onMobileReady === 'function') {
+        onMobileReady({
+          blob: pdfBlob,
+          blobUrl,
+          file: pdfFile,
+          filename: cleanFilename,
+          title: docTitle,
+          orientation: orientation === 'landscape' ? 'landscape' : 'portrait',
+          pageCount,
+          sizeKb,
+          canShareFiles
+        });
+        return { status: 'ready' };
+      }
+
+      // Secondary fallback if caller didn't provide onMobileReady: open clean PDF blob (never HTML window.print)
+      const opened = window.open(blobUrl, '_blank', 'noopener,noreferrer');
+      if (opened) {
+        window.setTimeout(() => URL.revokeObjectURL(blobUrl), 60000);
+        return { status: 'opened' };
+      }
+      URL.revokeObjectURL(blobUrl);
+      return { status: 'blocked' };
     }
 
     emit(96, 'កំពុងផ្ទុកចូលផ្ទាំង Print...');
@@ -1082,8 +1158,15 @@ export async function printA4Sheet(sheetElement, orientation = 'portrait', onPro
       document.body.appendChild(iframe);
       fallbackTimer = window.setTimeout(triggerPrint, safeTimeoutMs);
     });
-  } catch {
+    return { status: 'printed-desktop' };
+  } catch (err) {
+    if (isMobile) {
+      // Never fall back to HTML window.print() on mobile (prevents iOS blocked-printing alert & Portrait clipping)
+      console.error('Mobile A4 print error:', err);
+      return { status: 'error', error: err };
+    }
     fallbackDomPrintA4Sheet(sheetElement, orientation);
+    return { status: 'fallback-dom' };
   }
 }
 

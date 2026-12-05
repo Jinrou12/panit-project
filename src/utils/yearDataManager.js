@@ -528,7 +528,7 @@ function sortYearsAsc(years) {
  * Compute dynamic annual rows from a year's monthsData (used for newly created years or fallback)
  */
 export function buildAnnualRowsFromMonths(monthsData = {}, yearStr = '2026') {
-  const keys = Object.keys(monthsData);
+  const keys = sortMonthKeysChronologically(monthsData);
   const rows = [];
   let runningRiel = null;
   let runningUsd = null;
