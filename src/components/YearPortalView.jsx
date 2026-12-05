@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { formatRiel, formatUsd, toKhmerDigits } from '../utils/khmerUtils';
 import { computeYearCardStats } from '../utils/yearDataManager';
 import LotusIcon from './LotusIcon';
@@ -20,12 +20,78 @@ export default function YearPortalView({
   const yearsOrder = multiYearState.yearsOrder || ['2025', '2026'];
   const activeYear = multiYearState.activeYear || yearsOrder[yearsOrder.length - 1];
   const latestYear = yearsOrder[yearsOrder.length - 1];
+  const currentCalendarYear = String(new Date().getFullYear());
+  const initialFocusYear = yearsOrder.includes(activeYear)
+    ? activeYear
+    : yearsOrder.includes(currentCalendarYear)
+      ? currentCalendarYear
+      : latestYear;
   const suggestedNextYear = String((Number(latestYear) || 2026) + 1);
 
   const [newYearInput, setNewYearInput] = useState(suggestedNextYear);
   const [errorMsg, setErrorMsg] = useState('');
   const [pendingRestoreFile, setPendingRestoreFile] = useState(null);
+  const [focusedSlideKey, setFocusedSlideKey] = useState(initialFocusYear);
   const fileInputRef = useRef(null);
+  const carouselRef = useRef(null);
+  const cardRefs = useRef({});
+  const scrollRafRef = useRef(0);
+
+  const scrollCardIntoCenter = (slideKey, smooth = true) => {
+    const container = carouselRef.current;
+    const card = cardRefs.current[slideKey];
+    if (!container || !card) return;
+    if (container.scrollWidth <= container.clientWidth + 4) return;
+    const targetLeft = Math.max(
+      0,
+      card.offsetLeft - (container.clientWidth - card.offsetWidth) / 2
+    );
+    container.scrollTo({
+      left: targetLeft,
+      behavior: smooth ? 'smooth' : 'auto'
+    });
+    setFocusedSlideKey(slideKey);
+  };
+
+  // Mobile (/m) Swipe Carousel: Immediately center the current/active year on mount & year-list changes
+  useLayoutEffect(() => {
+    scrollCardIntoCenter(initialFocusYear, false);
+    const rafId = window.requestAnimationFrame(() => {
+      scrollCardIntoCenter(initialFocusYear, false);
+    });
+    return () => window.cancelAnimationFrame(rafId);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [initialFocusYear, yearsOrder.join(',')]);
+
+  useEffect(() => {
+    return () => {
+      if (scrollRafRef.current) window.cancelAnimationFrame(scrollRafRef.current);
+    };
+  }, []);
+
+  const handleCarouselScroll = () => {
+    if (scrollRafRef.current) return;
+    scrollRafRef.current = window.requestAnimationFrame(() => {
+      scrollRafRef.current = 0;
+      const container = carouselRef.current;
+      if (!container || container.scrollWidth <= container.clientWidth + 4) return;
+      const centerX = container.scrollLeft + container.clientWidth / 2;
+      let nearestKey = null;
+      let nearestDist = Infinity;
+      Object.entries(cardRefs.current).forEach(([k, el]) => {
+        if (!el) return;
+        const cardCenter = el.offsetLeft + el.offsetWidth / 2;
+        const dist = Math.abs(cardCenter - centerX);
+        if (dist < nearestDist) {
+          nearestDist = dist;
+          nearestKey = k;
+        }
+      });
+      if (nearestKey) {
+        setFocusedSlideKey((prev) => (prev === nearestKey ? prev : nearestKey));
+      }
+    });
+  };
 
   const handleRestoreFilePicked = (e) => {
     const file = e.target.files?.[0];
@@ -157,18 +223,66 @@ export default function YearPortalView({
         </div>
       )}
 
-      {/* Chronological Year Cards Grid (2025 -> 2026 -> ... -> + Create Year) */}
-      <div className="oa-year-cards-grid">
+      {/* Mobile-Only Quick Swipe Indicator Pills (Hidden on PC via CSS) */}
+      <div className="oa-year-mobile-nav oa-no-print" role="tablist" aria-label="រំកិលតាមឆ្នាំ">
+        <div className="oa-year-mobile-pills">
+          {yearsOrder.map((yr) => {
+            const isFocused = focusedSlideKey === yr;
+            return (
+              <button
+                key={yr}
+                type="button"
+                role="tab"
+                aria-selected={isFocused}
+                className={`oa-year-m-pill ${isFocused ? 'oa-is-focused' : ''} ${
+                  yr === activeYear ? 'oa-is-current' : ''
+                }`}
+                onClick={() => scrollCardIntoCenter(yr, true)}
+              >
+                <span>{toKhmerDigits(yr)}</span>
+              </button>
+            );
+          })}
+          {canEditFullDocs && (
+            <button
+              type="button"
+              role="tab"
+              aria-selected={focusedSlideKey === '__create__'}
+              className={`oa-year-m-pill oa-year-m-pill-create ${
+                focusedSlideKey === '__create__' ? 'oa-is-focused' : ''
+              }`}
+              onClick={() => scrollCardIntoCenter('__create__', true)}
+            >
+              <span>+ ឆ្នាំថ្មី</span>
+            </button>
+          )}
+        </div>
+        <span className="oa-year-m-swipe-hint">‹ អូសឆ្វេង-ស្ដាំ ›</span>
+      </div>
+
+      {/* Chronological Year Cards Grid (PC: Multi-Col Grid | Mobile: Horizontal Snap Carousel centered on current year) */}
+      <div
+        ref={carouselRef}
+        className="oa-year-cards-grid"
+        onScroll={handleCarouselScroll}
+      >
         {yearsOrder.map((yr) => {
           const bundle = multiYearState.yearsArchive?.[yr];
           const stats = computeYearCardStats(bundle);
           const isCurrentOpen = yr === activeYear;
           const isLatest = yr === latestYear;
+          const isSlideFocused = focusedSlideKey === yr;
 
           return (
             <article
               key={yr}
-              className={`oa-year-card ${isCurrentOpen ? 'oa-year-card-active' : ''}`}
+              ref={(el) => {
+                if (el) cardRefs.current[yr] = el;
+                else delete cardRefs.current[yr];
+              }}
+              className={`oa-year-card ${isCurrentOpen ? 'oa-year-card-active' : ''} ${
+                isSlideFocused ? 'oa-year-slide-focused' : ''
+              }`}
             >
               {/* Deep Royal Navy Card Header Strip (Fintech Style) */}
               <div
@@ -272,7 +386,15 @@ export default function YearPortalView({
 
         {/* Create New Year Card — Admin & Owner ONLY */}
         {canEditFullDocs && (
-          <article className="oa-year-card oa-year-card-create">
+          <article
+            ref={(el) => {
+              if (el) cardRefs.current.__create__ = el;
+              else delete cardRefs.current.__create__;
+            }}
+            className={`oa-year-card oa-year-card-create ${
+              focusedSlideKey === '__create__' ? 'oa-year-slide-focused' : ''
+            }`}
+          >
             <div className="oa-year-create-inner">
               <div className="oa-year-create-icon" aria-hidden="true">
                 +
