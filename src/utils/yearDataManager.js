@@ -176,7 +176,7 @@ function enrichExcel2026Parity(yearsArchive) {
     });
 
     // Repair legacy newly-created years whose Months 2..12 had 0 opening balance despite non-zero Month 1
-    const mKeys = Object.keys(ie.monthsData);
+    const mKeys = sortMonthKeysChronologically(ie.monthsData);
     for (let i = 1; i < mKeys.length; i += 1) {
       const prevM = ie.monthsData[mKeys[i - 1]];
       const curM = ie.monthsData[mKeys[i]];
@@ -291,7 +291,7 @@ export function computeMonthClosingBalance(monthObj) {
  */
 export function cascadeMonthOpeningDelta(incomeExpense, editedMonthKey, prevClosing, nextClosing) {
   if (!incomeExpense?.monthsData) return;
-  const keys = Object.keys(incomeExpense.monthsData);
+  const keys = sortMonthKeysChronologically(incomeExpense.monthsData);
   const editedIdx = keys.indexOf(editedMonthKey);
   if (editedIdx === -1) return;
 
@@ -318,13 +318,121 @@ export function cascadeMonthOpeningDelta(incomeExpense, editedMonthKey, prevClos
 }
 
 /**
+ * Return month keys strictly ordered chronologically 1..12 (មករា -> ធ្នូ).
+ * Protects against Postgres JSONB key re-ordering (which sorts by UTF-8 key length).
+ */
+export function sortMonthKeysChronologically(monthsData = {}) {
+  if (!monthsData || typeof monthsData !== 'object') return [];
+  return Object.keys(monthsData).sort((a, b) => {
+    const idxA = Number(monthsData[a]?.monthIndex) || getMonthIndexFromKey(a) || 99;
+    const idxB = Number(monthsData[b]?.monthIndex) || getMonthIndexFromKey(b) || 99;
+    if (idxA !== idxB) return idxA - idxB;
+    return String(a).localeCompare(String(b));
+  });
+}
+
+function normalizeMonthsDataOrder(yearsArchive) {
+  if (!yearsArchive || typeof yearsArchive !== 'object') return;
+  Object.values(yearsArchive).forEach((bundle) => {
+    const ie = bundle?.incomeExpense;
+    if (!ie || !ie.monthsData || typeof ie.monthsData !== 'object') return;
+    const orderedKeys = sortMonthKeysChronologically(ie.monthsData);
+    const rebuilt = {};
+    orderedKeys.forEach((k) => {
+      const m = ie.monthsData[k];
+      if (!m) return;
+      const resolvedIdx = Number(m.monthIndex) || getMonthIndexFromKey(k);
+      if (resolvedIdx >= 1 && resolvedIdx <= 12 && !m.monthIndex) {
+        m.monthIndex = resolvedIdx;
+      }
+      rebuilt[k] = m;
+    });
+    ie.monthsData = rebuilt;
+  });
+}
+
+/**
+ * Resolve the current real-world calendar month key (e.g. មេសា ២០២៦ / ធ្នូ ២០២៦) inside `monthsData`.
+ * - For the current calendar year: jumps directly to today's month (new Date().getMonth() + 1).
+ *   If that month hasn't been created yet, falls back to the closest preceding existing month.
+ * - For past/future years: keeps valid fallbackKey or defaults to the last available month.
+ */
+export function resolveCurrentCalendarMonthKey(monthsData = {}, targetYear = '', fallbackKey = '') {
+  const orderedKeys = sortMonthKeysChronologically(monthsData);
+  if (orderedKeys.length === 0) return fallbackKey || '';
+
+  const now = new Date();
+  const curYear = String(now.getFullYear());
+  const curMonthIdx = now.getMonth() + 1;
+
+  if (!targetYear || String(targetYear) === curYear) {
+    const exactMatch = orderedKeys.find(
+      (k) => (Number(monthsData[k]?.monthIndex) || getMonthIndexFromKey(k)) === curMonthIdx
+    );
+    if (exactMatch) return exactMatch;
+
+    const preceding = orderedKeys.filter((k) => {
+      const idx = Number(monthsData[k]?.monthIndex) || getMonthIndexFromKey(k) || 99;
+      return idx <= curMonthIdx;
+    });
+    if (preceding.length > 0) return preceding[preceding.length - 1];
+  }
+
+  if (fallbackKey && monthsData[fallbackKey]) return fallbackKey;
+  return orderedKeys[orderedKeys.length - 1];
+}
+
+/**
+ * On initial app entry, land cleanly on the current calendar year (if present) and current calendar month.
+ */
+export function applyCurrentCalendarMonthOnEntry(multiYearState) {
+  if (!multiYearState || !multiYearState.yearsArchive) return multiYearState;
+  const nowYear = String(new Date().getFullYear());
+  const targetYear = multiYearState.yearsArchive[nowYear]
+    ? nowYear
+    : multiYearState.activeYear ||
+      (multiYearState.yearsOrder && multiYearState.yearsOrder[multiYearState.yearsOrder.length - 1]) ||
+      '2026';
+  const bundle = multiYearState.yearsArchive[targetYear];
+  if (!bundle?.incomeExpense?.monthsData) return multiYearState;
+
+  const targetMonthKey = resolveCurrentCalendarMonthKey(
+    bundle.incomeExpense.monthsData,
+    targetYear,
+    bundle.incomeExpense.activeMonthKey
+  );
+
+  const latestYear =
+    multiYearState.yearsOrder && multiYearState.yearsOrder.length > 0
+      ? multiYearState.yearsOrder[multiYearState.yearsOrder.length - 1]
+      : targetYear;
+
+  return {
+    ...multiYearState,
+    activeYear: targetYear,
+    isHistoricalLocked: targetYear !== latestYear ? true : Boolean(multiYearState.isHistoricalLocked),
+    yearsArchive: {
+      ...multiYearState.yearsArchive,
+      [targetYear]: {
+        ...bundle,
+        incomeExpense: {
+          ...bundle.incomeExpense,
+          activeMonthKey: targetMonthKey || bundle.incomeExpense.activeMonthKey,
+          viewSubMode: 'monthly_ledger'
+        }
+      }
+    }
+  };
+}
+
+/**
  * Compute exact 6-column YTD cumulative totals matching Excel 2026's 3 bottom summary rows:
  *  - Row A: សមតុល្យសាច់ប្រាក់បណ្តាខែនេះ (current month income, expense, net)
  *  - Row B: សមតុល្យដើមគ្រា (Month 1) / សរុបបណ្តាខែមុន (Month 2..12)
  *  - Row C: បូកយោងពីដើមឆ្នាំដល់ចុងខែនេះ (YTD cumulative income, expense, closing balance)
  */
 export function computeMonthlyCumulativeTotals(monthsData = {}, activeMonthKey = '') {
-  const keys = Object.keys(monthsData);
+  const keys = sortMonthKeysChronologically(monthsData);
   const targetIdx = keys.indexOf(activeMonthKey);
   const effectiveIdx = targetIdx === -1 ? 0 : targetIdx;
   const isFirstMonth = effectiveIdx === 0;
@@ -689,7 +797,7 @@ function inferAnnualOpening(annualRows, monthsData) {
       )
     };
   }
-  const firstKey = Object.keys(monthsData || {})[0];
+  const firstKey = sortMonthKeysChronologically(monthsData || {})[0];
   const firstMonth = firstKey ? monthsData[firstKey] : null;
   return {
     openingRiel: Number(firstMonth?.openingRiel) || 0,
@@ -1202,10 +1310,12 @@ export function ensureMultiYearState(rawState) {
       if (didPurge2027) {
         normalized.isHistoricalLocked = normalized.activeYear !== latestYear;
       }
+      normalizeMonthsDataOrder(normalized.yearsArchive);
       enrichExcel2026Parity(normalized.yearsArchive);
       enforceZeroOpeningFrom2027(normalized.yearsArchive);
       reconcileUnsyncedRecurringEom(normalized.yearsArchive);
       ensureAdminLettersRecords(normalized.yearsArchive);
+      normalizeMonthsDataOrder(normalized.yearsArchive);
       return normalized;
     }
   }
@@ -1279,6 +1389,7 @@ export function ensureMultiYearState(rawState) {
   enforceZeroOpeningFrom2027(yearsArchive);
   reconcileUnsyncedRecurringEom(yearsArchive);
   ensureAdminLettersRecords(yearsArchive);
+  normalizeMonthsDataOrder(yearsArchive);
 
   const latestYear = yearsOrder[yearsOrder.length - 1];
   const initialActiveYear =
@@ -3075,7 +3186,7 @@ export function buildSimpleCeremonyComparisonRows(rowA = {}, rowB = {}, yearA = 
 function summarizeAnnualBudgetYear(yr, ieObj) {
   const ie = ieObj || {};
   const monthsData = ie.monthsData || {};
-  const monthKeys = Object.keys(monthsData);
+  const monthKeys = sortMonthKeysChronologically(monthsData);
   const annualRows =
     String(yr) === '2025' && Array.isArray(ie.annualRows) && ie.annualRows.length > 0
       ? ie.annualRows

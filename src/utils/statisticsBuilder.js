@@ -1,4 +1,8 @@
-import { buildAnnualRowsFromMonths, getEnabledBuiltinCeremonyIds } from './yearDataManager.js';
+import {
+  buildAnnualRowsFromMonths,
+  getEnabledBuiltinCeremonyIds,
+  sortMonthKeysChronologically
+} from './yearDataManager.js';
 import { splitDescriptionAndPerson } from './smartEntryParser.js';
 import { toKhmerDigits } from './khmerUtils.js';
 
@@ -156,7 +160,7 @@ export function buildDetailedSummary(
   const activeBundle = yearsArchive[activeYear] || {};
   const ie = activeBundle.incomeExpense || {};
   const monthsData = ie.monthsData || {};
-  const monthKeys = Object.keys(monthsData);
+  const monthKeys = sortMonthKeysChronologically(monthsData);
 
   // 1. Build complete per-month metadata for PeriodDropdown & Monthly Breakdown
   const availableMonths = monthKeys.map((mKey) => {

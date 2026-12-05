@@ -62,12 +62,14 @@ function WritingHandIcon({ size = 22 }) {
 }
 import { toKhmerDigits } from './utils/khmerUtils';
 import {
+  applyCurrentCalendarMonthOnEntry,
   createCustomCeremonyRecord,
   createYearBundle,
   ensureMultiYearState,
   getActiveYearAppState,
   getSeasonalCeremonyId,
-  getVisibleCeremonyIds
+  getVisibleCeremonyIds,
+  resolveCurrentCalendarMonthKey
 } from './utils/yearDataManager';
 import { flushAllInlineEdits } from './utils/inlineEditGuard';
 
@@ -240,6 +242,7 @@ export default function App() {
 
   const isHydratedRef = useRef(false);
   const isRemoteUpdateRef = useRef(false);
+  const hasUserChangedViewRef = useRef(false);
   const mobileCenterActionRef = useRef(null);
   const backupToastTimerRef = useRef(null);
 
@@ -307,14 +310,44 @@ export default function App() {
       if (saved) {
         const parsed = JSON.parse(saved);
         if (parsed && parsed.organization && (parsed.yearsArchive || parsed.incomeExpense?.monthsData)) {
-          return ensureMultiYearState(parsed);
+          return applyCurrentCalendarMonthOnEntry(ensureMultiYearState(parsed));
         }
       }
     } catch {
       // fallback
     }
-    return ensureMultiYearState(INITIAL_APP_STATE);
+    return applyCurrentCalendarMonthOnEntry(ensureMultiYearState(INITIAL_APP_STATE));
   });
+
+  const preserveLocalViewPosition = (remoteNormalized) => {
+    const localCur = appStateRef.current;
+    if (!localCur || !remoteNormalized?.yearsArchive) return remoteNormalized;
+    const localYear = localCur.activeYear;
+    if (!localYear || !remoteNormalized.yearsArchive[localYear]) return remoteNormalized;
+    const localIe = localCur.yearsArchive?.[localYear]?.incomeExpense;
+    const remoteBundle = remoteNormalized.yearsArchive[localYear];
+    const remoteMonths = remoteBundle?.incomeExpense?.monthsData || {};
+    const keepMonth =
+      localIe?.activeMonthKey && remoteMonths[localIe.activeMonthKey]
+        ? localIe.activeMonthKey
+        : remoteBundle?.incomeExpense?.activeMonthKey;
+    const keepSubMode = localIe?.viewSubMode || remoteBundle?.incomeExpense?.viewSubMode;
+    return {
+      ...remoteNormalized,
+      activeYear: localYear,
+      yearsArchive: {
+        ...remoteNormalized.yearsArchive,
+        [localYear]: {
+          ...remoteBundle,
+          incomeExpense: {
+            ...remoteBundle.incomeExpense,
+            activeMonthKey: keepMonth,
+            viewSubMode: keepSubMode
+          }
+        }
+      }
+    };
+  };
 
   const [undoStack, setUndoStack] = useState([]);
   const [redoStack, setRedoStack] = useState([]);
@@ -335,7 +368,7 @@ export default function App() {
         setCloudSyncStatus('☁️ Cloud Synced');
         if (res.mergedState && authUserRef.current?.role === 'assistant') {
           isRemoteUpdateRef.current = true;
-          const norm = ensureMultiYearState(res.mergedState);
+          const norm = preserveLocalViewPosition(ensureMultiYearState(res.mergedState));
           appStateRef.current = norm;
           setAppState(norm);
           window.setTimeout(() => {
@@ -382,7 +415,10 @@ export default function App() {
         lastRemoteUpdatedAtRef.current = syncRes.snapshot.updatedAt || '';
         if (remoteTs >= localTs || !appStateRef.current?.updatedAt) {
           isRemoteUpdateRef.current = true;
-          const normalized = ensureMultiYearState(syncRes.snapshot.state);
+          const baseNormalized = ensureMultiYearState(syncRes.snapshot.state);
+          const normalized = hasUserChangedViewRef.current
+            ? preserveLocalViewPosition(baseNormalized)
+            : applyCurrentCalendarMonthOnEntry(baseNormalized);
           appStateRef.current = normalized;
           persistAppStateSafely(normalized);
           setAppState(normalized);
@@ -409,7 +445,7 @@ export default function App() {
         if (remoteTs > localTs + 1500) {
           lastRemoteUpdatedAtRef.current = remoteUpdatedAt;
           isRemoteUpdateRef.current = true;
-          const normalized = ensureMultiYearState(syncRes.snapshot.state);
+          const normalized = preserveLocalViewPosition(ensureMultiYearState(syncRes.snapshot.state));
           appStateRef.current = normalized;
           persistAppStateSafely(normalized);
           setAppState(normalized);
@@ -479,6 +515,8 @@ export default function App() {
       const yr = draft.activeYear || draft.yearsOrder[draft.yearsOrder.length - 1];
       const bundle = draft.yearsArchive[yr];
       if (!bundle) return;
+      const prevMonthKey = bundle.incomeExpense?.activeMonthKey;
+      const prevSubMode = bundle.incomeExpense?.viewSubMode;
       const yearDraft = {
         activeYear: yr,
         isHistoricalLocked: draft.isHistoricalLocked,
@@ -489,6 +527,12 @@ export default function App() {
         ceremonies: bundle.ceremonies
       };
       recipeFn(yearDraft);
+      if (
+        yearDraft.incomeExpense?.activeMonthKey !== prevMonthKey ||
+        yearDraft.incomeExpense?.viewSubMode !== prevSubMode
+      ) {
+        hasUserChangedViewRef.current = true;
+      }
       draft.isHistoricalLocked = yearDraft.isHistoricalLocked;
       bundle.incomeExpense = yearDraft.incomeExpense;
       bundle.budgetRequest = yearDraft.budgetRequest;
@@ -502,7 +546,9 @@ export default function App() {
 
   const handleSelectYear = (yearStr, targetSection, targetSubTab) => {
     flushAllInlineEdits();
+    hasUserChangedViewRef.current = true;
     const targetBundle = appStateRef.current.yearsArchive?.[yearStr];
+    const realCurrentYear = String(new Date().getFullYear());
     mutateAppState(
       (draft) => {
         if (!draft.yearsArchive[yearStr]) return;
@@ -510,6 +556,13 @@ export default function App() {
         const latestYr = draft.yearsOrder[draft.yearsOrder.length - 1];
         // Rule 17: Auto-lock archived past years; auto-unlock latest active year
         draft.isHistoricalLocked = yearStr !== latestYr;
+        if (yearStr === realCurrentYear && draft.yearsArchive[yearStr]?.incomeExpense?.monthsData) {
+          draft.yearsArchive[yearStr].incomeExpense.activeMonthKey = resolveCurrentCalendarMonthKey(
+            draft.yearsArchive[yearStr].incomeExpense.monthsData,
+            yearStr,
+            draft.yearsArchive[yearStr].incomeExpense.activeMonthKey
+          );
+        }
       },
       { skipCloudPush: true }
     );

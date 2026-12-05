@@ -46,7 +46,8 @@ import {
   buildAnnualRowsFromMonths,
   computeMonthlyCumulativeTotals,
   getDefaultComparisonYearPair,
-  getMissingMonthsForYear
+  getMissingMonthsForYear,
+  sortMonthKeysChronologically
 } from '../utils/yearDataManager';
 import {
   getEndOfMonthKhmerDates,
@@ -142,7 +143,7 @@ export default function BudgetViews({
   const activeYear = String(appState.activeYear || '2026');
   const activeYearKh = toKhmerDigits(activeYear);
   const monthsData = incomeExpense.monthsData || {};
-  const monthKeys = Object.keys(monthsData);
+  const monthKeys = sortMonthKeysChronologically(monthsData);
   const activeMonthKey = monthsData[incomeExpense.activeMonthKey]
     ? incomeExpense.activeMonthKey
     : monthKeys[0];
