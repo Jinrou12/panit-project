@@ -43,6 +43,7 @@ import {
   getVisibleCeremonyIds
 } from '../utils/yearDataManager';
 import { registerInlineEditFlusher } from '../utils/inlineEditGuard';
+import { useAuthRole } from '../utils/AuthRoleContext';
 
 function formatSignedRiel(val) {
   const n = Math.round(Number(val) || 0);
@@ -81,6 +82,8 @@ export default function CeremonyViews({
   isAssistantDonorOnly = false
 }) {
   const { ceremonies, isHistoricalLocked } = appState;
+  const { capabilities } = useAuthRole();
+  const isAdminOrOwner = Boolean(capabilities?.isAdminOrOwner);
   // Strict RBAC guard: Assistants can ONLY add/edit donor names & offerings,
   // NEVER edit important ceremony papers, headers, expenses, bela tables, requisites, or delete records!
   const isDocLocked = isHistoricalLocked || isAssistantDonorOnly;
@@ -1751,14 +1754,16 @@ export default function CeremonyViews({
     const kt = ceremonies.kathin;
     const groupsData = kt.groupsData || {};
     const groupKeys = Object.keys(groupsData);
-    const activeGroupKey = groupsData[kt.activeGroupKey] ? kt.activeGroupKey : groupKeys[0];
-    const currentGroup = groupsData[activeGroupKey] || {
+    const activeGroupKey = groupsData[kt.activeGroupKey] ? kt.activeGroupKey : (groupKeys[0] || '');
+    const currentGroup = (activeGroupKey && groupsData[activeGroupKey]) || {
       label: activeGroupKey,
       title: '',
       donors: []
     };
     const rawDocMode = kt.docMode || 'summary_all';
-    const docMode = rawDocMode === 'summary_2025' ? 'summary_all' : rawDocMode;
+    const normalizedDocMode = rawDocMode === 'summary_2025' ? 'summary_all' : rawDocMode;
+    const docMode =
+      normalizedDocMode === 'donor_list' && !activeGroupKey ? 'summary_all' : normalizedDocMode;
 
     const currentGroupDonors = currentGroup.donors || [];
     const ktDupDonorIds = findDuplicateDonorIdsInList(currentGroupDonors);
@@ -1936,10 +1941,11 @@ export default function CeremonyViews({
     };
 
     const handleSubmitKtDonorBatch = (donorsList = []) => {
-      if (isHistoricalLocked || !Array.isArray(donorsList) || donorsList.length === 0) return;
+      if (isHistoricalLocked || !activeGroupKey || !Array.isArray(donorsList) || donorsList.length === 0) return;
       if (editingRow) commitKtRow(editingRow);
       let lastId = '';
       mutateAppState((d) => {
+        if (!d.ceremonies.kathin.groupsData?.[activeGroupKey]) return;
         if (!d.ceremonies.kathin.groupsData[activeGroupKey].donors) {
           d.ceremonies.kathin.groupsData[activeGroupKey].donors = [];
         }
@@ -1963,10 +1969,11 @@ export default function CeremonyViews({
     };
 
     const handleDeleteKtDonor = (id) => {
-      if (isDocLocked) return;
+      if (isDocLocked || !activeGroupKey) return;
       if (editingRow?.kind === 'kt_donor' && editingRow.id === id) setEditingRow(null);
       mutateAppState((d) => {
-        const list = d.ceremonies.kathin.groupsData[activeGroupKey].donors;
+        const list = d.ceremonies.kathin.groupsData?.[activeGroupKey]?.donors;
+        if (!Array.isArray(list)) return;
         d.ceremonies.kathin.groupsData[activeGroupKey].donors = list.filter((x) => x.id !== id);
       });
     };
@@ -2109,11 +2116,23 @@ export default function CeremonyViews({
       </div>
     );
 
-    // Mobile Smart Center Button: Add row in Monk Requisites, or Scan donors directly into active Kathin group
+    const openCreateKtGroupModal = () => {
+      if (isHistoricalLocked) return;
+      if (editingRow) commitKtRow(editingRow);
+      setKtGroupNameDraft('');
+      setKtGroupError('');
+      setShowAddKtGroupModal(true);
+    };
+
+    // Mobile Smart Center Button: Add row in Monk Requisites, create first group if none exist, or Scan donors
     mobileCenterHandlerRef.current = () => {
       if (isHistoricalLocked) return;
       if (docMode === 'monk_requisites') {
         handleQuickAddKtReq();
+        return;
+      }
+      if (!activeGroupKey) {
+        openCreateKtGroupModal();
         return;
       }
       if (editingRow) commitKtRow(editingRow);
@@ -2181,6 +2200,10 @@ export default function CeremonyViews({
         }}
         canQuickAdd={!isHistoricalLocked}
         onQuickAddFromSearch={(typedName) => {
+          if (!activeGroupKey) {
+            openCreateKtGroupModal();
+            return;
+          }
           if (editingRow) commitKtRow(editingRow);
           setAddDonorModal({ ceremony: 'kathin', initialName: typedName });
         }}
@@ -2237,6 +2260,50 @@ export default function CeremonyViews({
       setShowAddKtGroupModal(false);
     };
 
+    // Rule: Old historical Kathin groups (2024-2026 built-in) CANNOT be deleted.
+    // Newly created groups (`isCustomGroup`) or new-year groups (2027+) CAN be deleted by Admin/Owner ONLY.
+    const isKathinGroupDeletable = (groupKey) => {
+      if (!isAdminOrOwner || isHistoricalLocked) return false;
+      const grp = groupsData[groupKey];
+      if (!grp) return false;
+      if (Number(activeYear) < 2027 && !grp.isCustomGroup) return false;
+      return Boolean(grp.isCustomGroup) || Number(activeYear) >= 2027;
+    };
+
+    const handleDeleteKtGroup = (groupKey) => {
+      if (!isKathinGroupDeletable(groupKey)) return;
+      if (editingRow) commitKtRow(editingRow);
+      setEditingRow(null);
+      mutateAppState((d) => {
+        const ktDraft = d.ceremonies?.kathin;
+        if (!ktDraft?.groupsData || !ktDraft.groupsData[groupKey]) return;
+        delete ktDraft.groupsData[groupKey];
+
+        if (Array.isArray(ktDraft.summary2026)) {
+          const normKey = String(groupKey || '').trim().toLowerCase();
+          ktDraft.summary2026 = ktDraft.summary2026.filter(
+            (row) =>
+              row?.linkedGroupKey !== groupKey &&
+              !(
+                String(row?.title || '').trim().toLowerCase() === normKey &&
+                (Number(row?.cashRiel) || 0) === 0 &&
+                (Number(row?.cashUsd) || 0) === 0 &&
+                (Number(row?.qrRiel) || 0) === 0 &&
+                (Number(row?.qrUsd) || 0) === 0
+              )
+          );
+        }
+
+        const remainingKeys = Object.keys(ktDraft.groupsData);
+        if (ktDraft.activeGroupKey === groupKey || !ktDraft.groupsData[ktDraft.activeGroupKey]) {
+          ktDraft.activeGroupKey = remainingKeys[0] || '';
+        }
+        if (remainingKeys.length === 0 && ktDraft.docMode === 'donor_list') {
+          ktDraft.docMode = 'summary_all';
+        }
+      });
+    };
+
     const ktHeaderControls = (
       <div className="oa-paper-toolbar-controls">
         {ceremonySwitcherEl}
@@ -2262,16 +2329,24 @@ export default function CeremonyViews({
             badge:
               totalKtDonorsCount > 0
                 ? `${toKhmerDigits(totalKtDonorsCount)} នាក់`
-                : `${toKhmerDigits(groupKeys.length)} ក្រុម`
+                : groupKeys.length > 0
+                  ? `${toKhmerDigits(groupKeys.length)} ក្រុម`
+                  : ''
           }}
           sectionLabel="ជ្រើសកន្លែងទទួល / ក្រុម — បញ្ជីពុទ្ធបរិស័ទ"
           options={groupKeys.map((k) => {
             const cnt = (groupsData[k]?.donors || []).length;
+            const canDelete = isKathinGroupDeletable(k);
             return {
               value: k,
               label: k,
               hasData: cnt > 0,
-              badge: cnt > 0 ? `${toKhmerDigits(cnt)} នាក់` : ''
+              badge: cnt > 0 ? `${toKhmerDigits(cnt)} នាក់` : '',
+              canDelete,
+              deleteTitle: `លុបក្រុម «${k}»`,
+              deleteConfirmText:
+                cnt > 0 ? `លុប «${k}» (${toKhmerDigits(cnt)} នាក់)?` : `លុប «${k}» ?`,
+              onDelete: canDelete ? handleDeleteKtGroup : undefined
             };
           })}
           footerAction={
@@ -2279,12 +2354,7 @@ export default function CeremonyViews({
               ? {
                   icon: '+',
                   label: 'បន្ថែមថ្មី',
-                  onClick: () => {
-                    if (editingRow) commitKtRow(editingRow);
-                    setKtGroupNameDraft('');
-                    setKtGroupError('');
-                    setShowAddKtGroupModal(true);
-                  }
+                  onClick: openCreateKtGroupModal
                 }
               : null
           }
@@ -2439,6 +2509,27 @@ export default function CeremonyViews({
                   </tr>
                 </thead>
                 <tbody>
+                  {(kt.summary2026 || []).length === 0 && (
+                    <tr
+                      className="oa-no-print"
+                      style={{ cursor: isHistoricalLocked ? 'default' : 'pointer' }}
+                      onClick={() => {
+                        if (!isHistoricalLocked) openCreateKtGroupModal();
+                      }}
+                    >
+                      <td
+                        colSpan={8}
+                        style={{
+                          textAlign: 'center',
+                          color: '#64748b',
+                          padding: '18px 12px',
+                          fontStyle: 'italic'
+                        }}
+                      >
+                        មិនទាន់មានកន្លែងទទួល / ក្រុមនៅឡើយទេ — ចុច «+ បន្ថែមថ្មី» ក្នុងបញ្ជីខាងលើ ដើម្បីបង្កើតក្រុមថ្មី
+                      </td>
+                    </tr>
+                  )}
                   {(kt.summary2026 || []).map((row, idx) => {
                     const isEditing =
                       !isMobile && editingRow?.kind === 'kt_summary' && editingRow.id === row.id;

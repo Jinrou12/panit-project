@@ -249,6 +249,10 @@ function enrichExcel2026Parity(yearsArchive) {
       if (!bundle.ceremonies._ceremonyYearIsolatedV2) {
         sanitizeNewYearCeremonies(bundle.ceremonies, yr, { preserveUserDonors: true });
         bundle.ceremonies._ceremonyYearIsolatedV2 = true;
+        bundle.ceremonies._kathinBlankGroupsV1 = true;
+      } else if (!bundle.ceremonies._kathinBlankGroupsV1 && bundle.ceremonies.kathin) {
+        cleanEmptyDefaultKathinGroups(bundle.ceremonies.kathin);
+        bundle.ceremonies._kathinBlankGroupsV1 = true;
       }
     }
   });
@@ -1565,6 +1569,7 @@ export function createYearBundle(newYearStr, templateBundle) {
   const ceremonies = deepClone(template.ceremonies || {});
   sanitizeNewYearCeremonies(ceremonies, yr, { preserveUserDonors: false });
   ceremonies._ceremonyYearIsolatedV2 = true;
+  ceremonies._kathinBlankGroupsV1 = true;
 
   // Brand-new years (2027+) start clean with ONLY "+ បន្ថែមបុណ្យ" (templates remain ready inside ceremonies)
   if (isFreshZeroYear) {
@@ -1820,6 +1825,54 @@ export function upgradeKnyToPchumBenModel(kny, yr) {
 }
 
 /**
+ * Non-destructively remove untouched auto-generated Kathin default groups & 0-amount default summary rows
+ * on 2027+ new years so the user starts cleanly with only `+ បន្ថែមថ្មី`.
+ * Preserves 100% of user-added custom groups, groups with donors, and non-zero summary rows.
+ */
+function cleanEmptyDefaultKathinGroups(kt) {
+  if (!kt || typeof kt !== 'object') return;
+
+  const oldGroups = kt.groupsData || {};
+  const keptGroups = {};
+  Object.entries(oldGroups).forEach(([k, grp]) => {
+    const donors = Array.isArray(grp?.donors) ? grp.donors : [];
+    const isAutoDefaultKey = /^(កន្លែងទទួលបច្ច័យ ថ្ងៃទី[១២]|តាមរយៈលោកគ្រូធំ)\s*\(/.test(String(k || '').trim());
+    if (!grp?.isCustomGroup && donors.length === 0 && isAutoDefaultKey) {
+      return;
+    }
+    keptGroups[k] = grp;
+  });
+  kt.groupsData = keptGroups;
+
+  const keptKeys = Object.keys(keptGroups);
+  if (!keptGroups[kt.activeGroupKey]) {
+    kt.activeGroupKey = keptKeys[0] || '';
+  }
+  if (keptKeys.length === 0 && kt.docMode === 'donor_list') {
+    kt.docMode = 'summary_all';
+  }
+
+  if (Array.isArray(kt.summary2026)) {
+    kt.summary2026 = kt.summary2026.filter((row) => {
+      if (!row) return false;
+      if (row.linkedGroupKey && keptGroups[row.linkedGroupKey]) return true;
+      const hasAmount =
+        (Number(row.cashRiel) || 0) !== 0 ||
+        (Number(row.cashUsd) || 0) !== 0 ||
+        (Number(row.qrRiel) || 0) !== 0 ||
+        (Number(row.qrUsd) || 0) !== 0 ||
+        (Number(row.totalRiel) || 0) !== 0 ||
+        (Number(row.totalUsd) || 0) !== 0;
+      if (hasAmount) return true;
+      const isAutoDefaultSummary =
+        !row.linkedGroupKey &&
+        /^(បច្ច័យកន្លែងទទួល|បច្ច័យតាមរយៈលោកគ្រូធំ|បច្ច័យប្រគេនព្រះសង្ឃ)/.test(String(row.title || '').trim());
+      return !isAutoDefaultSummary;
+    });
+  }
+}
+
+/**
  * Strictly isolate a new year's (2027+) ceremonies from historical 2024/2025/2026 labels, groups, and amounts.
  * When `preserveUserDonors: true`, migrates any donors/items already entered by the user into the clean year groups.
  */
@@ -1922,78 +1975,57 @@ export function sanitizeNewYearCeremonies(ceremonies, yr, { preserveUserDonors =
     }
   }
 
-  // 4. Kathin — 3 clean groups strictly for `khYear` (ZERO 2025 or 2026 legacy groups/labels/totals!)
+  // 4. Kathin — New years (2027+) start clean with ZERO pre-made default groups (user adds via `+ បន្ថែមថ្មី`)
   if (ceremonies.kathin) {
     const kt = ceremonies.kathin;
     const oldGroups = kt.groupsData || {};
-    const g1Key = `កន្លែងទទួលបច្ច័យ ថ្ងៃទី១ (${khYear})`;
-    const g2Key = `កន្លែងទទួលបច្ច័យ ថ្ងៃទី២ (${khYear})`;
-    const g3Key = `តាមរយៈលោកគ្រូធំ (${khYear})`;
-
-    // Migrate any user-entered donors from old group keys into the clean year groups if preserving
-    let g1Donors = [];
-    let g2Donors = [];
-    let g3Donors = [];
-    if (preserveUserDonors) {
-      Object.entries(oldGroups).forEach(([k, grp]) => {
-        const list = Array.isArray(grp?.donors) ? grp.donors : [];
-        if (list.length === 0) return;
-        if (/លោកគ្រូធំ/.test(k)) {
-          g3Donors = [...g3Donors, ...list];
-        } else if (/ថ្ងៃទី១៥|ថ្ងៃទី២/.test(k)) {
-          g2Donors = [...g2Donors, ...list];
-        } else {
-          g1Donors = [...g1Donors, ...list];
-        }
-      });
-    }
 
     kt.dateRange = `ឆ្នាំ${khYear}`;
-    kt.docMode = kt.docMode === 'donor_list' || kt.docMode === 'monk_requisites' ? kt.docMode : 'summary_all';
-    kt.activeGroupKey = g1Key;
     if (!preserveUserDonors || !kt.signatureDate || /២០២[៤៥៦]|202[456]/.test(kt.signatureDate)) {
       kt.signatureDate = blankSigDate;
     }
-    kt.groupsData = {
-      [g1Key]: {
-        label: g1Key,
-        title: `នាមពុទ្ធបរិស័ទចូលបច្ច័យកសាងក្នុងកម្មវិធីបុណ្យកឋិនទាន ថ្ងៃទី១ ឆ្នាំ${khYear}`,
-        hasQr: true,
-        donors: g1Donors
-      },
-      [g2Key]: {
-        label: g2Key,
-        title: `នាមពុទ្ធបរិស័ទចូលបច្ច័យកសាងក្នុងកម្មវិធីបុណ្យកឋិនទាន ថ្ងៃទី២ ឆ្នាំ${khYear}`,
-        hasQr: true,
-        donors: g2Donors
-      },
-      [g3Key]: {
-        label: g3Key,
-        title: `នាមពុទ្ធបរិស័ទចូលបច្ច័យកសាងក្នុងកម្មវិធីបុណ្យកឋិនទាន ឆ្នាំ${khYear} (តាមរយៈលោកគ្រូធំ)`,
-        hasQr: true,
-        donors: g3Donors
-      }
-    };
 
-    const oldSummary = Array.isArray(kt.summary2026) ? kt.summary2026 : [];
-    const cleanSummaryTitles = [
-      `បច្ច័យកន្លែងទទួល (ថ្ងៃទី១ និង ថ្ងៃទី២ ឆ្នាំ${khYear})`,
-      `បច្ច័យតាមរយៈលោកគ្រូធំ (ឆ្នាំ${khYear})`,
-      'បច្ច័យប្រគេនព្រះសង្ឃ'
-    ];
-    kt.summary2026 = cleanSummaryTitles.map((title, idx) => {
-      const prevRow = preserveUserDonors ? oldSummary[idx] : null;
-      return {
-        id: prevRow?.id || `kts-${yr}-${idx + 1}`,
-        title,
-        cashRiel: Number(prevRow?.cashRiel) || 0,
-        cashUsd: Number(prevRow?.cashUsd) || 0,
-        qrRiel: Number(prevRow?.qrRiel) || 0,
-        qrUsd: Number(prevRow?.qrUsd) || 0,
-        totalRiel: Number(prevRow?.totalRiel) || 0,
-        totalUsd: Number(prevRow?.totalUsd) || 0
-      };
-    });
+    if (!preserveUserDonors) {
+      kt.groupsData = {};
+      kt.activeGroupKey = '';
+      kt.docMode = 'summary_all';
+      kt.summary2026 = [];
+    } else {
+      const preservedGroups = {};
+      Object.entries(oldGroups).forEach(([k, grp]) => {
+        const list = Array.isArray(grp?.donors) ? grp.donors : [];
+        if (grp?.isCustomGroup || list.length > 0) {
+          preservedGroups[k] = {
+            ...grp,
+            label: grp?.label || k,
+            donors: list
+          };
+        }
+      });
+      kt.groupsData = preservedGroups;
+      const keptKeys = Object.keys(preservedGroups);
+      kt.activeGroupKey = preservedGroups[kt.activeGroupKey] ? kt.activeGroupKey : keptKeys[0] || '';
+      if (keptKeys.length === 0 && kt.docMode === 'donor_list') {
+        kt.docMode = 'summary_all';
+      } else {
+        kt.docMode =
+          kt.docMode === 'donor_list' || kt.docMode === 'monk_requisites' ? kt.docMode : 'summary_all';
+      }
+
+      const oldSummary = Array.isArray(kt.summary2026) ? kt.summary2026 : [];
+      kt.summary2026 = oldSummary.filter((row) => {
+        if (!row) return false;
+        if (row.linkedGroupKey && preservedGroups[row.linkedGroupKey]) return true;
+        return (
+          (Number(row.cashRiel) || 0) !== 0 ||
+          (Number(row.cashUsd) || 0) !== 0 ||
+          (Number(row.qrRiel) || 0) !== 0 ||
+          (Number(row.qrUsd) || 0) !== 0 ||
+          (Number(row.totalRiel) || 0) !== 0 ||
+          (Number(row.totalUsd) || 0) !== 0
+        );
+      });
+    }
 
     kt.summary2025Sections = [
       {

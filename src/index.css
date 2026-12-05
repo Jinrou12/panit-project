@@ -5288,6 +5288,107 @@ body {
   color: #ffffff;
 }
 
+/* Optional Admin-Only Inline Delete Row inside RoyalPopoverSelect (/mp) */
+#ocean-admin-app .oa-rpop-opt-row {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  width: 100%;
+}
+
+#ocean-admin-app .oa-rpop-opt-row .oa-rpop-opt-btn {
+  flex: 1 1 auto;
+  min-width: 0;
+  width: auto;
+}
+
+#ocean-admin-app .oa-rpop-del-btn {
+  width: 34px;
+  height: 36px;
+  border-radius: 10px;
+  border: 1.25px solid #fecdd3;
+  background: #fff5f6;
+  color: #dc2626;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  transition: background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease, transform 0.12s ease;
+}
+
+#ocean-admin-app .oa-rpop-del-btn:hover {
+  background: #fee2e2;
+  border-color: #f87171;
+  color: #b91c1c;
+}
+
+#ocean-admin-app .oa-rpop-del-btn:active {
+  transform: scale(0.94);
+}
+
+#ocean-admin-app .oa-rpop-del-confirm {
+  width: 100%;
+  min-height: 36px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 5px 9px;
+  border-radius: 11px;
+  background: #fef2f2;
+  border: 1.25px solid #fecaca;
+}
+
+#ocean-admin-app .oa-rpop-del-msg {
+  font-size: 12px;
+  font-weight: 700;
+  color: #b91c1c;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+
+#ocean-admin-app .oa-rpop-del-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+}
+
+#ocean-admin-app .oa-rpop-del-yes {
+  padding: 4px 10px;
+  border-radius: 7px;
+  border: none;
+  background: #dc2626;
+  color: #ffffff;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+#ocean-admin-app .oa-rpop-del-yes:hover {
+  background: #b91c1c;
+}
+
+#ocean-admin-app .oa-rpop-del-no {
+  padding: 4px 9px;
+  border-radius: 7px;
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: #334155;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
 /* Footer Action Button (e.g. + Add Month / ✏️ Custom Person) */
 #ocean-admin-app .oa-rpop-footer-btn {
   display: inline-flex;
@@ -5468,6 +5569,33 @@ body {
   color: #ffffff;
 }
 
+#ocean-admin-app.oa-theme-eyecare .oa-rpop-del-btn {
+  background: rgba(185, 28, 28, 0.16);
+  border-color: rgba(248, 113, 113, 0.36);
+  color: #fca5a5;
+}
+
+#ocean-admin-app.oa-theme-eyecare .oa-rpop-del-btn:hover {
+  background: rgba(220, 38, 38, 0.28);
+  border-color: #f87171;
+  color: #fecaca;
+}
+
+#ocean-admin-app.oa-theme-eyecare .oa-rpop-del-confirm {
+  background: rgba(185, 28, 28, 0.22);
+  border-color: rgba(248, 113, 113, 0.45);
+}
+
+#ocean-admin-app.oa-theme-eyecare .oa-rpop-del-msg {
+  color: #fecaca;
+}
+
+#ocean-admin-app.oa-theme-eyecare .oa-rpop-del-no {
+  background: #253243;
+  border-color: #465a75;
+  color: #e2e8f0;
+}
+
 /* Mobile Responsive Polish (/mp) */
 @media (max-width: 640px) {
   #ocean-admin-app .oa-rpop-trigger-shell.oa-rpop-var-toolbar .oa-rpop-trigger-btn {
@@ -5493,6 +5621,11 @@ body {
   #ocean-admin-app .oa-rpop-footer-btn {
     padding: 9px 11px;
     font-size: 12.5px;
+  }
+
+  #ocean-admin-app .oa-rpop-del-btn {
+    width: 38px;
+    height: 38px;
   }
 }
 

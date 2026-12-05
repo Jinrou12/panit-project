@@ -1,6 +1,6 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Check, ChevronDown } from 'lucide-react';
+import { Check, ChevronDown, Trash2 } from 'lucide-react';
 
 /**
  * Wat Khemavan Signature "Royal Popover Select"
@@ -29,9 +29,14 @@ export default function RoyalPopoverSelect({
   className = ''
 }) {
   const [open, setOpen] = useState(false);
+  const [confirmDeleteValue, setConfirmDeleteValue] = useState(null);
   const [pos, setPos] = useState({ top: 0, left: 0, width: menuWidth, maxHeight: 340, flipped: false });
   const triggerRef = useRef(null);
   const menuRef = useRef(null);
+
+  useEffect(() => {
+    if (!open) setConfirmDeleteValue(null);
+  }, [open]);
 
   const computePosition = () => {
     const trig = triggerRef.current;
@@ -190,45 +195,108 @@ export default function RoyalPopoverSelect({
 
               {sectionLabel && <div className="oa-rpop-section-label">{sectionLabel}</div>}
 
-              <div className={`oa-rpop-options ${columns === 2 ? 'oa-rpop-grid-2' : 'oa-rpop-list-1'}`}>
-                {options.map((opt) => {
-                  const isSelected = value === opt.value;
-                  const optTone = opt.tone ? `oa-rpop-opt-tone-${opt.tone}` : '';
-                  return (
-                    <button
-                      key={String(opt.value)}
-                      type="button"
-                      role="option"
-                      aria-selected={isSelected}
-                      className={`oa-rpop-opt-btn ${isSelected ? 'oa-is-selected' : ''} ${
-                        opt.hasData ? 'oa-has-data' : ''
-                      } ${optTone}`}
-                      onClick={() => handleSelect(opt.value)}
-                    >
-                      <span className="oa-rpop-opt-left">
-                        {opt.icon ? (
-                          <span className="oa-rpop-opt-icon" aria-hidden="true">
-                            {opt.icon}
-                          </span>
-                        ) : opt.hasData !== undefined ? (
-                          <span
-                            className={`oa-rpop-status-dot ${opt.hasData ? 'oa-dot-active' : ''}`}
-                            aria-hidden="true"
-                          />
-                        ) : null}
-                        <span className="oa-rpop-opt-text">{opt.label}</span>
-                      </span>
+              {options.length > 0 && (
+                <div className={`oa-rpop-options ${columns === 2 ? 'oa-rpop-grid-2' : 'oa-rpop-list-1'}`}>
+                  {options.map((opt) => {
+                    const isSelected = value === opt.value;
+                    const optTone = opt.tone ? `oa-rpop-opt-tone-${opt.tone}` : '';
+                    const hasDelete = Boolean(opt.canDelete && typeof opt.onDelete === 'function');
+                    const isConfirmingDel = hasDelete && confirmDeleteValue === opt.value;
 
-                      <span className="oa-rpop-opt-right">
-                        {opt.badge !== undefined && opt.badge !== '' && !isSelected && (
-                          <span className="oa-rpop-count-badge">{opt.badge}</span>
+                    const optionButtonEl = (
+                      <button
+                        key={hasDelete ? undefined : String(opt.value)}
+                        type="button"
+                        role="option"
+                        aria-selected={isSelected}
+                        className={`oa-rpop-opt-btn ${isSelected ? 'oa-is-selected' : ''} ${
+                          opt.hasData ? 'oa-has-data' : ''
+                        } ${optTone}`}
+                        onClick={() => handleSelect(opt.value)}
+                      >
+                        <span className="oa-rpop-opt-left">
+                          {opt.icon ? (
+                            <span className="oa-rpop-opt-icon" aria-hidden="true">
+                              {opt.icon}
+                            </span>
+                          ) : opt.hasData !== undefined ? (
+                            <span
+                              className={`oa-rpop-status-dot ${opt.hasData ? 'oa-dot-active' : ''}`}
+                              aria-hidden="true"
+                            />
+                          ) : null}
+                          <span className="oa-rpop-opt-text">{opt.label}</span>
+                        </span>
+
+                        <span className="oa-rpop-opt-right">
+                          {opt.badge !== undefined && opt.badge !== '' && !isSelected && (
+                            <span className="oa-rpop-count-badge">{opt.badge}</span>
+                          )}
+                          {isSelected && <Check size={13} className="oa-rpop-check" />}
+                        </span>
+                      </button>
+                    );
+
+                    if (!hasDelete) {
+                      return optionButtonEl;
+                    }
+
+                    return (
+                      <div key={String(opt.value)} className="oa-rpop-opt-row">
+                        {isConfirmingDel ? (
+                          <div className="oa-rpop-del-confirm">
+                            <span
+                              className="oa-rpop-del-msg"
+                              title={opt.deleteConfirmText || `លុប «${opt.label}» ?`}
+                            >
+                              {opt.deleteConfirmText || `លុប «${opt.label}» ?`}
+                            </span>
+                            <div className="oa-rpop-del-actions">
+                              <button
+                                type="button"
+                                className="oa-rpop-del-yes"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  setConfirmDeleteValue(null);
+                                  opt.onDelete(opt.value);
+                                }}
+                              >
+                                លុប
+                              </button>
+                              <button
+                                type="button"
+                                className="oa-rpop-del-no"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  setConfirmDeleteValue(null);
+                                }}
+                              >
+                                ទេ
+                              </button>
+                            </div>
+                          </div>
+                        ) : (
+                          <>
+                            {optionButtonEl}
+                            <button
+                              type="button"
+                              className="oa-rpop-del-btn"
+                              title={opt.deleteTitle || `លុប ${opt.label}`}
+                              aria-label={opt.deleteTitle || `លុប ${opt.label}`}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setConfirmDeleteValue(opt.value);
+                              }}
+                            >
+                              <Trash2 size={13} strokeWidth={2.1} aria-hidden="true" />
+                            </button>
+                          </>
                         )}
-                        {isSelected && <Check size={13} className="oa-rpop-check" />}
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
 
               {footerAction && (
                 <button
