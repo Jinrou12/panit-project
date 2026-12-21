@@ -59,7 +59,7 @@ export default function StatsA4Paper({
           <div className="oa-stats-a4-sign-col">
             <div>វត្តខេមវ័ន ថ្ងៃទី...........ខែ.............ឆ្នាំ {activeYearKh}</div>
             <div className="oa-moul-heading oa-stats-a4-sign-role">អ្នកធ្វើរបាយការណ៍</div>
-            <div className="oa-moul-heading oa-stats-a4-sign-name">ភិក្ខុ យូ ផានិត</div>
+            <div className="oa-moul-heading oa-stats-a4-sign-name oa-sig-name-shift-right">ភិក្ខុ យូ ផានិត</div>
           </div>
         </div>
       </A4SheetScaler>

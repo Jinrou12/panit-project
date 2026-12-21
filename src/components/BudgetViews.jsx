@@ -2549,7 +2549,7 @@ export default function BudgetViews({
                   <div className="oa-moul-heading" style={{ fontSize: '13.5px', marginTop: '3px' }}>
                     ប្រធានគណៈកម្មការវត្ត
                   </div>
-                  <div className="oa-moul-heading" style={{ marginTop: '38px', fontSize: '13px' }}>
+                  <div className="oa-moul-heading oa-sig-name-shift-right" style={{ marginTop: '38px', fontSize: '13px' }}>
                     <InlinePaperCell
                       value={incomeExpense.committeeChairman}
                       display={incomeExpense.committeeChairman}
@@ -2596,7 +2596,7 @@ export default function BudgetViews({
                   <div className="oa-moul-heading" style={{ fontSize: '13.5px', marginTop: '3px' }}>
                     អ្នកធ្វើរបាយការណ៍
                   </div>
-                  <div className="oa-moul-heading" style={{ marginTop: '38px', fontSize: '13px' }}>
+                  <div className="oa-moul-heading oa-sig-name-shift-right" style={{ marginTop: '38px', fontSize: '13px' }}>
                     <InlinePaperCell
                       value={reporterShortName}
                       display={reporterShortName}
@@ -3064,7 +3064,7 @@ export default function BudgetViews({
                   <div className="oa-moul-heading" style={{ fontSize: '13px', marginTop: '3px' }}>
                     ប្រធានគណៈកម្មការវត្ត
                   </div>
-                  <div className="oa-moul-heading" style={{ marginTop: '48px', fontSize: '13px' }}>
+                  <div className="oa-moul-heading oa-sig-name-shift-right" style={{ marginTop: '48px', fontSize: '13px' }}>
                     <InlinePaperCell
                       value={incomeExpense.committeeChairman}
                       display={incomeExpense.committeeChairman}
@@ -3120,7 +3120,7 @@ export default function BudgetViews({
                       />
                     )}
                   </div>
-                  <div className="oa-moul-heading" style={{ fontSize: '13px' }}>
+                  <div className="oa-moul-heading oa-sig-name-shift-right" style={{ fontSize: '13px' }}>
                     <InlinePaperCell
                       value={reporterFullName}
                       display={reporterFullName}
@@ -3266,7 +3266,7 @@ export default function BudgetViews({
                   <div className="oa-moul-heading" style={{ fontSize: '13.5px', marginTop: '3px' }}>
                     ប្រធានគណៈកម្មការវត្ត
                   </div>
-                  <div className="oa-moul-heading" style={{ marginTop: '38px', fontSize: '13px' }}>
+                  <div className="oa-moul-heading oa-sig-name-shift-right" style={{ marginTop: '38px', fontSize: '13px' }}>
                     <InlinePaperCell
                       value={incomeExpense.committeeChairman}
                       display={incomeExpense.committeeChairman}
@@ -3313,7 +3313,7 @@ export default function BudgetViews({
                   <div className="oa-moul-heading" style={{ fontSize: '13.5px', marginTop: '3px' }}>
                     អ្នកធ្វើរបាយការណ៍
                   </div>
-                  <div className="oa-moul-heading" style={{ marginTop: '38px', fontSize: '13px' }}>
+                  <div className="oa-moul-heading oa-sig-name-shift-right" style={{ marginTop: '38px', fontSize: '13px' }}>
                     <InlinePaperCell
                       value={reporterShortName}
                       display={reporterShortName}
@@ -3519,7 +3519,7 @@ export default function BudgetViews({
                   <div className="oa-moul-heading" style={{ fontSize: '13.5px', marginTop: '3px' }}>
                     ប្រធានគណៈកម្មការវត្ត
                   </div>
-                  <div className="oa-moul-heading" style={{ marginTop: '38px', fontSize: '13px' }}>
+                  <div className="oa-moul-heading oa-sig-name-shift-right" style={{ marginTop: '38px', fontSize: '13px' }}>
                     {incomeExpense.committeeChairman || 'ជួន សាវ៉ាន'}
                   </div>
                 </div>
@@ -3529,7 +3529,7 @@ export default function BudgetViews({
                   <div className="oa-moul-heading" style={{ fontSize: '13.5px', marginTop: '3px' }}>
                     អ្នកធ្វើរបាយការណ៍
                   </div>
-                  <div className="oa-moul-heading" style={{ marginTop: '38px', fontSize: '13px' }}>
+                  <div className="oa-moul-heading oa-sig-name-shift-right" style={{ marginTop: '38px', fontSize: '13px' }}>
                     {reporterShortName}
                   </div>
                 </div>
@@ -4006,7 +4006,7 @@ export default function BudgetViews({
               <div className="oa-moul-heading" style={{ fontSize: '13px', marginTop: '2px' }}>
                 អ្នកធ្វើរបាយការណ៍
               </div>
-              <div className="oa-moul-heading" style={{ fontSize: '13px', marginTop: '44px' }}>
+              <div className="oa-moul-heading oa-sig-name-shift-right" style={{ fontSize: '13px', marginTop: '44px' }}>
                 <InlinePaperCell
                   value={activeMonthBudgetReq.reporterName}
                   display={activeMonthBudgetReq.reporterName}
@@ -4028,7 +4028,7 @@ export default function BudgetViews({
               <div className="oa-moul-heading" style={{ fontSize: '13px', marginTop: '2px' }}>
                 ប្រធានគណៈកម្មការ
               </div>
-              <div className="oa-moul-heading" style={{ fontSize: '13px', marginTop: '44px' }}>
+              <div className="oa-moul-heading oa-sig-name-shift-right" style={{ fontSize: '13px', marginTop: '44px' }}>
                 <InlinePaperCell
                   value={activeMonthBudgetReq.chairmanName}
                   display={activeMonthBudgetReq.chairmanName}

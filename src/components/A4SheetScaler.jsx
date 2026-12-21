@@ -64,6 +64,7 @@ export function WatKhemavanHeader({
   leftLines = ['វត្តខេមវ័ន (បឹងស្នាយ)', 'សង្កាត់សំបួរមាស ក្រុងកំពង់ចាម ខេត្តកំពង់ចាម'],
   docNo = '',
   showLeftBlock = true,
+  showLogo = true,
   leftCentered = true,
   leftIsMoulFirst = true,
   showLeftTacteing
@@ -79,15 +80,30 @@ export function WatKhemavanHeader({
 
       {showLeftBlock && leftLines && leftLines.length > 0 && (
         <div
-          className="oa-header-left-block"
+          className={`oa-header-left-block ${showLogo ? 'oa-header-has-logo' : ''}`}
           style={{
             display: 'inline-block',
             textAlign: leftCentered ? 'center' : 'left',
-            marginTop: '-12px',
+            marginTop: showLogo ? '-56px' : '-12px',
             marginBottom: '6px',
             lineHeight: 1.65
           }}
         >
+          {showLogo && (
+            <div
+              className="oa-header-logo-wrap"
+              style={{
+                justifyContent: leftCentered ? 'center' : 'flex-start',
+                paddingLeft: leftCentered ? 0 : '38px'
+              }}
+            >
+              <img
+                src="/images/wat-khemavan-logo.png"
+                alt="ស្លាកសញ្ញាវត្តខេមវ័ន (បឹងស្នាយ)"
+                className="oa-header-logo-img"
+              />
+            </div>
+          )}
           {leftLines.map((line, i) => (
             <div
               key={i}

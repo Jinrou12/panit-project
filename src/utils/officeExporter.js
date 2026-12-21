@@ -953,7 +953,29 @@ export async function buildA4SheetWordBlob(
         ];
       }
 
-      // Case 4b: Signature slot flex wrapper (single IMG or empty slot)
+      // Case 4b: Signature slot or Header Pagoda Logo flex wrapper (single IMG or empty slot)
+      if (el.classList.contains('oa-header-logo-wrap')) {
+        const imgEl = visibleChildren.find((c) => c.tagName === 'IMG') || el.querySelector('img');
+        const asset = imgEl ? mediaMap.get(imgEl) : null;
+        if (!asset) return [];
+        const logoPadLeftPx = parseFloat(cs.paddingLeft) || 0;
+        const logoMarBotPx = Math.max(0, parseFloat(cs.marginBottom) || 8);
+        return [
+          new Paragraph({
+            alignment: toWordAlignment(cs.textAlign),
+            indent: logoPadLeftPx > 4 ? { left: pxToTwips(logoPadLeftPx) } : undefined,
+            spacing: { before: 0, after: pxToTwips(logoMarBotPx) },
+            children: [
+              new ImageRun({
+                type: 'png',
+                data: asset.bytes,
+                transformation: { width: asset.widthPx, height: asset.heightPx }
+              })
+            ]
+          })
+        ];
+      }
+
       if (el.classList.contains('oa-eom-signature-slot')) {
         const p = buildParagraphFromElement(el, ctx);
         return p ? [p] : [];
@@ -1701,8 +1723,12 @@ export async function buildA4SheetExcelBlob(
       const align = cs.textAlign === 'center' ? 'center' : 'left';
       Array.from(el.children).forEach((child) => {
         if (isHiddenOrNoPrint(child)) return;
+        const img = child.tagName === 'IMG' ? child : child.querySelector('img');
         const svg = child.tagName === 'SVG' || child.tagName === 'svg' ? child : child.querySelector('svg[aria-label="3"]');
-        if (svg) {
+        if (img) {
+          const asset = mediaMap.get(img);
+          addCenteredImageRow(asset, 1, leftEndCol, Math.max(46, Math.round((asset?.heightPx || 56) * 0.78 + 4)));
+        } else if (svg) {
           addCenteredImageRow(mediaMap.get(svg), 1, leftEndCol, 14);
         } else {
           const txt = getLiveElementText(child).replace(/\s+/g, ' ').trim();

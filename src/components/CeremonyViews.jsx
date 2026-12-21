@@ -1575,7 +1575,7 @@ export default function CeremonyViews({
               <div className="oa-moul-heading" style={{ fontSize: '13px', marginTop: '4px' }}>
                 អ្នកធ្វើរបាយការណ៍
               </div>
-              <div style={{ marginTop: '40px', fontWeight: 700 }}>ភិក្ខុ យូ ផានិត</div>
+              <div className="oa-sig-name-shift-right" style={{ marginTop: '40px', fontWeight: 700 }}>ភិក្ខុ យូ ផានិត</div>
             </div>
           </div>
         </A4SheetScaler>
@@ -3201,7 +3201,7 @@ export default function CeremonyViews({
                   <div className="oa-moul-heading" style={{ fontSize: '13px', marginTop: '4px' }}>
                     អ្នកធ្វើរបាយការណ៍
                   </div>
-                  <div style={{ marginTop: '40px', fontWeight: 700 }}>ភិក្ខុ យូ ផានិត</div>
+                  <div className="oa-sig-name-shift-right" style={{ marginTop: '40px', fontWeight: 700 }}>ភិក្ខុ យូ ផានិត</div>
                 </div>
               </div>
             </>
@@ -5152,7 +5152,7 @@ export default function CeremonyViews({
               <div className="oa-moul-heading" style={{ fontSize: '13px', marginTop: '4px' }}>
                 អ្នកធ្វើរបាយការណ៍
               </div>
-              <div style={{ marginTop: '40px', fontWeight: 700 }}>ភិក្ខុ យូ ផានិត</div>
+              <div className="oa-sig-name-shift-right" style={{ marginTop: '40px', fontWeight: 700 }}>ភិក្ខុ យូ ផានិត</div>
             </div>
           </div>
         </A4SheetScaler>
@@ -6446,7 +6446,7 @@ export default function CeremonyViews({
               <div className="oa-moul-heading" style={{ fontSize: '13px', marginTop: '4px' }}>
                 អ្នកធ្វើរបាយការណ៍
               </div>
-              <div style={{ marginTop: '40px', fontWeight: 700 }}>ភិក្ខុ យូ ផានិត</div>
+              <div className="oa-sig-name-shift-right" style={{ marginTop: '40px', fontWeight: 700 }}>ភិក្ខុ យូ ផានិត</div>
             </div>
           </div>
         ) : (
@@ -6551,7 +6551,7 @@ export default function CeremonyViews({
             <div className="oa-moul-heading" style={{ fontSize: '13px', marginTop: '4px' }}>
               អ្នកធ្វើតារាង
             </div>
-            <div style={{ marginTop: '44px', fontWeight: 700 }}>ភិក្ខុ យូ ផានិត</div>
+            <div className="oa-sig-name-shift-right" style={{ marginTop: '44px', fontWeight: 700 }}>ភិក្ខុ យូ ផានិត</div>
           </div>
         </div>
         )}

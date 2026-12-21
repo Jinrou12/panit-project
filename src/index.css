@@ -1128,9 +1128,38 @@ body {
   line-height: 1.52;
 }
 
-.oa-excel-budget-sheet .oa-header-left-block > div {
+.oa-excel-budget-sheet .oa-header-left-block > div:not(.oa-header-logo-wrap) {
   font-size: 14.5px !important;
   line-height: 1.5;
+}
+
+.oa-excel-budget-sheet .oa-header-left-block.oa-header-has-logo {
+  margin-top: -54px !important;
+}
+
+.printable-document .oa-header-logo-wrap,
+.admin-a4-page-sheet .oa-header-logo-wrap {
+  display: flex;
+  align-items: center;
+  margin-bottom: 8px;
+  line-height: 1;
+}
+
+.printable-document .oa-header-logo-img,
+.admin-a4-page-sheet .oa-header-logo-img {
+  width: 56px;
+  height: 56px;
+  object-fit: contain;
+  display: block;
+  pointer-events: none;
+  user-select: none;
+}
+
+/* Shift centered chairman / reporter signature names 48px right (96px left padding on centered block = +48px visual shift across Screen, Print, PDF & Word) */
+.printable-document .oa-sig-name-shift-right,
+.admin-a4-page-sheet .oa-sig-name-shift-right {
+  box-sizing: border-box;
+  padding-left: 96px;
 }
 
 .oa-landscape.oa-excel-budget-sheet .oa-a4-doc-title {
