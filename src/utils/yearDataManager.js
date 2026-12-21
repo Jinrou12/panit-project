@@ -335,6 +335,47 @@ export function sortMonthKeysChronologically(monthsData = {}) {
   });
 }
 
+/**
+ * Classify a monthly ledger voucher row as 'income' (black voucher no.),
+ * 'expense' (red voucher no.), or 'blank' (untouched new placeholder row).
+ */
+export function classifyMonthlyLedgerEntry(entry) {
+  if (!entry || typeof entry !== 'object') return 'blank';
+  const incR = Number(entry.incomeRiel) || 0;
+  const incU = Number(entry.incomeUsd) || 0;
+  const expR = Number(entry.expenseRiel) || 0;
+  const expU = Number(entry.expenseUsd) || 0;
+
+  if (incR > 0 || incU > 0) return 'income';
+  if (expR > 0 || expU > 0) return 'expense';
+  if (entry.type === 'income') return 'income';
+  if (entry.type === 'expense') return 'expense';
+  return 'blank';
+}
+
+/**
+ * Keep all monthly ledger income rows (black voucher numbers) grouped together
+ * at the top (right below Row 1 សមតុល្យដើមគ្រា), followed by expense rows (red),
+ * while preserving exact relative insertion order within each group (stable partition).
+ */
+export function orderMonthlyEntriesIncomeFirst(entries = []) {
+  if (!Array.isArray(entries) || entries.length <= 1) {
+    return Array.isArray(entries) ? entries : [];
+  }
+  const incomes = [];
+  const expenses = [];
+  const blanks = [];
+  entries.forEach((item) => {
+    const kind = classifyMonthlyLedgerEntry(item);
+    if (kind === 'income') incomes.push(item);
+    else if (kind === 'expense') expenses.push(item);
+    else blanks.push(item);
+  });
+  const next = [...incomes, ...expenses, ...blanks];
+  const changed = next.some((item, i) => item !== entries[i]);
+  return changed ? next : entries;
+}
+
 function normalizeMonthsDataOrder(yearsArchive) {
   if (!yearsArchive || typeof yearsArchive !== 'object') return;
   Object.values(yearsArchive).forEach((bundle) => {
@@ -348,6 +389,9 @@ function normalizeMonthsDataOrder(yearsArchive) {
       const resolvedIdx = Number(m.monthIndex) || getMonthIndexFromKey(k);
       if (resolvedIdx >= 1 && resolvedIdx <= 12 && !m.monthIndex) {
         m.monthIndex = resolvedIdx;
+      }
+      if (Array.isArray(m.entries)) {
+        m.entries = orderMonthlyEntriesIncomeFirst(m.entries);
       }
       rebuilt[k] = m;
     });
@@ -2428,6 +2472,7 @@ export function upsertCeremonyBalanceToMonthlyLedger(
       existing.expenseRiel = expR;
       existing.expenseUsd = expU;
       existing.isRecurringDefault = false;
+      mObj.entries = orderMonthlyEntriesIncomeFirst(mObj.entries);
       propagateOpeningBalancesForward(incomeExpense);
       return {
         action: 'updated',
@@ -2460,6 +2505,7 @@ export function upsertCeremonyBalanceToMonthlyLedger(
     expenseUsd: expU,
     sourceCeremonyId: sourceId
   });
+  monthObj.entries = orderMonthlyEntriesIncomeFirst(monthObj.entries);
 
   propagateOpeningBalancesForward(incomeExpense);
   return {

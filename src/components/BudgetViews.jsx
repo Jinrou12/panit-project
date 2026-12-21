@@ -47,6 +47,7 @@ import {
   computeMonthlyCumulativeTotals,
   getDefaultComparisonYearPair,
   getMissingMonthsForYear,
+  orderMonthlyEntriesIncomeFirst,
   sortMonthKeysChronologically
 } from '../utils/yearDataManager';
 import {
@@ -489,6 +490,7 @@ export default function BudgetViews({
         monthObj.entries.splice(matchIdx, 1);
       }
     }
+    monthObj.entries = orderMonthlyEntriesIncomeFirst(monthObj.entries);
   };
 
   // ==========================================================================
@@ -579,6 +581,9 @@ export default function BudgetViews({
         if (incR > 0 || incU > 0 || expR > 0 || expU > 0) {
           item.isRecurringDefault = false;
         }
+
+        // Keep all income rows (black voucher numbers) grouped together at the top before red expenses
+        m.entries = orderMonthlyEntriesIncomeFirst(m.entries);
 
         // Auto-sync monthly ledger expense to BOTH ដំណាច់ខែ and លិខិតស្នើសុំថវិកា
         syncVoucherExpenseToWithdrawItems(m, item, prevSnapshot);
@@ -1081,6 +1086,7 @@ export default function BudgetViews({
         }
       });
 
+      m.entries = orderMonthlyEntriesIncomeFirst(m.entries);
       syncMonthBudgetRequestFromEntries(m);
     });
   };
