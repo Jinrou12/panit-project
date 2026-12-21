@@ -1,3 +1,4 @@
+import { metric } from '@vercel/functions';
 import {
   getBearerToken,
   parseJsonBody,
@@ -7,6 +8,7 @@ import {
 import {
   appendActivityLog,
   findUserById,
+  getCloudStateMeta,
   getCloudStateSnapshot,
   getStorageMode,
   saveCloudStateSnapshot
@@ -190,6 +192,26 @@ function mergeAssistantDonorEditsOnly(baseState, incomingState) {
 // Lightweight in-memory activity throttle so rapid inline edits don't flood the activity log
 const lastSyncLogByUser = new Map();
 
+function readSinceParam(req) {
+  if (req?.query && typeof req.query.since === 'string') {
+    return req.query.since.trim();
+  }
+  try {
+    const u = new URL(req?.url || '/', 'http://localhost');
+    return String(u.searchParams.get('since') || '').trim();
+  } catch {
+    return '';
+  }
+}
+
+function isSameSyncTimestamp(remoteIso, clientSinceIso) {
+  if (!remoteIso || !clientSinceIso) return false;
+  if (remoteIso === clientSinceIso) return true;
+  const rMs = Date.parse(remoteIso);
+  const cMs = Date.parse(clientSinceIso);
+  return Number.isFinite(rMs) && Number.isFinite(cMs) && rMs === cMs;
+}
+
 export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store');
   const storageMode = getStorageMode();
@@ -203,15 +225,48 @@ export default async function handler(req, res) {
         snapshot: null
       });
     }
+    const startedAt = performance.now();
     try {
+      const since = readSinceParam(req);
+      // Egress-Saving Fast Path: check ~90-byte metadata first when client supplies `?since=`
+      if (since) {
+        const meta = await getCloudStateMeta();
+        if (!meta) {
+          metric('sync.read', 1, { outcome: 'empty', mode: 'meta' });
+          return res.status(200).json({
+            ok: true,
+            cloudConfigured: true,
+            storageMode,
+            unchanged: false,
+            snapshot: null
+          });
+        }
+        if (isSameSyncTimestamp(meta.updatedAt, since)) {
+          metric('sync.read', 1, { outcome: 'unchanged', mode: 'meta' });
+          metric('sync.duration_ms', performance.now() - startedAt, { op: 'read', mode: 'meta' });
+          return res.status(200).json({
+            ok: true,
+            cloudConfigured: true,
+            storageMode,
+            unchanged: true,
+            updatedAt: meta.updatedAt,
+            version: meta.version
+          });
+        }
+      }
+
       const snapshot = await getCloudStateSnapshot();
+      metric('sync.read', 1, { outcome: 'full', mode: since ? 'delta_miss' : 'initial' });
+      metric('sync.duration_ms', performance.now() - startedAt, { op: 'read', mode: 'full' });
       return res.status(200).json({
         ok: true,
         cloudConfigured: true,
         storageMode,
+        unchanged: false,
         snapshot
       });
     } catch (err) {
+      metric('sync.read', 1, { outcome: 'error', mode: 'read' });
       return res.status(500).json({
         ok: false,
         error: err?.message || 'Failed to read cloud state'
@@ -264,6 +319,7 @@ export default async function handler(req, res) {
     return res.status(400).json({ ok: false, error: 'Invalid state snapshot payload' });
   }
 
+  const writeStartedAt = performance.now();
   try {
     let stateToPersist = incomingState;
     let actionName = 'state_sync';
@@ -301,6 +357,9 @@ export default async function handler(req, res) {
       });
     }
 
+    metric('sync.write', 1, { outcome: 'success', role: caller.role });
+    metric('sync.duration_ms', performance.now() - writeStartedAt, { op: 'write', mode: caller.role });
+
     return res.status(200).json({
       ok: true,
       updatedAt: saved.updatedAt,
@@ -309,6 +368,7 @@ export default async function handler(req, res) {
       mergedState: caller.role === 'assistant' ? stateToPersist : undefined
     });
   } catch (err) {
+    metric('sync.write', 1, { outcome: 'error', role: caller.role });
     return res.status(500).json({
       ok: false,
       error: err?.message || 'Failed to sync state to cloud'

@@ -191,9 +191,13 @@ export async function deleteTeamUser(userId) {
   return data;
 }
 
-export async function fetchCloudState() {
+export async function fetchCloudState(since = '') {
   try {
-    const data = await safeJsonFetch('/api/sync', { method: 'GET' });
+    const cleanSince = String(since || '').trim();
+    const url = cleanSince
+      ? `/api/sync?since=${encodeURIComponent(cleanSince)}`
+      : '/api/sync';
+    const data = await safeJsonFetch(url, { method: 'GET' });
     return data;
   } catch {
     return { ok: false, offline: true };

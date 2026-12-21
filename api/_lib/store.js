@@ -255,6 +255,56 @@ export async function updateUserFields(userId, patchObj) {
   throw new Error('CLOUD_DB_NOT_CONFIGURED');
 }
 
+export async function getCloudStateMeta() {
+  const sb = getSupabaseConfig();
+  if (sb) {
+    const rows = await sbFetch(
+      sb,
+      `app_state_snapshots?id=eq.${encodeURIComponent(STATE_SINGLETON_ID)}&select=updated_at,updated_by,updated_role,version&limit=1`
+    );
+    const row = Array.isArray(rows) ? rows[0] : null;
+    if (!row) return null;
+    return {
+      updatedAt: row.updated_at || '',
+      updatedBy: row.updated_by || '',
+      updatedRole: row.updated_role || '',
+      version: Number(row.version) || 1
+    };
+  }
+  if (process.env.OA_VITE_DEV_LOCAL === '1') {
+    const db = readLocalDb();
+    const snap = db.stateSnapshot;
+    if (!snap) return null;
+    return {
+      updatedAt: snap.updatedAt || '',
+      updatedBy: snap.updatedBy || '',
+      updatedRole: snap.updatedRole || '',
+      version: Number(snap.version) || 1
+    };
+  }
+  return null;
+}
+
+export async function pingSupabaseKeepAlive() {
+  const sb = getSupabaseConfig();
+  if (!sb) {
+    return { ok: true, skipped: true, mode: getStorageMode() };
+  }
+  const rows = await sbFetch(
+    sb,
+    `app_state_snapshots?id=eq.${encodeURIComponent(STATE_SINGLETON_ID)}&select=id,version,updated_at&limit=1`
+  );
+  const row = Array.isArray(rows) ? rows[0] : null;
+  return {
+    ok: true,
+    skipped: false,
+    mode: 'supabase',
+    hasSnapshot: Boolean(row),
+    version: row ? Number(row.version) || 1 : 0,
+    updatedAt: row?.updated_at || null
+  };
+}
+
 export async function getCloudStateSnapshot() {
   const sb = getSupabaseConfig();
   if (sb) {
@@ -281,8 +331,9 @@ export async function getCloudStateSnapshot() {
 
 export async function saveCloudStateSnapshot({ state, updatedBy, updatedRole }) {
   const now = new Date().toISOString();
-  const prev = await getCloudStateSnapshot();
-  const nextVersion = (Number(prev?.version) || 0) + 1;
+  // Read ONLY lightweight metadata (~90 bytes) instead of downloading full state_json (~527 KB)
+  const prevMeta = await getCloudStateMeta();
+  const nextVersion = (Number(prevMeta?.version) || 0) + 1;
   const stateWithTs = {
     ...state,
     updatedAt: state?.updatedAt || now

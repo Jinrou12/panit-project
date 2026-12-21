@@ -1,7 +1,23 @@
 {
+  "$schema": "https://openapi.vercel.sh/vercel.json",
   "functions": {
     "api/*.js": {
       "maxDuration": 60
+    },
+    "api/keepalive.js": {
+      "maxDuration": 15,
+      "experimentalTriggers": [
+        {
+          "type": "schedule/v1beta"
+        }
+      ]
+    }
+  },
+  "schedules": {
+    "supabase-keepalive": {
+      "schedule": "0 3 */3 * *",
+      "timezone": "Asia/Phnom_Penh",
+      "function": "api/keepalive"
     }
   },
   "headers": [

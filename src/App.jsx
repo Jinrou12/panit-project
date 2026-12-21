@@ -76,7 +76,30 @@ import { flushAllInlineEdits } from './utils/inlineEditGuard';
 const OLD_DEMO_STORAGE_KEY = 'phanit_ocean_admin_budget_v1';
 const OLD_CLEAN_STORAGE_KEY = 'phanit_ocean_admin_budget_clean_v2';
 const STORAGE_KEY = 'phanit_wat_khemavan_real_v3';
+const SYNC_CURSOR_KEY = 'phanit_wat_khemavan_sync_cursor_v1';
 const THEME_STORAGE_KEY = 'phanit_ocean_theme_mode_v1';
+
+function readSavedSyncCursor() {
+  try {
+    if (!localStorage.getItem(STORAGE_KEY)) return '';
+    return String(localStorage.getItem(SYNC_CURSOR_KEY) || '').trim();
+  } catch {
+    return '';
+  }
+}
+
+function saveSyncCursor(isoTs) {
+  try {
+    const clean = String(isoTs || '').trim();
+    if (clean) {
+      localStorage.setItem(SYNC_CURSOR_KEY, clean);
+    } else {
+      localStorage.removeItem(SYNC_CURSOR_KEY);
+    }
+  } catch {
+    // ignore storage restriction
+  }
+}
 
 // Clean, concise 5-tab top navigation bar (ចំណូល-ចំណាយ | ពិធីបុណ្យ | ស្កេន | លិខិតរដ្ឋបាល | ស្ថិតិរួម)
 const CLEAN_NAV_SECTIONS = [
@@ -149,7 +172,15 @@ export default function App() {
   const authUserRef = useRef(authUser);
   authUserRef.current = authUser;
   const cloudSyncTimerRef = useRef(null);
-  const lastRemoteUpdatedAtRef = useRef('');
+  const lastRemoteUpdatedAtRef = useRef(readSavedSyncCursor());
+  const lastPollCheckAtRef = useRef(0);
+
+  const rememberRemoteSyncCursor = (isoTs) => {
+    const clean = String(isoTs || '').trim();
+    if (!clean) return;
+    lastRemoteUpdatedAtRef.current = clean;
+    saveSyncCursor(clean);
+  };
 
   const capabilities = useMemo(() => getRoleCapabilities(authUser), [authUser]);
   const authContextValue = useMemo(
@@ -364,7 +395,7 @@ export default function App() {
       cloudSyncTimerRef.current = null;
       const res = await pushCloudState(nextState, summaryNote);
       if (res?.ok) {
-        if (res.updatedAt) lastRemoteUpdatedAtRef.current = res.updatedAt;
+        if (res.updatedAt) rememberRemoteSyncCursor(res.updatedAt);
         setCloudSyncStatus('☁️ Cloud Synced');
         if (res.mergedState && authUserRef.current?.role === 'assistant') {
           isRemoteUpdateRef.current = true;
@@ -406,13 +437,16 @@ export default function App() {
         sendVisitorBeacon(window.innerWidth <= 1080);
       }
 
-      // 2. Pull authoritative Cloud state (Rule 17 Anti-Echo & updatedAt comparison)
-      const syncRes = await fetchCloudState();
+      // 2. Pull authoritative Cloud state (Rule 17 Anti-Echo & Egress-Saving `?since=` cursor)
+      const initialCursor = lastRemoteUpdatedAtRef.current;
+      const syncRes = await fetchCloudState(initialCursor);
       if (cancelled || !syncRes?.ok) return;
-      if (syncRes.snapshot?.state) {
+      if (syncRes.unchanged) {
+        if (syncRes.updatedAt) rememberRemoteSyncCursor(syncRes.updatedAt);
+      } else if (syncRes.snapshot?.state) {
         const remoteTs = Date.parse(syncRes.snapshot.updatedAt || syncRes.snapshot.state.updatedAt || '') || 0;
         const localTs = Date.parse(appStateRef.current?.updatedAt || '') || 0;
-        lastRemoteUpdatedAtRef.current = syncRes.snapshot.updatedAt || '';
+        rememberRemoteSyncCursor(syncRes.snapshot.updatedAt || '');
         if (remoteTs >= localTs || !appStateRef.current?.updatedAt) {
           isRemoteUpdateRef.current = true;
           const baseNormalized = ensureMultiYearState(syncRes.snapshot.state);
@@ -428,22 +462,34 @@ export default function App() {
         }
       } else if (syncRes.cloudConfigured && authRes?.authenticated && ['owner', 'admin'].includes(authRes.user?.role)) {
         // First-time Cloud DB initialization by Admin/Owner
-        pushCloudState(appStateRef.current, 'ចាប់ផ្ដើមបង្ហោះទិន្នន័យដើមឡើង Cloud');
+        const initPush = await pushCloudState(appStateRef.current, 'ចាប់ផ្ដើមបង្ហោះទិន្នន័យដើមឡើង Cloud');
+        if (initPush?.ok && initPush.updatedAt) {
+          rememberRemoteSyncCursor(initPush.updatedAt);
+        }
       }
     })();
 
-    // 3. Periodic background Cloud Sync refresh (every 25s while tab visible)
-    const pollTimer = window.setInterval(async () => {
+    // 3. Egress-Saving background Cloud Sync check (~90 bytes `?since=` metadata every 60s + on tab focus)
+    const runLightweightCloudCheck = async () => {
       if (document.visibilityState !== 'visible') return;
       if (cloudSyncTimerRef.current) return; // local push pending
-      const syncRes = await fetchCloudState();
-      if (!syncRes?.ok || !syncRes.snapshot?.state) return;
+      const nowMs = Date.now();
+      if (nowMs - lastPollCheckAtRef.current < 15000) return;
+      lastPollCheckAtRef.current = nowMs;
+
+      const syncRes = await fetchCloudState(lastRemoteUpdatedAtRef.current);
+      if (!syncRes?.ok) return;
+      if (syncRes.unchanged) {
+        if (syncRes.updatedAt) rememberRemoteSyncCursor(syncRes.updatedAt);
+        return;
+      }
+      if (!syncRes.snapshot?.state) return;
       const remoteUpdatedAt = syncRes.snapshot.updatedAt || '';
       if (remoteUpdatedAt && remoteUpdatedAt !== lastRemoteUpdatedAtRef.current) {
         const remoteTs = Date.parse(remoteUpdatedAt) || 0;
         const localTs = Date.parse(appStateRef.current?.updatedAt || '') || 0;
+        rememberRemoteSyncCursor(remoteUpdatedAt);
         if (remoteTs > localTs + 1500) {
-          lastRemoteUpdatedAtRef.current = remoteUpdatedAt;
           isRemoteUpdateRef.current = true;
           const normalized = preserveLocalViewPosition(ensureMultiYearState(syncRes.snapshot.state));
           appStateRef.current = normalized;
@@ -454,11 +500,20 @@ export default function App() {
           }, 80);
         }
       }
-    }, 25000);
+    };
+
+    const pollTimer = window.setInterval(runLightweightCloudCheck, 60000);
+    const onVisibilitySync = () => {
+      if (document.visibilityState === 'visible') {
+        runLightweightCloudCheck();
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibilitySync);
 
     return () => {
       cancelled = true;
       window.clearInterval(pollTimer);
+      document.removeEventListener('visibilitychange', onVisibilitySync);
       if (cloudSyncTimerRef.current) {
         window.clearTimeout(cloudSyncTimerRef.current);
       }
@@ -1048,9 +1103,12 @@ export default function App() {
   const handleLoginSuccess = async (userObj) => {
     setAuthUser(userObj);
     showBackupToast('success', `✅ សូមស្វាគមន៍ ${userObj.displayName}!`);
-    // Sync latest Cloud DB right after login
-    const syncRes = await fetchCloudState();
-    if (syncRes?.ok && syncRes.snapshot?.state) {
+    // Sync latest Cloud DB right after login (uses lightweight `?since=` metadata check)
+    const syncRes = await fetchCloudState(lastRemoteUpdatedAtRef.current);
+    if (syncRes?.ok && syncRes.unchanged) {
+      if (syncRes.updatedAt) rememberRemoteSyncCursor(syncRes.updatedAt);
+    } else if (syncRes?.ok && syncRes.snapshot?.state) {
+      rememberRemoteSyncCursor(syncRes.snapshot.updatedAt || '');
       const remoteTs = Date.parse(syncRes.snapshot.updatedAt || '') || 0;
       const localTs = Date.parse(appStateRef.current?.updatedAt || '') || 0;
       if (remoteTs > localTs) {
@@ -1064,7 +1122,10 @@ export default function App() {
         }, 80);
       }
     } else if (syncRes?.ok && syncRes.cloudConfigured && !syncRes.snapshot && ['owner', 'admin'].includes(userObj.role)) {
-      pushCloudState(appStateRef.current, 'ចាប់ផ្ដើមទិន្នន័យឡើង Cloud');
+      const initPush = await pushCloudState(appStateRef.current, 'ចាប់ផ្ដើមទិន្នន័យឡើង Cloud');
+      if (initPush?.ok && initPush.updatedAt) {
+        rememberRemoteSyncCursor(initPush.updatedAt);
+      }
     }
   };
 
