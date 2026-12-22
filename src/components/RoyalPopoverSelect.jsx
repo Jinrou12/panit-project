@@ -47,7 +47,7 @@ export default function RoyalPopoverSelect({
     const pad = 10;
     const resolvedWidth = Math.min(Math.max(menuWidth, rect.width), vw - pad * 2);
 
-    let left = rect.left;
+    let left = variant === 'paper' ? rect.right - resolvedWidth : rect.left;
     if (left + resolvedWidth > vw - pad) {
       left = Math.max(pad, vw - pad - resolvedWidth);
     }
@@ -142,12 +142,23 @@ export default function RoyalPopoverSelect({
       ? document.getElementById('ocean-admin-app') || document.body
       : null;
 
+  const isInsideActiveEdit =
+    variant === 'paper' ||
+    Boolean(
+      triggerRef.current &&
+        typeof triggerRef.current.closest === 'function' &&
+        triggerRef.current.closest(
+          '.oa-editing-active-row, .oa-inline-rich-editor-box, [data-oa-active-edit="true"]'
+        )
+    );
+
   const menuEl =
     open && portalRoot
       ? createPortal(
           <div
             ref={menuRef}
             className={`oa-rpop-panel oa-rpop-tone-${tone} ${pos.flipped ? 'oa-rpop-flipped' : ''} oa-no-print`}
+            data-oa-active-edit={isInsideActiveEdit ? 'true' : undefined}
             role="listbox"
             style={{
               position: 'fixed',

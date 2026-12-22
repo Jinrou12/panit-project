@@ -1966,7 +1966,9 @@ export default function BudgetViews({
                     statusMode: 'unpaid',
                     remainingRiel: '',
                     note:
-                      draft.note === '(បានទូទាត់)' || draft.note.startsWith('(ទូទាត់ខ្លះ')
+                      draft.note === '(បានទូទាត់)' ||
+                      draft.note === '(បានទូទាត់ និងខ្វះ)' ||
+                      draft.note.startsWith('(ទូទាត់ខ្លះ')
                         ? ''
                         : draft.note
                   });
@@ -1974,7 +1976,12 @@ export default function BudgetViews({
                   updateRowDraft({
                     statusMode: 'paid',
                     remainingRiel: '',
-                    note: !draft.note || draft.note.startsWith('(ទូទាត់ខ្លះ') ? '(បានទូទាត់)' : draft.note
+                    note:
+                      !draft.note ||
+                      draft.note === '(បានទូទាត់ និងខ្វះ)' ||
+                      draft.note.startsWith('(ទូទាត់ខ្លះ')
+                        ? '(បានទូទាត់)'
+                        : draft.note
                   });
                 } else {
                   updateRowDraft({
@@ -2870,7 +2877,8 @@ export default function BudgetViews({
                                       remainingRiel: '',
                                       note:
                                         editingRow.draft.note === '(បានទូទាត់)' ||
-                                        editingRow.draft.note === '(បានទូទាត់ និងខ្វះ)'
+                                        editingRow.draft.note === '(បានទូទាត់ និងខ្វះ)' ||
+                                        editingRow.draft.note.startsWith('(ទូទាត់ខ្លះ')
                                           ? ''
                                           : editingRow.draft.note
                                     });

@@ -92,12 +92,14 @@ function localServerlessApiPlugin() {
   };
 }
 
+const useDevHttps = process.env.VITE_DEV_HTTPS === '1';
+
 export default defineConfig({
-  plugins: [react(), basicSsl(), localServerlessApiPlugin()],
+  plugins: [react(), ...(useDevHttps ? [basicSsl()] : []), localServerlessApiPlugin()],
   server: {
     host: '0.0.0.0',
     port: 5173,
-    https: true
+    https: useDevHttps
   }
 });
 
