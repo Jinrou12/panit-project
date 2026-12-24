@@ -956,47 +956,96 @@ function inferAnnualOpening(annualRows, monthsData) {
 }
 
 /**
- * Accounting Rule (2027+):
- * Starting from January 2027 onwards (year >= 2027), every new year starts fresh at 0 Riel / $0.00
- * (never carrying over prior year's remaining balance), while preserving 2025 & 2026 authentic history.
- * Months within the same year (Feb..Dec) still roll forward from that year's January (starting at 0).
+ * Compute final closing balance (Riel & USD) of the last chronological month in a year bundle.
  */
-export function enforceZeroOpeningFrom2027(yearsArchive) {
-  if (!yearsArchive || typeof yearsArchive !== 'object') return;
-  Object.entries(yearsArchive).forEach(([yr, bundle]) => {
-    if (Number(yr) < 2027 || !bundle?.incomeExpense) return;
-    const ie = bundle.incomeExpense;
-    if (ie._zeroBaseApplied) return;
+export function computeYearClosingBalance(yearBundle) {
+  const md = yearBundle?.incomeExpense?.monthsData;
+  if (!md || typeof md !== 'object') {
+    return {
+      riel: Number(yearBundle?.incomeExpense?.annualOpeningRiel) || 0,
+      usd: Number(yearBundle?.incomeExpense?.annualOpeningUsd) || 0
+    };
+  }
+  const keys = sortMonthKeysChronologically(md);
+  if (keys.length === 0) {
+    return {
+      riel: Number(yearBundle?.incomeExpense?.annualOpeningRiel) || 0,
+      usd: Number(yearBundle?.incomeExpense?.annualOpeningUsd) || 0
+    };
+  }
+  return computeMonthClosingBalance(md[keys[keys.length - 1]]);
+}
 
-    ie.annualOpeningRiel = 0;
-    ie.annualOpeningUsd = 0;
+/**
+ * Cross-year balance carry-over & cascade for 2026+ (e.g. 2026 -> 2027 -> 2028...):
+ * Keeps Month 1 opening of each subsequent year (>= 2027) synced to the exact closing balance
+ * of the preceding year, shifting downstream months inside that year by the exact delta so
+ * mid-year manual adjustments are preserved. Never alters historical 2025 -> 2026 boundary.
+ */
+export function cascadeCrossYearOpeningBalances(yearsArchive, startFromYear = '2026') {
+  if (!yearsArchive || typeof yearsArchive !== 'object') return false;
+  const minYear = Math.max(2026, Number(startFromYear) || 2026);
+  const orderedYears = sortYearsAsc(Object.keys(yearsArchive)).filter((y) => Number(y) >= minYear);
+  if (orderedYears.length < 2) return false;
 
-    const monthsData = ie.monthsData || {};
-    const orderedKeys = Object.keys(monthsData).sort((a, b) => {
-      const idxA = Number(monthsData[a]?.monthIndex) || getMonthIndexFromKey(a) || 99;
-      const idxB = Number(monthsData[b]?.monthIndex) || getMonthIndexFromKey(b) || 99;
-      return idxA - idxB;
-    });
+  let anyChanged = false;
 
-    let runR = 0;
-    let runU = 0;
-    orderedKeys.forEach((k) => {
-      const m = monthsData[k];
-      if (!m) return;
-      m.openingRiel = runR;
-      m.openingUsd = Number(runU.toFixed(2));
-      const entries = m.entries || [];
-      const incR = entries.reduce((s, e) => s + (Number(e.incomeRiel) || 0), 0);
-      const incU = entries.reduce((s, e) => s + (Number(e.incomeUsd) || 0), 0);
-      const expR = entries.reduce((s, e) => s + (Number(e.expenseRiel) || 0), 0);
-      const expU = entries.reduce((s, e) => s + (Number(e.expenseUsd) || 0), 0);
-      runR = runR + incR - expR;
-      runU = Number((runU + incU - expU).toFixed(2));
-    });
+  for (let i = 1; i < orderedYears.length; i += 1) {
+    const prevYr = orderedYears[i - 1];
+    const nextYr = orderedYears[i];
+    const prevBundle = yearsArchive[prevYr];
+    const nextBundle = yearsArchive[nextYr];
+    const nextIe = nextBundle?.incomeExpense;
+    if (!prevBundle || !nextIe?.monthsData) continue;
 
-    ie.annualRows = buildAnnualRowsFromMonths(monthsData, yr);
-    ie._zeroBaseApplied = true;
-  });
+    const prevClosing = computeYearClosingBalance(prevBundle);
+    const nextKeys = sortMonthKeysChronologically(nextIe.monthsData);
+    if (nextKeys.length === 0) {
+      if (
+        Number(nextIe.annualOpeningRiel) !== prevClosing.riel ||
+        Number(nextIe.annualOpeningUsd) !== prevClosing.usd
+      ) {
+        nextIe.annualOpeningRiel = prevClosing.riel;
+        nextIe.annualOpeningUsd = prevClosing.usd;
+        anyChanged = true;
+      }
+      continue;
+    }
+
+    const firstMonth = nextIe.monthsData[nextKeys[0]];
+    const curOpenR = Number(firstMonth?.openingRiel) || 0;
+    const curOpenU = Number(firstMonth?.openingUsd) || 0;
+    const deltaR = prevClosing.riel - curOpenR;
+    const deltaU = Number((prevClosing.usd - curOpenU).toFixed(2));
+
+    if (
+      deltaR !== 0 ||
+      deltaU !== 0 ||
+      Number(nextIe.annualOpeningRiel) !== prevClosing.riel ||
+      Number(nextIe.annualOpeningUsd) !== prevClosing.usd
+    ) {
+      nextIe.annualOpeningRiel = prevClosing.riel;
+      nextIe.annualOpeningUsd = prevClosing.usd;
+      nextKeys.forEach((k) => {
+        const m = nextIe.monthsData[k];
+        if (!m) return;
+        m.openingRiel = (Number(m.openingRiel) || 0) + deltaR;
+        m.openingUsd = Number(((Number(m.openingUsd) || 0) + deltaU).toFixed(2));
+      });
+      nextIe.annualRows = buildAnnualRowsFromMonths(nextIe.monthsData, nextYr);
+      anyChanged = true;
+    }
+  }
+
+  return anyChanged;
+}
+
+/**
+ * Legacy export kept as a safe no-op for backward compatibility.
+ * Cross-year balance carry-over from 2026 -> 2027+ is now handled by `cascadeCrossYearOpeningBalances`.
+ */
+export function enforceZeroOpeningFrom2027() {
+  // No-op: 2027+ now carries over closing balance from the preceding year (2026 -> 2027 -> ...)
 }
 
 /**
@@ -1476,16 +1525,17 @@ export function ensureMultiYearState(rawState) {
     if (initialKeys.length > 0) {
       const normalized = deepClone(rawState);
 
-      // One-time user-requested purge of the temporary 2027 test/demo year archive.
-      // Preserves 2025 & 2026 100%, and marks `_purged2027TestArchiveV1 = true` so if the
+      // One-time user-requested purge of the temporary 2027 test/demo year archive (V2).
+      // Preserves 2025 & 2026 100%, and marks `_purged2027TestArchiveV2 = true` so if the
       // user manually creates a fresh clean 2027 later via "+ បង្កើតឆ្នាំថ្មី", it is kept!
       let didPurge2027 = false;
-      if (!normalized._purged2027TestArchiveV1) {
+      if (!normalized._purged2027TestArchiveV1 || !normalized._purged2027TestArchiveV2) {
         if (normalized.yearsArchive['2027'] && Object.keys(normalized.yearsArchive).length > 1) {
           delete normalized.yearsArchive['2027'];
           didPurge2027 = true;
         }
         normalized._purged2027TestArchiveV1 = true;
+        normalized._purged2027TestArchiveV2 = true;
       }
 
       const keys = sortYearsAsc(Object.keys(normalized.yearsArchive));
@@ -1499,9 +1549,9 @@ export function ensureMultiYearState(rawState) {
       }
       normalizeMonthsDataOrder(normalized.yearsArchive);
       enrichExcel2026Parity(normalized.yearsArchive);
-      enforceZeroOpeningFrom2027(normalized.yearsArchive);
       reconcileUnsyncedRecurringEom(normalized.yearsArchive);
       rechainOpeningBalances2026Plus(normalized.yearsArchive);
+      cascadeCrossYearOpeningBalances(normalized.yearsArchive, '2026');
       ensureAdminLettersRecords(normalized.yearsArchive);
       normalizeMonthsDataOrder(normalized.yearsArchive);
       return normalized;
@@ -1574,9 +1624,9 @@ export function ensureMultiYearState(rawState) {
   });
 
   enrichExcel2026Parity(yearsArchive);
-  enforceZeroOpeningFrom2027(yearsArchive);
   reconcileUnsyncedRecurringEom(yearsArchive);
   rechainOpeningBalances2026Plus(yearsArchive);
+  cascadeCrossYearOpeningBalances(yearsArchive, '2026');
   ensureAdminLettersRecords(yearsArchive);
   normalizeMonthsDataOrder(yearsArchive);
 
@@ -1589,6 +1639,7 @@ export function ensureMultiYearState(rawState) {
   return {
     updatedAt: source.updatedAt || new Date().toISOString(),
     _purged2027TestArchiveV1: true,
+    _purged2027TestArchiveV2: true,
     isHistoricalLocked:
       initialActiveYear !== latestYear ? true : Boolean(source.isHistoricalLocked),
     organization: deepClone(source.organization || {}),
@@ -1693,17 +1744,17 @@ export function computeYearCardStats(yearBundle) {
 
 /**
  * Create a clean new year bundle (12 months + fresh year-labeled letters & ceremony templates).
- * Starting from year 2027 onwards, opening balance always begins fresh at 0 Riel / $0.00
- * (never carrying forward leftover balance from previous year).
+ * Carries forward the exact closing balance from the preceding year (2026 -> 2027 -> 2028...)
+ * while starting ceremonies clean (blank "+ បន្ថែមបុណ្យ" for 2027+).
  */
 export function createYearBundle(newYearStr, templateBundle) {
   const yr = String(newYearStr).trim();
   const khYear = toKhmerDigits(yr);
   const template = deepClone(templateBundle || {});
-  const isFreshZeroYear = Number(yr) >= 2027;
-  const prevStats = computeYearCardStats(templateBundle);
-  const startOpeningRiel = isFreshZeroYear ? 0 : prevStats.closingRiel;
-  const startOpeningUsd = isFreshZeroYear ? 0 : prevStats.closingUsd;
+  const isCleanCeremonyYear = Number(yr) >= 2027;
+  const prevClosing = computeYearClosingBalance(templateBundle);
+  const startOpeningRiel = prevClosing.riel;
+  const startOpeningUsd = prevClosing.usd;
 
   const monthsData = {};
   KHMER_MONTHS.forEach((mName, idx) => {
@@ -1757,7 +1808,7 @@ export function createYearBundle(newYearStr, templateBundle) {
   ceremonies._kathinBlankGroupsV1 = true;
 
   // Brand-new years (2027+) start clean with ONLY "+ បន្ថែមបុណ្យ" (templates remain ready inside ceremonies)
-  if (isFreshZeroYear) {
+  if (isCleanCeremonyYear) {
     ceremonies.enabledBuiltins = [];
     ceremonies.customList = [];
     ceremonies.ceremonyOrder = [];
@@ -1786,7 +1837,6 @@ export function createYearBundle(newYearStr, templateBundle) {
       annualRows,
       annualOpeningRiel: startOpeningRiel,
       annualOpeningUsd: startOpeningUsd,
-      _zeroBaseApplied: isFreshZeroYear,
       _rechainedOpening2026V1: true
     },
     budgetRequest,

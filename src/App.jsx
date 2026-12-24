@@ -63,6 +63,7 @@ function WritingHandIcon({ size = 22 }) {
 import { toKhmerDigits } from './utils/khmerUtils';
 import {
   applyCurrentCalendarMonthOnEntry,
+  cascadeCrossYearOpeningBalances,
   createCustomCeremonyRecord,
   createYearBundle,
   ensureMultiYearState,
@@ -335,6 +336,7 @@ export default function App() {
     }
   };
 
+  const localPurged2027V2Ref = useRef(false);
   const [appState, setAppState] = useState(() => {
     try {
       localStorage.removeItem(OLD_DEMO_STORAGE_KEY);
@@ -343,6 +345,9 @@ export default function App() {
       if (saved) {
         const parsed = JSON.parse(saved);
         if (parsed && parsed.organization && (parsed.yearsArchive || parsed.incomeExpense?.monthsData)) {
+          if (parsed.yearsArchive?.['2027'] && !parsed._purged2027TestArchiveV2) {
+            localPurged2027V2Ref.current = true;
+          }
           return applyCurrentCalendarMonthOnEntry(ensureMultiYearState(parsed));
         }
       }
@@ -443,9 +448,25 @@ export default function App() {
       const initialCursor = lastRemoteUpdatedAtRef.current;
       const syncRes = await fetchCloudState(initialCursor);
       if (cancelled || !syncRes?.ok) return;
+      const canAutoPersistPurge =
+        authRes?.authenticated && ['owner', 'admin'].includes(authRes.user?.role);
+
       if (syncRes.unchanged) {
         if (syncRes.updatedAt) rememberRemoteSyncCursor(syncRes.updatedAt);
+        if (localPurged2027V2Ref.current && canAutoPersistPurge) {
+          localPurged2027V2Ref.current = false;
+          const cleanPayload = { ...appStateRef.current, updatedAt: new Date().toISOString() };
+          appStateRef.current = cleanPayload;
+          persistAppStateSafely(cleanPayload);
+          const purgePush = await pushCloudState(cleanPayload, 'លុបទិន្នន័យតេស្ដឆ្នាំ ២០២៧');
+          if (purgePush?.ok && purgePush.updatedAt) {
+            rememberRemoteSyncCursor(purgePush.updatedAt);
+          }
+        }
       } else if (syncRes.snapshot?.state) {
+        const remoteHadStale2027 =
+          Boolean(syncRes.snapshot.state.yearsArchive?.['2027']) &&
+          !syncRes.snapshot.state._purged2027TestArchiveV2;
         const remoteTs = Date.parse(syncRes.snapshot.updatedAt || syncRes.snapshot.state.updatedAt || '') || 0;
         const localTs = Date.parse(appStateRef.current?.updatedAt || '') || 0;
         rememberRemoteSyncCursor(syncRes.snapshot.updatedAt || '');
@@ -461,8 +482,18 @@ export default function App() {
           window.setTimeout(() => {
             isRemoteUpdateRef.current = false;
           }, 80);
+
+          if (remoteHadStale2027 && canAutoPersistPurge) {
+            const cleanPayload = { ...normalized, updatedAt: new Date().toISOString() };
+            appStateRef.current = cleanPayload;
+            persistAppStateSafely(cleanPayload);
+            const purgePush = await pushCloudState(cleanPayload, 'លុបទិន្នន័យតេស្ដឆ្នាំ ២០២៧');
+            if (purgePush?.ok && purgePush.updatedAt) {
+              rememberRemoteSyncCursor(purgePush.updatedAt);
+            }
+          }
         }
-      } else if (syncRes.cloudConfigured && authRes?.authenticated && ['owner', 'admin'].includes(authRes.user?.role)) {
+      } else if (syncRes.cloudConfigured && canAutoPersistPurge) {
         // First-time Cloud DB initialization by Admin/Owner
         const initPush = await pushCloudState(appStateRef.current, 'ចាប់ផ្ដើមបង្ហោះទិន្នន័យដើមឡើង Cloud');
         if (initPush?.ok && initPush.updatedAt) {
@@ -585,7 +616,11 @@ export default function App() {
         ceremonies: bundle.ceremonies
       };
       recipeFn(yearDraft);
-      reconcileMonthCascadeAfterMutation(prevMonthsSnap, yearDraft.incomeExpense, yr);
+      const didMonthCascade = reconcileMonthCascadeAfterMutation(
+        prevMonthsSnap,
+        yearDraft.incomeExpense,
+        yr
+      );
       if (
         yearDraft.incomeExpense?.activeMonthKey !== prevMonthKey ||
         yearDraft.incomeExpense?.viewSubMode !== prevSubMode
@@ -597,6 +632,9 @@ export default function App() {
       bundle.budgetRequest = yearDraft.budgetRequest;
       bundle.adminLetters = yearDraft.adminLetters;
       bundle.ceremonies = yearDraft.ceremonies;
+      if (didMonthCascade && Number(yr) >= 2026) {
+        cascadeCrossYearOpeningBalances(draft.yearsArchive, yr);
+      }
     });
   };
 
@@ -644,12 +682,18 @@ export default function App() {
     flushAllInlineEdits();
     mutateAppState((draft) => {
       if (draft.yearsArchive[newYearStr]) return;
-      const latestYr = draft.yearsOrder[draft.yearsOrder.length - 1];
-      const templateBundle = draft.yearsArchive[latestYr];
+      const precedingYears = (draft.yearsOrder || []).filter(
+        (y) => Number(y) < Number(newYearStr)
+      );
+      const sourceYr =
+        precedingYears[precedingYears.length - 1] ||
+        draft.yearsOrder[draft.yearsOrder.length - 1];
+      const templateBundle = draft.yearsArchive[sourceYr];
       draft.yearsArchive[newYearStr] = createYearBundle(newYearStr, templateBundle);
       draft.yearsOrder = [...new Set([...draft.yearsOrder, newYearStr])].sort(
         (a, b) => Number(a) - Number(b)
       );
+      cascadeCrossYearOpeningBalances(draft.yearsArchive, '2026');
       draft.activeYear = newYearStr;
       const newestYr = draft.yearsOrder[draft.yearsOrder.length - 1];
       draft.isHistoricalLocked = newYearStr !== newestYr;
@@ -657,6 +701,33 @@ export default function App() {
     setActiveMainSection('budget_home');
     setActiveSubTab('income_expense');
     setShowYearPortal(false);
+  };
+
+  const handleDeleteYear = (targetYearStr) => {
+    if (!capabilities.canEditFullDocs) return;
+    const yr = String(targetYearStr || '').trim();
+    if (!yr || Number(yr) < 2027) return;
+    flushAllInlineEdits();
+    mutateAppState(
+      (draft) => {
+        if (!draft.yearsArchive?.[yr]) return;
+        const remaining = Object.keys(draft.yearsArchive).filter((k) => k !== yr);
+        if (remaining.length === 0) return;
+        delete draft.yearsArchive[yr];
+        draft.yearsOrder = remaining.sort((a, b) => Number(a) - Number(b));
+        const newestYr = draft.yearsOrder[draft.yearsOrder.length - 1];
+        if (!draft.yearsArchive[draft.activeYear]) {
+          draft.activeYear = newestYr;
+        }
+        draft.isHistoricalLocked = draft.activeYear !== newestYr;
+        cascadeCrossYearOpeningBalances(draft.yearsArchive, '2026');
+      },
+      { summaryNote: `លុបទិន្នន័យឆ្នាំ ${toKhmerDigits(yr)}` }
+    );
+    showBackupToast(
+      'success',
+      `🗑️ បានលុបទិន្នន័យឆ្នាំ ${toKhmerDigits(yr)} រួចរាល់! (អាចចុច Undo ដើម្បីស្ដារវិញ)`
+    );
   };
 
   const handleUndo = () => {
@@ -1582,6 +1653,7 @@ export default function App() {
             multiYearState={appState}
             onSelectYear={handleSelectYear}
             onCreateYear={handleCreateYear}
+            onDeleteYear={capabilities.canEditFullDocs ? handleDeleteYear : null}
             onClosePortal={() => setShowYearPortal(false)}
             onExportBackup={handleExportBackupJson}
             onImportBackup={handleImportBackupJson}

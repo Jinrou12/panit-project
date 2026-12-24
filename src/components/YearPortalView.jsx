@@ -11,6 +11,7 @@ export default function YearPortalView({
   multiYearState,
   onSelectYear,
   onCreateYear,
+  onDeleteYear = null,
   onClosePortal,
   onExportBackup,
   onImportBackup,
@@ -31,11 +32,16 @@ export default function YearPortalView({
   const [newYearInput, setNewYearInput] = useState(suggestedNextYear);
   const [errorMsg, setErrorMsg] = useState('');
   const [pendingRestoreFile, setPendingRestoreFile] = useState(null);
+  const [pendingDeleteYear, setPendingDeleteYear] = useState(null);
   const [focusedSlideKey, setFocusedSlideKey] = useState(initialFocusYear);
   const fileInputRef = useRef(null);
   const carouselRef = useRef(null);
   const cardRefs = useRef({});
   const scrollRafRef = useRef(0);
+
+  useEffect(() => {
+    setNewYearInput(suggestedNextYear);
+  }, [suggestedNextYear]);
 
   const scrollCardIntoCenter = (slideKey, smooth = true) => {
     const container = carouselRef.current;
@@ -273,6 +279,13 @@ export default function YearPortalView({
           const isLatest = yr === latestYear;
           const isSlideFocused = focusedSlideKey === yr;
 
+          const canDeleteThisYear =
+            canEditFullDocs &&
+            typeof onDeleteYear === 'function' &&
+            Number(yr) >= 2027 &&
+            yearsOrder.length > 1;
+          const isConfirmingDelete = pendingDeleteYear === yr;
+
           return (
             <article
               key={yr}
@@ -297,13 +310,55 @@ export default function YearPortalView({
                   <h3 className="oa-year-card-number">ឆ្នាំ {toKhmerDigits(yr)}</h3>
                 </div>
 
-                {isCurrentOpen && (
-                  <span className="oa-year-open-pill">✓ កំពុងបើក</span>
-                )}
+                <div className="oa-year-head-actions">
+                  {isCurrentOpen && (
+                    <span className="oa-year-open-pill">✓ កំពុងបើក</span>
+                  )}
+                  {canDeleteThisYear && (
+                    <button
+                      type="button"
+                      className="oa-year-delete-btn"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setPendingDeleteYear((prev) => (prev === yr ? null : yr));
+                      }}
+                      title={`លុបទិន្នន័យឆ្នាំ ${toKhmerDigits(yr)}`}
+                      aria-label={`លុបទិន្នន័យឆ្នាំ ${toKhmerDigits(yr)}`}
+                    >
+                      🗑️
+                    </button>
+                  )}
+                </div>
               </div>
 
               {/* Crisp Card Body */}
               <div className="oa-year-card-body">
+                {isConfirmingDelete && (
+                  <div className="oa-year-delete-confirm-box" role="alert">
+                    <span>
+                      បញ្ជាក់លុបទិន្នន័យ <strong>ឆ្នាំ {toKhmerDigits(yr)}</strong>? (អាចចុច Undo ស្ដារវិញបាន)
+                    </span>
+                    <div className="oa-year-delete-confirm-btns">
+                      <button
+                        type="button"
+                        className="oa-year-delete-confirm-yes"
+                        onClick={() => {
+                          setPendingDeleteYear(null);
+                          onDeleteYear(yr);
+                        }}
+                      >
+                        ✓ លុបឆ្នាំ {toKhmerDigits(yr)}
+                      </button>
+                      <button
+                        type="button"
+                        className="oa-year-delete-confirm-no"
+                        onClick={() => setPendingDeleteYear(null)}
+                      >
+                        បោះបង់
+                      </button>
+                    </div>
+                  </div>
+                )}
                 {/* Closing Balance Highlight */}
                 <div className="oa-year-balance-box">
                   <span className="oa-year-balance-label">
@@ -401,9 +456,7 @@ export default function YearPortalView({
               </div>
               <h3 className="oa-year-create-title">បង្កើតទិន្នន័យឆ្នាំថ្មី</h3>
               <p className="oa-year-create-desc">
-                {Number(newYearInput || suggestedNextYear) >= 2027
-                  ? `បង្កើត ១២ ខែថ្មីស្វ័យប្រវត្តិ ដោយចាប់ផ្ដើមសមតុល្យដើមគ្រាពី ០ ៛ / $0.00 (មិនបូកលុយសល់ពីឆ្នាំ ${toKhmerDigits(latestYear)} ឡើយ) និងរក្សាទិន្នន័យឆ្នាំចាស់ទាំងអស់ឱ្យនៅដដែល។`
-                  : `បង្កើត ១២ ខែថ្មីស្វ័យប្រវត្តិ និងយោងសមតុល្យចុងក្រោយពីឆ្នាំ ${toKhmerDigits(latestYear)} មកដាក់ជាសមតុល្យដើមគ្រា ដោយរក្សាទិន្នន័យឆ្នាំចាស់ទាំងអស់ឱ្យនៅដដែល។`}
+                បង្កើត ១២ ខែថ្មីស្វ័យប្រវត្តិ និងយោងសមតុល្យចុងក្រោយពីឆ្នាំ {toKhmerDigits(latestYear)} មកដាក់ជាសមតុល្យដើមគ្រាដោយស្វ័យប្រវត្តិ (Sync ជាប់គ្នាពេលកែទិន្នន័យឆ្នាំចាស់) ដោយរក្សាទិន្នន័យឆ្នាំចាស់ទាំងអស់ឱ្យនៅដដែល។
               </p>
 
               <form onSubmit={handleCreateSubmit} className="oa-year-create-form">
