@@ -1,9 +1,6 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "functions": {
-    "api/*.js": {
-      "maxDuration": 60
-    },
     "api/keepalive.js": {
       "maxDuration": 15,
       "experimentalTriggers": [
@@ -11,6 +8,9 @@
           "type": "schedule/v1beta"
         }
       ]
+    },
+    "api/*.js": {
+      "maxDuration": 60
     }
   },
   "schedules": {
