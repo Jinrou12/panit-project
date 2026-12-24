@@ -322,6 +322,108 @@ export function cascadeMonthOpeningDelta(incomeExpense, editedMonthKey, prevClos
 }
 
 /**
+ * Capture every month's opening, closing, and inter-month gap before a state mutation
+ * so any ledger edit automatically cascades forward to subsequent months while preserving
+ * authentic manual currency-exchange gaps (e.g. 2025 USD -> Riel conversions).
+ */
+export function snapshotMonthsBalances(monthsData = {}) {
+  const keys = sortMonthKeysChronologically(monthsData);
+  const byKey = {};
+  for (let i = 0; i < keys.length; i += 1) {
+    const k = keys[i];
+    const m = monthsData[k];
+    const openR = Number(m?.openingRiel) || 0;
+    const openU = Number(m?.openingUsd) || 0;
+    const close = computeMonthClosingBalance(m);
+    let gapR = 0;
+    let gapU = 0;
+    if (i > 0) {
+      const prevClose = byKey[keys[i - 1]].close;
+      gapR = openR - prevClose.riel;
+      gapU = Number((openU - prevClose.usd).toFixed(2));
+    }
+    byKey[k] = { openR, openU, close, gapR, gapU };
+  }
+  return { keys, byKey };
+}
+
+/**
+ * Reconcile downstream opening balances & annual rows after any active-year mutation.
+ * - If Month i's entries change, Months i+1..end shift by the exact closing-balance delta.
+ * - If Month i's openingRiel/openingUsd is explicitly edited by the user, that edit is kept
+ *   and its delta cascades forward to Months i+1..end (and annualOpening if i === 0).
+ * - Preserves pre-existing inter-month currency-exchange gaps (such as 2025 Excel data).
+ */
+export function reconcileMonthCascadeAfterMutation(prevSnap, nextIncomeExpense, yearStr = '2026') {
+  if (!prevSnap || !nextIncomeExpense?.monthsData) return false;
+  const nextKeys = sortMonthKeysChronologically(nextIncomeExpense.monthsData);
+  if (nextKeys.length === 0) return false;
+
+  let anyBalanceChanged = false;
+  let runningClose = null;
+
+  for (let i = 0; i < nextKeys.length; i += 1) {
+    const k = nextKeys[i];
+    const m = nextIncomeExpense.monthsData[k];
+    if (!m) continue;
+
+    const prevInfo = prevSnap.byKey[k];
+    const curOpenR = Number(m.openingRiel) || 0;
+    const curOpenU = Number(m.openingUsd) || 0;
+
+    if (i === 0) {
+      if (prevInfo && (curOpenR !== prevInfo.openR || curOpenU !== prevInfo.openU)) {
+        nextIncomeExpense.annualOpeningRiel = curOpenR;
+        nextIncomeExpense.annualOpeningUsd = curOpenU;
+        anyBalanceChanged = true;
+      }
+      runningClose = computeMonthClosingBalance(m);
+      if (
+        !prevInfo ||
+        runningClose.riel !== prevInfo.close.riel ||
+        runningClose.usd !== prevInfo.close.usd
+      ) {
+        anyBalanceChanged = true;
+      }
+      continue;
+    }
+
+    if (!prevInfo) {
+      runningClose = computeMonthClosingBalance(m);
+      anyBalanceChanged = true;
+      continue;
+    }
+
+    const openingExplicitlyChanged = curOpenR !== prevInfo.openR || curOpenU !== prevInfo.openU;
+    if (openingExplicitlyChanged) {
+      anyBalanceChanged = true;
+    } else if (runningClose) {
+      const expectedOpenR = runningClose.riel + prevInfo.gapR;
+      const expectedOpenU = Number((runningClose.usd + prevInfo.gapU).toFixed(2));
+      if (expectedOpenR !== curOpenR || expectedOpenU !== curOpenU) {
+        m.openingRiel = expectedOpenR;
+        m.openingUsd = expectedOpenU;
+        anyBalanceChanged = true;
+      }
+    }
+
+    runningClose = computeMonthClosingBalance(m);
+    if (runningClose.riel !== prevInfo.close.riel || runningClose.usd !== prevInfo.close.usd) {
+      anyBalanceChanged = true;
+    }
+  }
+
+  if (anyBalanceChanged && String(yearStr || '') !== '2025') {
+    nextIncomeExpense.annualRows = buildAnnualRowsFromMonths(
+      nextIncomeExpense.monthsData,
+      String(yearStr || '2026')
+    );
+  }
+
+  return anyBalanceChanged;
+}
+
+/**
  * Return month keys strictly ordered chronologically 1..12 (មករា -> ធ្នូ).
  * Protects against Postgres JSONB key re-ordering (which sorts by UTF-8 key length).
  */
@@ -979,6 +1081,43 @@ export function reconcileUnsyncedRecurringEom(yearsArchive) {
 }
 
 /**
+ * One-time repair for 2026+ years whose later months (e.g. វិច្ឆិកា/ធ្នូ ២០២៦) held stale
+ * pre-edit opening balances after an earlier month (e.g. តុលា ២០២៦) was edited before live
+ * month-to-month cascading was wired up. Never touches 2025 historical currency-exchange gaps.
+ */
+export function rechainOpeningBalances2026Plus(yearsArchive) {
+  if (!yearsArchive || typeof yearsArchive !== 'object') return;
+  Object.entries(yearsArchive).forEach(([yr, bundle]) => {
+    if (Number(yr) < 2026 || !bundle?.incomeExpense?.monthsData) return;
+    const ie = bundle.incomeExpense;
+    if (ie._rechainedOpening2026V1) return;
+
+    const orderedKeys = sortMonthKeysChronologically(ie.monthsData);
+    if (orderedKeys.length === 0) {
+      ie._rechainedOpening2026V1 = true;
+      return;
+    }
+
+    let prevClose = null;
+    orderedKeys.forEach((k, idx) => {
+      const m = ie.monthsData[k];
+      if (!m) return;
+      if (idx === 0) {
+        ie.annualOpeningRiel = Number(m.openingRiel) || 0;
+        ie.annualOpeningUsd = Number(m.openingUsd) || 0;
+      } else if (prevClose) {
+        m.openingRiel = prevClose.riel;
+        m.openingUsd = prevClose.usd;
+      }
+      prevClose = computeMonthClosingBalance(m);
+    });
+
+    ie.annualRows = buildAnnualRowsFromMonths(ie.monthsData, String(yr));
+    ie._rechainedOpening2026V1 = true;
+  });
+}
+
+/**
  * Clean placeholder dots from Khmer document numbers (e.g. "លេខ ....... វ.ខ.វ" -> "")
  */
 function cleanAdminDocNo(raw = '') {
@@ -1362,6 +1501,7 @@ export function ensureMultiYearState(rawState) {
       enrichExcel2026Parity(normalized.yearsArchive);
       enforceZeroOpeningFrom2027(normalized.yearsArchive);
       reconcileUnsyncedRecurringEom(normalized.yearsArchive);
+      rechainOpeningBalances2026Plus(normalized.yearsArchive);
       ensureAdminLettersRecords(normalized.yearsArchive);
       normalizeMonthsDataOrder(normalized.yearsArchive);
       return normalized;
@@ -1436,6 +1576,7 @@ export function ensureMultiYearState(rawState) {
   enrichExcel2026Parity(yearsArchive);
   enforceZeroOpeningFrom2027(yearsArchive);
   reconcileUnsyncedRecurringEom(yearsArchive);
+  rechainOpeningBalances2026Plus(yearsArchive);
   ensureAdminLettersRecords(yearsArchive);
   normalizeMonthsDataOrder(yearsArchive);
 
@@ -1645,7 +1786,8 @@ export function createYearBundle(newYearStr, templateBundle) {
       annualRows,
       annualOpeningRiel: startOpeningRiel,
       annualOpeningUsd: startOpeningUsd,
-      _zeroBaseApplied: isFreshZeroYear
+      _zeroBaseApplied: isFreshZeroYear,
+      _rechainedOpening2026V1: true
     },
     budgetRequest,
     adminLetters,
@@ -2465,6 +2607,7 @@ export function upsertCeremonyBalanceToMonthlyLedger(
   for (const [mKey, mObj] of Object.entries(incomeExpense.monthsData)) {
     const existing = (mObj?.entries || []).find((e) => e?.sourceCeremonyId === sourceId);
     if (existing) {
+      const prevClose = computeMonthClosingBalance(mObj);
       existing.description = description;
       existing.type = resolvedType;
       existing.incomeRiel = incR;
@@ -2473,7 +2616,7 @@ export function upsertCeremonyBalanceToMonthlyLedger(
       existing.expenseUsd = expU;
       existing.isRecurringDefault = false;
       mObj.entries = orderMonthlyEntriesIncomeFirst(mObj.entries);
-      propagateOpeningBalancesForward(incomeExpense);
+      cascadeMonthOpeningDelta(incomeExpense, mKey, prevClose, computeMonthClosingBalance(mObj));
       return {
         action: 'updated',
         monthKey: mKey,
@@ -2492,6 +2635,7 @@ export function upsertCeremonyBalanceToMonthlyLedger(
   if (!monthObj) return null;
   if (!Array.isArray(monthObj.entries)) monthObj.entries = [];
 
+  const prevClose = computeMonthClosingBalance(monthObj);
   const nextVoucherNo = getNextVoucherNoForMonthEntries(monthObj.entries, resolvedType);
   monthObj.entries.push({
     id: `cer-sync-${sourceId}-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
@@ -2507,7 +2651,12 @@ export function upsertCeremonyBalanceToMonthlyLedger(
   });
   monthObj.entries = orderMonthlyEntriesIncomeFirst(monthObj.entries);
 
-  propagateOpeningBalancesForward(incomeExpense);
+  cascadeMonthOpeningDelta(
+    incomeExpense,
+    ensuredMonthKey,
+    prevClose,
+    computeMonthClosingBalance(monthObj)
+  );
   return {
     action: 'inserted',
     monthKey: ensuredMonthKey,

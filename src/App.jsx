@@ -69,7 +69,9 @@ import {
   getActiveYearAppState,
   getSeasonalCeremonyId,
   getVisibleCeremonyIds,
-  resolveCurrentCalendarMonthKey
+  reconcileMonthCascadeAfterMutation,
+  resolveCurrentCalendarMonthKey,
+  snapshotMonthsBalances
 } from './utils/yearDataManager';
 import { flushAllInlineEdits } from './utils/inlineEditGuard';
 
@@ -572,6 +574,7 @@ export default function App() {
       if (!bundle) return;
       const prevMonthKey = bundle.incomeExpense?.activeMonthKey;
       const prevSubMode = bundle.incomeExpense?.viewSubMode;
+      const prevMonthsSnap = snapshotMonthsBalances(bundle.incomeExpense?.monthsData);
       const yearDraft = {
         activeYear: yr,
         isHistoricalLocked: draft.isHistoricalLocked,
@@ -582,6 +585,7 @@ export default function App() {
         ceremonies: bundle.ceremonies
       };
       recipeFn(yearDraft);
+      reconcileMonthCascadeAfterMutation(prevMonthsSnap, yearDraft.incomeExpense, yr);
       if (
         yearDraft.incomeExpense?.activeMonthKey !== prevMonthKey ||
         yearDraft.incomeExpense?.viewSubMode !== prevSubMode
